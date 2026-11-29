@@ -51,6 +51,7 @@ Profiles are added over time, and each one downloads only the data it needs.
   <tr><td align="center"><img src="assets/games/hsr.webp" width="40" height="40" alt="Honkai: Star Rail"></td><td>Honkai: Star Rail</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/endfield.webp" width="40" height="40" alt="Arknights: Endfield"></td><td>Arknights: Endfield</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/gfl2.webp" width="40" height="40" alt="Girls' Frontline 2: Exilium"></td><td>Girls' Frontline 2: Exilium</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/pgr.webp" width="40" height="40" alt="Punishing: Gray Raven"></td><td>Punishing: Gray Raven</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/nte.webp" width="40" height="40" alt="Neverness to Everness"></td><td>Neverness to Everness</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/ananta.webp" width="40" height="40" alt="Ananta"></td><td>Ananta</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/hna.webp" width="40" height="40" alt="Honkai: Nexus Anima"></td><td>Honkai: Nexus Anima</td><td>In development</td></tr>
