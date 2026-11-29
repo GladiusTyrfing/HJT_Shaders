@@ -1,0 +1,682 @@
+{
+ "game": "Zenless Zone Zero",
+ "agents": {
+  "Alice": {
+   "name": "Alice",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Alice",
+   "playable": true,
+   "outfits": {
+    "AliceSwimwear": {
+     "name": "Swimwear",
+     "model": "Avatar_Female_Size02_AliceSwimwear"
+    }
+   },
+   "data": {}
+  },
+  "Anbi": {
+   "name": "Anbi",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Anbi",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Anton": {
+   "name": "Anton",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_Anton",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Aokaku": {
+   "name": "Aokaku",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Aokaku",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "AriaIdol": {
+   "name": "Aria Idol",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_AriaIdol",
+   "playable": true,
+   "outfits": {
+    "AriaIdolCuteness": {
+     "name": "Cuteness",
+     "model": "Avatar_Female_Size01_AriaIdolCuteness"
+    },
+    "AriaIdolNote": {
+     "name": "Note",
+     "model": "Avatar_Female_Size01_AriaIdolNote"
+    }
+   },
+   "data": {}
+  },
+  "AriaRobot": {
+   "name": "Aria Robot",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_AriaRobot",
+   "playable": false,
+   "outfits": {
+    "AriaRobotNote": {
+     "name": "Note",
+     "model": "Avatar_Female_Size01_AriaRobotNote"
+    }
+   },
+   "data": {}
+  },
+  "Astra": {
+   "name": "Astra",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Astra",
+   "playable": true,
+   "outfits": {
+    "AstraChandelier": {
+     "name": "Chandelier",
+     "model": "Avatar_Female_Size03_AstraChandelier"
+    }
+   },
+   "data": {}
+  },
+  "Azural": {
+   "name": "Azural",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Azural",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "BanYue": {
+   "name": "Ban Yue",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_BanYue",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Belle": {
+   "name": "Belle",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Belle",
+   "playable": false,
+   "outfits": {
+    "BelleStars": {
+     "name": "Stars",
+     "model": "Avatar_Female_Size02_BelleStars"
+    },
+    "BelleSuibianguan": {
+     "name": "Suibianguan",
+     "model": "Avatar_Female_Size02_BelleSuibianguan"
+    },
+    "BelleSwimwear": {
+     "name": "Swimwear",
+     "model": "Avatar_Female_Size02_BelleSwimwear"
+    }
+   },
+   "data": {}
+  },
+  "Ben": {
+   "name": "Ben",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_Ben",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Billy": {
+   "name": "Billy",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_Billy",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Brujas": {
+   "name": "Brujas",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Brujas",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Burnice": {
+   "name": "Burnice",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Burnice",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Caesar": {
+   "name": "Caesar",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Caesar",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "CampusLead": {
+   "name": "Campus Lead",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_CampusLead",
+   "playable": false,
+   "outfits": {
+    "CampusLeadMoonlit": {
+     "name": "Moonlit",
+     "model": "Avatar_Female_Size01_CampusLeadMoonlit"
+    }
+   },
+   "data": {}
+  },
+  "Cissia": {
+   "name": "Cissia",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Cissia",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Clara": {
+   "name": "Clara",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Clara",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Corin": {
+   "name": "Corin",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Corin",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Ellen": {
+   "name": "Ellen",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Ellen",
+   "playable": true,
+   "outfits": {
+    "EllenOnCampus": {
+     "name": "On Campus",
+     "model": "Avatar_Female_Size02_EllenOnCampus"
+    }
+   },
+   "data": {}
+  },
+  "Evelyn": {
+   "name": "Evelyn",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Evelyn",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Harumasa": {
+   "name": "Harumasa",
+   "body": "Male_Size01",
+   "model": "Avatar_Male_Size01_Harumasa",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "HugoVlad": {
+   "name": "Hugo Vlad",
+   "body": "Male_Size02",
+   "model": "Avatar_Male_Size02_HugoVlad",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "JaneDoe": {
+   "name": "Jane Doe",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_JaneDoe",
+   "playable": true,
+   "outfits": {
+    "JaneDoeNocturne": {
+     "name": "Nocturne",
+     "model": "Avatar_Female_Size03_JaneDoeNocturne"
+    }
+   },
+   "data": {}
+  },
+  "Jufufu": {
+   "name": "Jufufu",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Jufufu",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Lighter": {
+   "name": "Lighter",
+   "body": "Male_Size02",
+   "model": "Avatar_Male_Size02_Lighter",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Lindverne": {
+   "name": "Lindverne",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Lindverne",
+   "playable": false,
+   "outfits": {
+    "LindverneMoonlit": {
+     "name": "Moonlit",
+     "model": "Avatar_Female_Size02_LindverneMoonlit"
+    }
+   },
+   "data": {}
+  },
+  "Lisa": {
+   "name": "Lisa",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Lisa",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Longinus": {
+   "name": "Longinus",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Longinus",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Lucia": {
+   "name": "Lucia",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Lucia",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Lucy": {
+   "name": "Lucy",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Lucy",
+   "playable": true,
+   "outfits": {
+    "LucyPrincess": {
+     "name": "Princess",
+     "model": "Avatar_Female_Size01_LucyPrincess"
+    }
+   },
+   "data": {}
+  },
+  "Lycaon": {
+   "name": "Lycaon",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_Lycaon",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "NangongYu": {
+   "name": "Nangong Yu",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_NangongYu",
+   "playable": true,
+   "outfits": {
+    "NangongYuCuteness": {
+     "name": "Cuteness",
+     "model": "Avatar_Female_Size01_NangongYuCuteness"
+    },
+    "NangongYuMuse": {
+     "name": "Muse",
+     "model": "Avatar_Female_Size01_NangongYuMuse"
+    },
+    "NangongYu_Cat": {
+     "name": "Cat",
+     "model": "Avatar_Female_Size01_NangongYu_Cat"
+    }
+   },
+   "data": {}
+  },
+  "Norano": {
+   "name": "Norano",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_Norano",
+   "playable": true,
+   "outfits": {
+    "NoranoWhiteHeart": {
+     "name": "White Heart",
+     "model": "Avatar_Male_Size03_NoranoWhiteHeart"
+    }
+   },
+   "data": {}
+  },
+  "Norma": {
+   "name": "Norma",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Norma",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Nostradamus": {
+   "name": "Nostradamus",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Nostradamus",
+   "playable": true,
+   "outfits": {
+    "NostradamusCunningCutie": {
+     "name": "Cunning Cutie",
+     "model": "Avatar_Female_Size02_NostradamusCunningCutie"
+    }
+   },
+   "data": {}
+  },
+  "OokumaMari": {
+   "name": "Ookuma Mari",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_OokumaMari",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "PanYinhu": {
+   "name": "Pan Yinhu",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_PanYinhu",
+   "playable": true,
+   "outfits": {
+    "PanYinhuCulinary": {
+     "name": "Culinary",
+     "model": "Avatar_Male_Size03_PanYinhuCulinary"
+    }
+   },
+   "data": {}
+  },
+  "Promeia": {
+   "name": "Promeia",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Promeia",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Pulchra": {
+   "name": "Pulchra",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Pulchra",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Pyrois": {
+   "name": "Pyrois",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_Pyrois",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "QingYi": {
+   "name": "Qing Yi",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_QingYi",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "RemielleOrigin": {
+   "name": "Remielle Origin",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_RemielleOrigin",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "RemiellePasSeul": {
+   "name": "Remielle Pas Seul",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_RemiellePasSeul",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "RemielleRamiel": {
+   "name": "Remielle Ramiel",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_RemielleRamiel",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Rina": {
+   "name": "Rina",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Rina",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "SPBilly": {
+   "name": "SPBilly",
+   "body": "Male_Size03",
+   "model": "Avatar_Male_Size03_SPBilly",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Seed": {
+   "name": "Seed",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Seed",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Seth": {
+   "name": "Seth",
+   "body": "Male_Size01",
+   "model": "Avatar_Male_Size01_Seth",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Sigrid": {
+   "name": "Sigrid",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Sigrid",
+   "playable": true,
+   "outfits": {
+    "SigridTraversing": {
+     "name": "Traversing",
+     "model": "Avatar_Female_Size03_SigridTraversing"
+    }
+   },
+   "data": {}
+  },
+  "SilverAnby": {
+   "name": "Silver Anby",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_SilverAnby",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Summer": {
+   "name": "Summer",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Summer",
+   "playable": true,
+   "outfits": {
+    "SummerCuteness": {
+     "name": "Cuteness",
+     "model": "Avatar_Female_Size01_SummerCuteness"
+    },
+    "SummerTeaBreak": {
+     "name": "Tea Break",
+     "model": "Avatar_Female_Size01_SummerTeaBreak"
+    }
+   },
+   "data": {}
+  },
+  "Trigger": {
+   "name": "Trigger",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Trigger",
+   "playable": true,
+   "outfits": {},
+   "data": {
+    "signature_weapon": "characters/Trigger/signature_weapon.json"
+   }
+  },
+  "Tsubaki": {
+   "name": "Tsubaki",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Tsubaki",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Unagi": {
+   "name": "Unagi",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Unagi",
+   "playable": true,
+   "outfits": {
+    "UnagiBlossom": {
+     "name": "Blossom",
+     "model": "Avatar_Female_Size02_UnagiBlossom"
+    }
+   },
+   "data": {}
+  },
+  "Velina": {
+   "name": "Velina",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Velina",
+   "playable": true,
+   "outfits": {
+    "VelinaLeisure": {
+     "name": "Leisure",
+     "model": "Avatar_Female_Size03_VelinaLeisure"
+    }
+   },
+   "data": {}
+  },
+  "Vivian": {
+   "name": "Vivian",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Vivian",
+   "playable": true,
+   "outfits": {
+    "VivianIrisoftheShore": {
+     "name": "Irisofthe Shore",
+     "model": "Avatar_Female_Size02_VivianIrisoftheShore"
+    }
+   },
+   "data": {}
+  },
+  "Wise": {
+   "name": "Wise",
+   "body": "Male_Size01",
+   "model": "Avatar_Male_Size01_Wise",
+   "playable": false,
+   "outfits": {
+    "WiseSkies": {
+     "name": "Skies",
+     "model": "Avatar_Male_Size01_WiseSkies"
+    },
+    "WiseSuibianguan": {
+     "name": "Suibianguan",
+     "model": "Avatar_Male_Size01_WiseSuibianguan"
+    },
+    "WiseSwimwear": {
+     "name": "Swimwear",
+     "model": "Avatar_Male_Size01_WiseSwimwear"
+    }
+   },
+   "data": {}
+  },
+  "XiaoZhao": {
+   "name": "Xiao Zhao",
+   "body": "Female_Size00",
+   "model": "Avatar_Female_Size00_XiaoZhao",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Yanagi": {
+   "name": "Yanagi",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Yanagi",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "YiXuan": {
+   "name": "Yi Xuan",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_YiXuan",
+   "playable": true,
+   "outfits": {
+    "YiXuanTrailsofInk": {
+     "name": "Trailsof Ink",
+     "model": "Avatar_Female_Size03_YiXuanTrailsofInk"
+    }
+   },
+   "data": {}
+  },
+  "Yidhari": {
+   "name": "Yidhari",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Yidhari",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  },
+  "Yuzuha": {
+   "name": "Yuzuha",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Yuzuha",
+   "playable": true,
+   "outfits": {
+    "YuzuhaSwimwear": {
+     "name": "Swimwear",
+     "model": "Avatar_Female_Size02_YuzuhaSwimwear"
+    },
+    "Yuzuha_Kuriaki": {
+     "name": "Kuriaki",
+     "model": "Avatar_Female_Size02_Yuzuha_Kuriaki"
+    },
+    "Yuzuha_KuriakiSwimwear": {
+     "name": "Kuriaki Swimwear",
+     "model": "Avatar_Female_Size02_Yuzuha_KuriakiSwimwear"
+    }
+   },
+   "data": {}
+  },
+  "Zhenzhen": {
+   "name": "Zhenzhen",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Zhenzhen",
+   "playable": true,
+   "outfits": {
+    "ZhenzhenDawnlight": {
+     "name": "Dawnlight",
+     "model": "Avatar_Female_Size02_ZhenzhenDawnlight"
+    }
+   },
+   "data": {}
+  },
+  "ZhuYuan": {
+   "name": "Zhu Yuan",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_ZhuYuan",
+   "playable": true,
+   "outfits": {},
+   "data": {}
+  }
+ }
+}

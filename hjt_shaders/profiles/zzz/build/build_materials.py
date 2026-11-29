@@ -1,0 +1,672 @@
+import bpy
+import hashlib
+import json
+import os
+
+AGENT = globals().get("AGENT", "Ellen")
+FORCE = bool(globals().get("FORCE", False))
+BUILD_KEY = globals().get("BUILD_KEY", "") + "g1"
+ROOT = MODEL_DIR
+MATS = os.path.join(ROOT, "Materials")
+pngs = {}
+for dp, dn, fn in os.walk(ROOT):
+    if "_trident_textures" in dp:
+        continue
+    for f in fn:
+        if f.lower().endswith(".png"):
+            pngs[os.path.splitext(f)[0]] = os.path.join(dp, f)
+SHARED_DIR = os.path.join(DATA, "shared")
+CHAR_DIR = globals().get("CHAR_DIR") or os.path.join(DATA, "characters", AGENT)
+for ext in (".png", ".exr", ".hdr"):
+    for d in (SHARED_DIR, CHAR_DIR):
+        for dp, dn, fn in os.walk(d):
+            for f in fn:
+                if f.lower().endswith(ext):
+                    pngs[os.path.splitext(f)[0]] = os.path.join(dp, f)
+SIG = next((p for p in (os.path.join(ROOT, "Materials", "signature_weapon.json"), os.path.join(CHAR_DIR, "signature_weapon.json"), globals().get("SIG_PATH") or "")
+            if os.path.exists(p)), None)
+SIG_DATA = json.load(open(SIG, encoding="utf-8")) if SIG else {}
+if SIG:
+    with open(SIG, "rb") as fh:
+        BUILD_KEY = BUILD_KEY + hashlib.sha1(fh.read()).hexdigest()[:8]
+
+
+def signature_for(name):
+    base = mat_base(name)
+    return next((o for o in SIG_DATA.get("material_overrides", []) if o.get("renderer") and o["renderer"] in base), None)
+
+
+def build_glow(t, g, b, ov):
+    timg = load_image(ov["tex"], "sRGB") if ov.get("tex") else None
+    mimg = load_image(ov["mask"], "Non-Color") if ov.get("mask") else None
+    b.new_frame("W-Engine Glow", rows=3, color=(0.25, 0.2, 0.12), colw=320)
+    ci, cc = b.closure([("Tex UV", "VECTOR"), ("Mask UV", "VECTOR")], [("Tex", "RGBA"), ("Mask", "RGBA")], "W-Engine glow")
+    cc.inputs["Tex"].default_value = (1.0, 1.0, 1.0, 1.0)
+    cc.inputs["Mask"].default_value = (1.0, 1.0, 1.0, 1.0)
+    for img, uv, out, label in ((timg, "Tex UV", "Tex", "Glow texture"), (mimg, "Mask UV", "Mask", "Glow mask")):
+        if img:
+            n = b.new("ShaderNodeTexImage", label, image=img, interpolation="Linear", extension="REPEAT")
+            t.links.new(ci.outputs[uv], n.inputs[0])
+            t.links.new(n.outputs["Color"], cc.inputs[out])
+    t.links.new(cc.outputs[0], g.inputs["Glow Maps"])
+    c = ov.get("color", (1.0, 1.0, 1.0))
+    g.inputs["Glow Color"].default_value = (c[0], c[1], c[2], 1.0)
+    c = ov.get("color2", (0.0, 0.0, 0.0))
+    g.inputs["Glow Color 2"].default_value = (c[0], c[1], c[2], 1.0)
+    for sock_name, key in (("Glow Two Colors", "two_colors"), ("Glow Tex RGB", "tex_rgb"), ("Glow UV2", "uv2"),
+                           ("Glow Mask Follows Tex UV", "mask_follows_tex_uv"), ("Glow Multiply Albedo", "multiply_albedo")):
+        if key in ov:
+            g.inputs[sock_name].default_value = bool(ov[key])
+    g.inputs["Glow Mask Channel"].default_value = int(ov.get("mask_channel", 0))
+    for pre, key in (("Glow Tex", "tex_st"), ("Glow Mask", "mask_st")):
+        st = ov.get(key)
+        if st:
+            g.inputs[pre + " Scale"].default_value = (st[0], st[1], 0.0)
+            g.inputs[pre + " Offset"].default_value = (st[2], st[3], 0.0)
+    for sock_name, key in (("Glow Tex Speed", "tex_speed"), ("Glow Mask Speed", "mask_speed")):
+        sp = ov.get(key)
+        if sp:
+            g.inputs[sock_name].default_value = (sp[0], sp[1], 0.0)
+    g.inputs["W-Engine Glow"].default_value = bool(bpy.data.collections[AGENT].get("zzz_wengine_on", 0))
+    return bool(mimg)
+
+PER = {"Shallow Color": "_ShallowColor", "Shadow Color": "_ShadowColor", "Albedo Smoothness": "_AlbedoSmoothness",
+       "Specular Color": "_SpecularColor", "Toon Specular": "_ToonSpecular", "Specular Range": "_SpecularRange",
+       "Model Size": "_ModelSize", "Emission Color": "_EmissionColor", "Rim Glow Light Color": "_RimGlowLightColor",
+       "MatCap Tint": "_MatCapColorTint", "MatCap Color Burst": "_MatCapColorBurst", "MatCap Alpha Burst": "_MatCapAlphaBurst",
+       "MatCap Blend Mode": "_MatCapBlendMode", "MatCap Refract": "_MatCapRefract", "MatCap Refract Depth": "_RefractDepth",
+       "MatCap U Speed": "_MatCapUSpeed", "MatCap V Speed": "_MatCapVSpeed",
+       "Highlight Shape": "_HighlightShape", "Shape Softness": "_ShapeSoftness"}
+SINGLE = {"Bump Scale": "_BumpScale", "Metallic": "_Metallic", "Glossiness": "_Glossiness",
+          "Spec Intensity": "_SpecIntensity", "Skin Mat Id": "_SkinMatId", "Use MatCap Mask": "_UseMatCapMask",
+          "Receive Shadows": "_ReceiveShadows", "Shadow Normal Bias": "_ShadowNormalBias"}
+SH_FACE = "NapAvatarStandardFace"
+SH_EYE = "NapAvatarStandardEye"
+SH_PROXY = "NapStencilShadowCaster"
+SH_SCREEN = "NapAvatarScreen"
+SH_SCREEN_GROUP = "ZZZ Screen"
+SH_SCENE = ("Lit",)
+SH_SCENE_GROUP = "ZZZ Scene PBR"
+SH_WEAPON = "Weapon"
+SH_WEAPON_GROUP = "ZZZ Weapon"
+SLOTS = [("_MainTex", "Albedo", "sRGB"), ("_LightTex", "LightTex", "Non-Color"),
+         ("_OtherDataTex", "OtherData", "Non-Color"), ("_OtherDataTex2", "OtherData2", "Non-Color")]
+
+
+def load_image(name, cs):
+    p = pngs.get(name)
+    img = None
+    if not (p and p.lower().endswith(".exr")):
+        img = next((i for i in bpy.data.images if i.packed_file and os.path.splitext(i.name)[0] == name), None)
+    if not img:
+        if not p:
+            return None
+        img = bpy.data.images.load(p, check_existing=True)
+    img.colorspace_settings.name = cs
+    img.alpha_mode = "CHANNEL_PACKED"
+    return img
+
+
+def is_seethrough(name):
+    return mat_base(name).endswith("_Hair_T") or mat_base(name).endswith("_Hair_Pro_T")
+
+
+def capture_custom(t):
+    g = next((n for n in t.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard"), None)
+    keep = {}
+    if not g:
+        return keep
+    for s in g.inputs:
+        if not s.name.startswith("Custom Emission"):
+            continue
+        v = s.default_value
+        val = tuple(v) if hasattr(v, "__len__") else v
+        src = None
+        if s.is_linked:
+            fs = s.links[0].from_socket
+            fn = fs.node
+            if fn.type == "TEX_IMAGE" and fn.image:
+                src = (fn.image.name, fn.interpolation, fn.extension, fs.name)
+        keep[s.name] = (val, src)
+    return keep
+
+
+def restore_custom(t, g, keep, b):
+    if not keep:
+        return
+    b.new_frame("Custom Emission", rows=1, color=(0.25, 0.15, 0.2), colw=320)
+    made = {}
+    for name, (val, src) in keep.items():
+        if name not in g.inputs:
+            continue
+        s = g.inputs[name]
+        try:
+            s.default_value = val
+        except (TypeError, ValueError):
+            pass
+        if src and src[0] in bpy.data.images:
+            key = src[:3]
+            n = made.get(key)
+            if not n:
+                n = b.new("ShaderNodeTexImage", "Custom emission texture", image=bpy.data.images[src[0]], interpolation=src[1], extension=src[2])
+                made[key] = n
+            t.links.new(n.outputs[src[3]], s)
+
+
+def build(mat, js):
+    shader = shader_name(js)
+    see = is_seethrough(mat.name)
+    is_eye = shader == SH_EYE
+    is_face = shader == SH_FACE or is_eye
+    no_lighttex = shader in (SH_FACE, SH_EYE)
+    spec_on = 0.0 if no_lighttex else 1.0
+    sp = js["m_SavedProperties"]
+    fl = sp["m_Floats"]
+    co = sp["m_Colors"]
+    tx = sp["m_TexEnvs"]
+    mat.use_nodes = True
+    t = mat.node_tree
+    custom = capture_custom(t)
+    t.nodes.clear()
+    b = B(t, -1400, 500)
+    b.rowh = 300
+    b.new_frame("Textures", rows=3, color=(0.25, 0.2, 0.15), colw=320)
+    imgs = {}
+    for key, sock_name, cs in SLOTS:
+        ent = tx.get(key)
+        if not ent or ent["m_Texture"]["IsNull"]:
+            continue
+        if sock_name == "LightTex" and no_lighttex:
+            continue
+        img = load_image(ent["m_Texture"]["Name"], cs)
+        if not img:
+            continue
+        n = b.new("ShaderNodeTexImage", key, image=img, interpolation="Linear")
+        imgs[sock_name] = n
+    b.new_frame("", rows=1, color=(0.15, 0.2, 0.25), colw=320)
+    g = b.new("ShaderNodeGroup", "ZZZ Avatar Standard")
+    g.node_tree = bpy.data.node_groups["ZZZ Avatar Standard"]
+    g.width = 300
+    c = co.get("_Color")
+    if c:
+        g.inputs["Color"].default_value = (c["r"], c["g"], c["b"], 1.0)
+    for s, k in SINGLE.items():
+        if k in fl:
+            g.inputs[s].default_value = fl[k]
+    for s, k in PER.items():
+        for i in range(1, 6):
+            key = k if i == 1 else "%s%d" % (k, i)
+            sock = g.inputs["%s %d" % (s, i)]
+            if sock.type == "RGBA" and key in co:
+                v = co[key]
+                sock.default_value = (v["r"], v["g"], v["b"], 1.0)
+            elif sock.type == "VALUE" and key in fl:
+                sock.default_value = fl[key]
+    for i in range(1, 6):
+        oc = co.get("_OutlineColor" if i == 1 else "_OutlineColor%d" % i)
+        if oc:
+            g.inputs["Outline Color %d" % i].default_value = (oc["r"], oc["g"], oc["b"], 1.0)
+            g.inputs["Outline Albedo %d" % i].default_value = oc["a"]
+    g.inputs["Outline Width"].default_value = fl.get("_OutlineWidth", 1.0)
+    g.inputs["Outline Z Offset"].default_value = fl.get("_MaxOutlineZOffset", 0.001)
+    for i in range(1, 6):
+        rp = co.get("_RefractParam" if i == 1 else "_RefractParam%d" % i)
+        if rp:
+            g.inputs["MatCap Refract Scale %d" % i].default_value = (rp["r"], rp["g"], 0.0)
+            g.inputs["MatCap Refract Offset %d" % i].default_value = (rp["b"], rp["a"], 0.0)
+    for sock_name, n in imgs.items():
+        t.links.new(n.outputs["Color"], g.inputs[sock_name])
+    g.inputs["Specular"].default_value = bool(spec_on)
+    is_trans = shader.endswith("Transparent") or is_eye
+    g.inputs["Transparent"].default_value = is_trans or see
+    g.inputs["See Through"].default_value = see
+    g.inputs["Additive"].default_value = is_trans and fl.get("_Surface", 0.0) > 0.5
+    mat.surface_render_method = "BLENDED" if is_trans else "DITHERED"
+    if hasattr(mat, "use_transparency_overlap"):
+        mat.use_transparency_overlap = True
+    g.inputs["Emission"].default_value = fl.get("_Emission", 0.0) > 0.5
+    g.inputs["Rim"].default_value = fl.get("_RimGlow", 1.0) > 0.5 and bool(bpy.data.collections[AGENT].get("zzz_rim_on", 0))
+    if is_face:
+        ent = tx.get("_LightTex")
+        img = load_image(ent["m_Texture"]["Name"], "Non-Color") if ent and not ent["m_Texture"]["IsNull"] else None
+        if img:
+            b.new_frame("Face SDF", rows=3, color=(0.2, 0.22, 0.12), colw=320)
+            ci, co = b.closure([("UV", "VECTOR")], [("Color", "RGBA"), ("Alpha", "FLOAT")], "Face SDF")
+            tn = b.new("ShaderNodeTexImage", "Face lightmap", image=img, interpolation="Linear", extension="EXTEND")
+            t.links.new(ci.outputs["UV"], tn.inputs[0])
+            t.links.new(tn.outputs["Color"], co.inputs["Color"])
+            t.links.new(tn.outputs["Alpha"], co.inputs["Alpha"])
+            t.links.new(co.outputs[0], g.inputs["Face SDF Map"])
+            g.inputs["Face"].default_value = True
+        if not is_eye and "Albedo" in imgs:
+            t.links.new(imgs["Albedo"].outputs["Alpha"], g.inputs["Albedo Alpha"])
+            g.inputs["Nose Line"].default_value = True
+            g.inputs["Nose Line Hori"].default_value = fl.get("_NoseLineHoriDisp", 0.92)
+            g.inputs["Nose Line LookDown"].default_value = fl.get("_NoseLineLkDnDisp", 0.62)
+    if is_eye:
+        g.inputs["Eye"].default_value = True
+        if "Albedo" in imgs:
+            t.links.new(imgs["Albedo"].outputs["Alpha"], g.inputs["Albedo Alpha"])
+        ent = tx.get("_EyeColorMap")
+        img = load_image(ent["m_Texture"]["Name"], "sRGB") if ent and not ent["m_Texture"]["IsNull"] else None
+        if img:
+            b.new_frame("Eye Palette", rows=3, color=(0.22, 0.15, 0.2), colw=320)
+            ci, cc = b.closure([("UV", "VECTOR")], [("Color", "RGBA"), ("Alpha", "FLOAT")], "Eye palette")
+            tn = b.new("ShaderNodeTexImage", "Eye colour map", image=img, interpolation="Closest", extension="EXTEND")
+            t.links.new(ci.outputs["UV"], tn.inputs[0])
+            t.links.new(tn.outputs["Color"], cc.inputs["Color"])
+            t.links.new(tn.outputs["Alpha"], cc.inputs["Alpha"])
+            t.links.new(cc.outputs[0], g.inputs["Eye Color Map"])
+    kw = js.get("m_ValidKeywords") or js.get("m_ShaderKeywords") or []
+    kw = kw.split() if isinstance(kw, str) else list(kw)
+    ent = tx.get("_ChannelMixTex")
+    if fl.get("_UseChannelMixer", 0.0) >= 0.5 and "_CHANNEL_MIXER" in kw and ent and not ent["m_Texture"]["IsNull"]:
+        img = load_image(ent["m_Texture"]["Name"], "Non-Color")
+        if img:
+            uv4 = fl.get("_ChannelMixerUsingUV4", 0.0) >= 0.5
+            if uv4:
+                b.new_frame("Channel Mask", rows=3, color=(0.25, 0.2, 0.15), colw=320)
+                ci, cc = b.closure([("UV", "VECTOR")], [("Color", "RGBA"), ("Alpha", "FLOAT")], "Channel mix mask")
+                mn = b.new("ShaderNodeTexImage", "_ChannelMixTex", image=img, interpolation="Linear")
+                t.links.new(ci.outputs["UV"], mn.inputs[0])
+                t.links.new(mn.outputs["Color"], cc.inputs["Color"])
+                t.links.new(mn.outputs["Alpha"], cc.inputs["Alpha"])
+                t.links.new(cc.outputs[0], g.inputs["Channel Mix Sampler"])
+            else:
+                b.new_frame("Channel Mask", rows=1, color=(0.25, 0.2, 0.15), colw=320)
+                mn = b.new("ShaderNodeTexImage", "_ChannelMixTex", image=img, interpolation="Linear")
+                t.links.new(mn.outputs["Color"], g.inputs["Channel Mix Map"])
+                t.links.new(mn.outputs["Alpha"], g.inputs["Channel Mix Alpha"])
+            g.inputs["Channel Mix UV4"].default_value = uv4
+            g.inputs["Channel Mixer"].default_value = True
+            for c in "RGBA":
+                v = sp["m_Colors"].get("_%sChannelColor" % c)
+                if v:
+                    g.inputs["%s Channel Color" % c].default_value = (v["r"], v["g"], v["b"], 1.0)
+    mc_names = []
+    for i in range(1, 6):
+        ent = tx.get("_MatCapTex" if i == 1 else "_MatCapTex%d" % i)
+        mc_names.append(ent["m_Texture"]["Name"] if ent and not ent["m_Texture"]["IsNull"] else None)
+    if fl.get("_MatCap", 0.0) > 0.5 and any(mc_names):
+        b.new_frame("MatCap", rows=4, color=(0.25, 0.25, 0.12), colw=320)
+        outs = [("Color %d" % i, "RGBA") for i in range(1, 6)] + [("Alpha %d" % i, "FLOAT") for i in range(1, 6)]
+        ci, cc = b.closure([("UV", "VECTOR")], outs, "MatCap textures")
+        nodes = {}
+        for i, nm in enumerate(mc_names, 1):
+            if not nm:
+                cc.inputs["Color %d" % i].default_value = (0.0, 0.0, 0.0, 1.0)
+                cc.inputs["Alpha %d" % i].default_value = 0.0
+                continue
+            if nm not in nodes:
+                img = load_image(nm, "sRGB")
+                tn = b.new("ShaderNodeTexImage", nm, image=img, interpolation="Linear", extension="EXTEND")
+                t.links.new(ci.outputs["UV"], tn.inputs[0])
+                nodes[nm] = tn
+            t.links.new(nodes[nm].outputs["Color"], cc.inputs["Color %d" % i])
+            t.links.new(nodes[nm].outputs["Alpha"], cc.inputs["Alpha %d" % i])
+        t.links.new(cc.outputs[0], g.inputs["MatCap Map"])
+        g.inputs["MatCap"].default_value = True
+    ov = signature_for(mat.name)
+    if ov:
+        build_glow(t, g, b, ov)
+        mat["zzz_wengine"] = ov.get("tag", "")
+    elif "zzz_wengine" in mat.keys():
+        del mat["zzz_wengine"]
+    restore_custom(t, g, custom, b)
+    b.new_frame("", rows=1)
+    out = b.new("ShaderNodeOutputMaterial")
+    t.links.new(g.outputs["Shader"], out.inputs["Surface"])
+    organize(t, b, material=True)
+    outline = fl.get("_Outline", 0.0) > 0.5 and not (is_trans or see)
+    mat["zzz_outline"] = 1 if outline else 0
+    mat.displacement_method = "BUMP"
+    mat.use_backface_culling = False
+    oname = mat.name.split(".")[0] + "_Outline"
+    if oname in bpy.data.materials:
+        bpy.data.materials.remove(bpy.data.materials[oname])
+    if outline:
+        om = mat.copy()
+        om.name = oname
+        om["zzz_outline"] = 0
+        om["zzz_outline_of"] = mat.name
+        if "zzz_outline_mat" in om.keys():
+            del om["zzz_outline_mat"]
+        og = next(n for n in om.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard")
+        og.inputs["Outline Pass"].default_value = True
+        oo = next(n for n in om.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+        om.node_tree.links.new(og.outputs["Displacement"], oo.inputs["Displacement"])
+        om.displacement_method = "DISPLACEMENT"
+        om.use_backface_culling = True
+        om.surface_render_method = "DITHERED"
+        if hasattr(om, "use_transparent_shadow"):
+            om.use_transparent_shadow = True
+        mat["zzz_outline_mat"] = om.name
+    elif "zzz_outline_mat" in mat.keys():
+        del mat["zzz_outline_mat"]
+    return sorted(imgs)
+
+
+def build_screen(mat, js):
+    sp = js["m_SavedProperties"]
+    fl = sp["m_Floats"]
+    co = sp["m_Colors"]
+    tx = sp["m_TexEnvs"]
+    t = mat.node_tree
+    keep_img = next((n.image for n in t.nodes if n.type == "TEX_IMAGE" and n.label == "Screen map" and n.image), None) if t else None
+    keep_on = None
+    if t:
+        old = next((n for n in t.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == SH_SCREEN_GROUP), None)
+        keep_on = old.inputs["Screen Map On"].default_value if old else None
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    b = B(t, -1400, 500)
+    b.rowh = 300
+    ent = tx.get("_ScreenMap")
+    img = load_image(ent["m_Texture"]["Name"], "sRGB") if ent and not ent["m_Texture"]["IsNull"] else keep_img
+    b.new_frame("Screen Map", rows=3, color=(0.22, 0.15, 0.2), colw=320)
+    ci, cc = b.closure([("UV", "VECTOR")], [("Color", "RGBA"), ("Alpha", "FLOAT")], "Screen map")
+    tn = b.new("ShaderNodeTexImage", "Screen map", image=img, interpolation="Linear", extension="EXTEND")
+    t.links.new(ci.outputs["UV"], tn.inputs[0])
+    t.links.new(tn.outputs["Color"], cc.inputs["Color"])
+    t.links.new(tn.outputs["Alpha"], cc.inputs["Alpha"])
+    b.new_frame("", rows=1, color=(0.15, 0.2, 0.25), colw=320)
+    g = b.new("ShaderNodeGroup", SH_SCREEN_GROUP)
+    g.node_tree = bpy.data.node_groups[SH_SCREEN_GROUP]
+    g.width = 300
+    t.links.new(cc.outputs[0], g.inputs["Screen Map"])
+    c = co.get("_BaseColor")
+    if c:
+        g.inputs["Base Color"].default_value = (c["r"], c["g"], c["b"], 1.0)
+    st = co.get("_CustomScreenMap_ST")
+    if st:
+        g.inputs["Screen Scale"].default_value = (st["r"], st["g"], 0.0)
+        g.inputs["Screen Offset"].default_value = (st["b"], st["a"], 0.0)
+    g.inputs["Turn Off Screen"].default_value = fl.get("_TurnOffScreen", 0.0) > 0.5
+    g.inputs["Screen Map On"].default_value = bool(img) if keep_on is None else (keep_on and bool(img))
+    b.new_frame("", rows=1)
+    out = b.new("ShaderNodeOutputMaterial")
+    t.links.new(g.outputs["Shader"], out.inputs["Surface"])
+    organize(t, b, material=True)
+    mat["zzz_outline"] = 0
+    if "zzz_outline_mat" in mat.keys():
+        del mat["zzz_outline_mat"]
+    mat.surface_render_method = "DITHERED"
+    mat.use_backface_culling = fl.get("_Cull", 2.0) == 2.0
+    return ["Screen map"] if img else []
+
+
+def build_scene(mat, js):
+    sp = js["m_SavedProperties"]
+    fl = sp["m_Floats"]
+    co = sp["m_Colors"]
+    tx = sp["m_TexEnvs"]
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    b = B(t, -1400, 500)
+    b.rowh = 300
+    b.new_frame("Textures", rows=3, color=(0.25, 0.2, 0.15), colw=320)
+    imgs = {}
+    for key, cs in (("_BaseMap", "sRGB"), ("_BumpMap", "Non-Color"), ("_MetallicGlossMap", "Non-Color")):
+        ent = tx.get(key)
+        if not ent or ent["m_Texture"]["IsNull"]:
+            continue
+        img = load_image(ent["m_Texture"]["Name"], cs)
+        if img:
+            imgs[key] = b.new("ShaderNodeTexImage", key, image=img, interpolation="Linear")
+    b.new_frame("", rows=1,
+                color=(0.15, 0.2, 0.25), colw=320)
+    g = b.new("ShaderNodeGroup", SH_SCENE_GROUP)
+    g.node_tree = bpy.data.node_groups[SH_SCENE_GROUP]
+    g.width = 300
+    for key, sock_name in (("_BaseMap", "Base Map"), ("_BumpMap", "Normal Map"), ("_MetallicGlossMap", "Mask Map")):
+        if key in imgs:
+            t.links.new(imgs[key].outputs["Color"], g.inputs[sock_name])
+    if "_BumpMap" in imgs:
+        t.links.new(imgs["_BumpMap"].outputs["Alpha"], g.inputs["Normal Map Alpha"])
+    c = co.get("_BaseColor") or co.get("_Color")
+    if c:
+        g.inputs["Base Color"].default_value = (c["r"], c["g"], c["b"], 1.0)
+    for sock_name, key in (("Bump Scale", "_BumpScale"), ("Occlusion Strength", "_OcclusionStrength"),
+                           ("Metallic", "_Metallic"), ("Smoothness", "_Smoothness")):
+        if key in fl:
+            g.inputs[sock_name].default_value = fl[key]
+    b.new_frame("", rows=1)
+    out = b.new("ShaderNodeOutputMaterial")
+    t.links.new(g.outputs["Shader"], out.inputs["Surface"])
+    organize(t, b, material=True)
+    mat["zzz_outline"] = 0
+    if "zzz_outline_mat" in mat.keys():
+        del mat["zzz_outline_mat"]
+    mat.surface_render_method = "DITHERED"
+    mat.use_backface_culling = fl.get("_Cull", 2.0) == 2.0
+    return sorted(imgs)
+
+
+REFL_DIR = os.path.join(SHARED_DIR, "reflection")
+
+
+def weapon_cube(name):
+    p = os.path.join(REFL_DIR, "cubes.json")
+    m = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    base = mat_base(name)
+    for k in sorted(m, key=len, reverse=True):
+        if k != "default" and base.startswith(k):
+            return m[k]
+    return m.get("default", "outdoor_pano_small")
+
+
+def build_weapon(mat, js):
+    sp = js["m_SavedProperties"]
+    fl = sp["m_Floats"]
+    co = sp["m_Colors"]
+    tx = sp["m_TexEnvs"]
+    t = mat.node_tree
+    keep_ref = next((n.image for n in t.nodes if n.type == "TEX_IMAGE" and n.label == "Reflection panorama" and n.image), None) if t else None
+    if keep_ref and not keep_ref.packed_file and not os.path.exists(bpy.path.abspath(keep_ref.filepath)):
+        keep_ref = None
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    b = B(t, -1400, 500)
+    b.rowh = 300
+    b.new_frame("Textures", rows=3, color=(0.25, 0.2, 0.15), colw=320)
+    imgs = {}
+    for key, cs in (("_BaseMap", "sRGB"), ("_BumpMap", "Non-Color"), ("_MetallicGlossMap", "Non-Color")):
+        ent = tx.get(key)
+        if not ent or ent["m_Texture"]["IsNull"]:
+            continue
+        img = load_image(ent["m_Texture"]["Name"], cs)
+        if img:
+            imgs[key] = b.new("ShaderNodeTexImage", key, image=img, interpolation="Linear")
+    ref = keep_ref or load_image(weapon_cube(mat.name), "Non-Color")
+    b.new_frame("Reflection", rows=3, color=(0.25, 0.2, 0.12), colw=320)
+    ci, cc = b.closure([("UV", "VECTOR")], [("Color", "RGBA")], "Reflection")
+    tn = b.new("ShaderNodeTexImage", "Reflection panorama", image=ref, interpolation="Closest", extension="REPEAT")
+    t.links.new(ci.outputs["UV"], tn.inputs[0])
+    t.links.new(tn.outputs["Color"], cc.inputs["Color"])
+    b.new_frame("", rows=1, color=(0.15, 0.2, 0.25), colw=320)
+    g = b.new("ShaderNodeGroup", SH_WEAPON_GROUP)
+    g.node_tree = bpy.data.node_groups[SH_WEAPON_GROUP]
+    g.width = 300
+    for key, sock_name in (("_BaseMap", "Base Map"), ("_BumpMap", "Normal Map"), ("_MetallicGlossMap", "Mask Map")):
+        if key in imgs:
+            t.links.new(imgs[key].outputs["Color"], g.inputs[sock_name])
+    if "_BumpMap" in imgs:
+        t.links.new(imgs["_BumpMap"].outputs["Alpha"], g.inputs["Normal Map Alpha"])
+    if "_MetallicGlossMap" in imgs:
+        t.links.new(imgs["_MetallicGlossMap"].outputs["Alpha"], g.inputs["Mask Map Alpha"])
+    t.links.new(cc.outputs[0], g.inputs["Reflection Map"])
+    ent = tx.get("_MatCapTex")
+    mimg = load_image(ent["m_Texture"]["Name"], "sRGB") if ent and not ent["m_Texture"]["IsNull"] else None
+    if mimg and fl.get("_MatCap", 0.0) > 0.5:
+        b.new_frame("MatCap", rows=3, color=(0.25, 0.25, 0.12), colw=320)
+        mi, mc = b.closure([("UV", "VECTOR")], [("Color", "RGBA")], "MatCap")
+        mn = b.new("ShaderNodeTexImage", "MatCap", image=mimg, interpolation="Linear", extension="REPEAT")
+        t.links.new(mi.outputs["UV"], mn.inputs[0])
+        t.links.new(mn.outputs["Color"], mc.inputs["Color"])
+        t.links.new(mc.outputs[0], g.inputs["MatCap Map"])
+        g.inputs["MatCap"].default_value = True
+    c = co.get("_MatCapColorTint")
+    if c:
+        g.inputs["MatCap Tint"].default_value = (c["r"], c["g"], c["b"], 1.0)
+    g.inputs["MatCap Mask"].default_value = fl.get("_MatCapMask", 0.0) > 0.5
+    g.inputs["MatCap Refract"].default_value = fl.get("_MatCapRefract", 0.0) > 0.5
+    g.inputs["Refract Depth"].default_value = fl.get("_RefractDepth", 0.5)
+    v = co.get("_MatCapUVSpeed")
+    if v:
+        g.inputs["MatCap UV Speed"].default_value = (v["r"], v["g"], 0.0)
+    v = co.get("_RefractParam")
+    if v:
+        g.inputs["Refract Scale"].default_value = (v["r"], v["g"], 0.0)
+        g.inputs["Refract Offset"].default_value = (v["b"], v["a"], 0.0)
+    g.inputs["Reflection Map On"].default_value = bool(ref)
+    for sock_name, key in (("Base Color", "_BaseColor"), ("Light Color", "_LightColorReplace"), ("Shadow Color", "_ShadowColor"),
+                           ("Emission Color", "_EmissionColor"), ("Outline Color", "_OutlineColor")):
+        c = co.get(key)
+        if c:
+            g.inputs[sock_name].default_value = (c["r"], c["g"], c["b"], 1.0)
+    for sock_name, key in (("Metallic", "_Metallic"), ("Smoothness", "_Smoothness"), ("Albedo Smoothness", "_AlbedoSmoothness"),
+                           ("Specular Soft", "_SpecularSoft"), ("Specular Intensity", "_SpecularIntensity"),
+                           ("Reflection Intensity", "_ReflectionIntensity"), ("Rotation", "_Rotation"),
+                           ("Area Light Angle", "_Area_Light_Angle"), ("Outline Width", "_OutlineWidth")):
+        if key in fl:
+            g.inputs[sock_name].default_value = fl[key]
+    g.inputs["Enable HDR"].default_value = fl.get("_EnableHDR", 0.0) > 0.5
+    b.new_frame("", rows=1)
+    out = b.new("ShaderNodeOutputMaterial")
+    t.links.new(g.outputs["Shader"], out.inputs["Surface"])
+    organize(t, b, material=True)
+    mat.surface_render_method = "DITHERED"
+    mat.use_backface_culling = fl.get("_Cull", 2.0) == 2.0
+    outline = fl.get("_OutlinePassEnabled", 0.0) > 0.5
+    mat["zzz_outline"] = 1 if outline else 0
+    oname = mat.name.split(".")[0] + "_Outline"
+    if oname in bpy.data.materials:
+        bpy.data.materials.remove(bpy.data.materials[oname])
+    if outline:
+        om = mat.copy()
+        om.name = oname
+        om["zzz_outline"] = 0
+        om["zzz_outline_of"] = mat.name
+        if "zzz_outline_mat" in om.keys():
+            del om["zzz_outline_mat"]
+        og = next(n for n in om.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == SH_WEAPON_GROUP)
+        og.inputs["Outline Pass"].default_value = True
+        oo = next(n for n in om.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+        om.node_tree.links.new(og.outputs["Displacement"], oo.inputs["Displacement"])
+        om.displacement_method = "DISPLACEMENT"
+        om.use_backface_culling = True
+        if hasattr(om, "use_transparent_shadow"):
+            om.use_transparent_shadow = True
+        mat["zzz_outline_mat"] = om.name
+    elif "zzz_outline_mat" in mat.keys():
+        del mat["zzz_outline_mat"]
+    return sorted(imgs) + (["reflection"] if ref else [])
+
+
+def screen_props(o):
+    for k, v, lo, hi in (("zzz_screen_index", 0, 0, 255), ("zzz_screen_cols", 1, 1, 16), ("zzz_screen_rows", 1, 1, 16)):
+        if k not in o.keys():
+            o[k] = v
+        o.id_properties_ui(k).update(min=lo, max=hi, soft_min=lo, soft_max=hi)
+
+
+report = {}
+col = bpy.data.collections[AGENT]
+done = set()
+for o in list(col.objects):
+    if o.type != "MESH" or o.get("zzz_outline_of"):
+        continue
+    sl = o.data.materials
+    while len(sl) and (sl[-1] is None or sl[-1].get("zzz_outline_of")):
+        sl.pop(index=len(sl) - 1)
+    ca = o.data.color_attributes
+    if "Col" not in ca and len(ca) == 1:
+        ca[0].name = "Col"
+    if "UV0" in o.data.uv_layers:
+        o.data.uv_layers["UV0"].active_render = True
+        o.data.uv_layers.active = o.data.uv_layers["UV0"]
+    roles = set()
+    face_mat = None
+    for mname in [m.name if m else "" for m in o.data.materials]:
+        mat = bpy.data.materials.get(mname)
+        if not mat:
+            continue
+        p = os.path.join(MATS, mat.name.split(".")[0] + ".json")
+        base = mat_base(mat.name)
+        if not os.path.exists(p):
+            report[mat.name] = "no json"
+            continue
+        js = normalize(json.load(open(p, encoding="utf-8")))
+        shader = shader_name(js)
+        if shader == SH_PROXY:
+            roles.add("hair_proxy")
+            continue
+        part = face_part(mat.name) if shader == SH_FACE else None
+        if part == "face":
+            roles.add("face")
+            if not face_mat:
+                face_mat = mat.name
+        if shader in (SH_FACE, SH_EYE):
+            roles.add("face_sdf")
+        if part == "brows":
+            roles.add("brows")
+        if is_seethrough(mat.name):
+            roles.add("seethrough")
+        if shader == SH_SCREEN:
+            roles.add("screen")
+        if mat.name not in done:
+            with open(p, "rb") as fh:
+                key = BUILD_KEY + hashlib.sha1(fh.read()).hexdigest()[:16]
+            has_om = (not mat.get("zzz_outline")) or (mat.get("zzz_outline_mat", "") in bpy.data.materials)
+            want = (SH_SCREEN_GROUP if shader == SH_SCREEN else SH_SCENE_GROUP if shader in SH_SCENE
+                    else SH_WEAPON_GROUP if shader == SH_WEAPON else "ZZZ Avatar Standard")
+            fresh = (not FORCE and mat.get("gs_key") == key and mat.node_tree
+                     and any(n.type == "GROUP" and n.node_tree and n.node_tree.name == want for n in mat.node_tree.nodes)
+                     and has_om)
+            if fresh:
+                report[mat.name] = "unchanged"
+            elif shader == SH_SCREEN:
+                report[mat.name] = build_screen(mat, js)
+            elif shader in SH_SCENE:
+                report[mat.name] = build_scene(mat, js)
+            elif shader == SH_WEAPON:
+                report[mat.name] = build_weapon(mat, js)
+            else:
+                report[mat.name] = build(mat, js)
+                mat["gs_key"] = key
+            done.add(mat.name)
+    o["zzz_roles"] = ",".join(sorted(roles))
+    if face_mat:
+        o["zzz_face_mat"] = face_mat
+    if "screen" in roles:
+        screen_props(o)
+    if "face_sdf" in roles and "UV3" not in o.data.uv_layers:
+        o["zzz_no_uv3"] = 1.0
+    elif "zzz_no_uv3" in o.keys():
+        del o["zzz_no_uv3"]
+    if "hair_proxy" in roles:
+        o.hide_render = True
+if FORMS and os.path.exists(FORMS):
+    for fm in json.load(open(FORMS, encoding="utf-8"))["forms"].values():
+        for nm in list(fm["swap"].keys()) + list(fm["swap"].values()):
+            p = os.path.join(MATS, nm + ".json")
+            if nm in done or not os.path.exists(p):
+                continue
+            mat = bpy.data.materials.get(nm) or bpy.data.materials.new(nm)
+            mat.use_fake_user = True
+            with open(p, "rb") as fh:
+                raw = fh.read()
+            key = BUILD_KEY + hashlib.sha1(raw).hexdigest()[:16]
+            if not FORCE and mat.get("gs_key") == key and mat.node_tree and len(mat.node_tree.nodes):
+                report[nm] = "unchanged"
+            else:
+                report[nm] = build(mat, normalize(json.loads(raw.decode("utf-8"))))
+                mat["gs_key"] = key
+            done.add(nm)
+sc = bpy.context.scene
+sc.view_settings.view_transform = "Standard"
+sc.view_settings.look = "None"
+result = report

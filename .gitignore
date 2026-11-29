@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+*.blend1
+*.blend
+dev/
+dist/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.md
+!README.md

@@ -1,0 +1,50 @@
+{
+  "agent": "Trigger",
+  "ability": "Trigger_SignatureWeapon",
+  "source": "GPU values from RenderDoc frame 73133 (eid 3674 Body_1, eid 3665 Body_2), cbuffer b4; the _MA_ clips are not readable in Trident yet",
+  "material_overrides": [
+    {
+      "tag": "Avatar_Female_Size03_Trigger_MA_SignatureWeapon_SecondaryEmission_01",
+      "renderer": "Trigger_Body_1",
+      "tex": null,
+      "mask": "Eff_Mask_535_LZL_14",
+      "color": [5.9922, 1.7569, 0.3137],
+      "color2": [0.0, 0.0, 0.0],
+      "two_colors": true,
+      "tex_rgb": false,
+      "mask_channel": 0,
+      "uv2": false,
+      "mask_follows_tex_uv": true,
+      "tex_st": [1.0, 3.0, 0.0, -1.3],
+      "mask_st": [1.0, 1.0, 0.0, 0.0],
+      "tex_speed": [0.0, 0.0],
+      "mask_speed": [0.0, 0.0],
+      "multiply_albedo": false,
+      "additive": true
+    },
+    {
+      "tag": "Avatar_Female_Size03_Trigger_MA_SignatureWeapon_SecondaryEmission_02",
+      "renderer": "Trigger_Body_2",
+      "tex": null,
+      "mask": "Eff_Mask_535_LZL_15",
+      "color": [5.9922, 1.9686, 0.6275],
+      "color2": [0.0, 0.0, 0.0],
+      "two_colors": true,
+      "tex_rgb": false,
+      "mask_channel": 0,
+      "uv2": false,
+      "mask_follows_tex_uv": true,
+      "tex_st": [1.0, 1.0, 0.0, 0.0],
+      "mask_st": [1.0, 1.0, 0.0, 0.0],
+      "tex_speed": [0.0, 0.0],
+      "mask_speed": [0.0, 0.0],
+      "multiply_albedo": true,
+      "additive": true
+    }
+  ],
+  "attached_effects": [
+    {"prefab": "Eff_Trigger_SignatureWeapon_01_Glow", "bone": "Ctr_B_HairX_07"},
+    {"prefab": "Eff_Trigger_SignatureWeapon_02_Glow", "bone": "Ctr_R_Cloak_04"},
+    {"prefab": "Eff_Trigger_SignatureWeapon_02_Glow", "bone": "Ctr_L_Cloak_04"}
+  ]
+}

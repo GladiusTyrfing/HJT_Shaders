@@ -1,0 +1,457 @@
+import bpy
+import os
+import re
+
+LUT_DIR = os.path.join(DATA, "luts")
+DEFAULT = "Weather: Afternoon Sunny"
+LIB = "ZZZ LUT Library"
+GRADE = "ZZZ Character Grade"
+COMP = "ZZZ Compositor"
+C, F, M = "NodeSocketColor", "NodeSocketFloat", "NodeSocketMenu"
+
+if "ZZZ Grade" in bpy.data.node_groups:
+    bpy.data.node_groups.remove(bpy.data.node_groups["ZZZ Grade"])
+sc = bpy.context.scene
+vl = bpy.context.view_layer
+for old in [a for a in vl.aovs if a.name == "zzz_hs_pos"]:
+    vl.aovs.remove(old)
+for an, at in (("zzz_character", "VALUE"), ("zzz_ambient", "COLOR"), ("zzz_hs_face", "VALUE"), ("zzz_hs_vec", "COLOR"),
+               ("zzz_hs_occ", "VALUE")):
+    if an not in [a.name for a in vl.aovs]:
+        a = vl.aovs.add()
+        a.name = an
+        a.type = at
+vl.use_pass_diffuse_direct = True
+vl.use_pass_z = True
+HS = "ZZZ Hair Shadow"
+
+
+def comp_group(name):
+    g = bpy.data.node_groups.get(name)
+    if g:
+        g.nodes.clear()
+        g.interface.clear()
+    else:
+        g = bpy.data.node_groups.new(name, "CompositorNodeTree")
+    return g
+
+
+def menu(sock, *names):
+    for n in names:
+        try:
+            sock.default_value = n
+            return n
+        except Exception:
+            pass
+    return None
+
+
+def nice(base):
+    s = re.sub(r"\.cube$", "", base)
+    s = re.sub(r"\.[A-Za-z0-9_]+_\d{3}_\d{4}$", "", s)
+    rules = [(r"^Login_Lookup_Texture_", "Login: "), (r"^Lookup_Texture_", "Weather: "),
+             (r"^T_Lut_T_Lut_Lookup_Texture_", "Scene: "), (r"^T_Lut_Lookup_Texture_", "Scene: "),
+             (r"^T_Lut_Lookip_", "Scene: "), (r"^T_Lut_Texture_", "Scene: "), (r"^T_Lut_", "Scene: "),
+             (r"^MainCityPhoto_LUT_", "Photo: MainCity "), (r"^Photo_LUT_", "Photo: ")]
+    for pat, rep in rules:
+        if re.match(pat, s):
+            s = re.sub(pat, rep, s)
+            break
+    else:
+        if s.endswith("_RTXColorlut"):
+            s = "Scene: " + s[:-len("_RTXColorlut")] + " RTX"
+        else:
+            s = "Other: " + s
+    return s.replace("_", " ").strip()
+
+
+luts, skipped = [], []
+for f in sorted(os.listdir(LUT_DIR)):
+    if not f.lower().endswith(".png"):
+        continue
+    base = os.path.splitext(f)[0]
+    img = bpy.data.images.load(os.path.join(LUT_DIR, f), check_existing=True)
+    img.colorspace_settings.name = "Non-Color"
+    w, h = img.size
+    if h < 8 or w != h * h:
+        skipped.append("%s %dx%d" % (f, w, h))
+        continue
+    luts.append((nice(base), img))
+luts.sort(key=lambda x: x[0])
+seen = set()
+luts = [(n, i) for n, i in luts if not (n in seen or seen.add(n))]
+names = [n for n, i in luts]
+default = DEFAULT if DEFAULT in names else names[0]
+
+lib = comp_group(LIB)
+sock(lib, "LUT", "INPUT", M)
+sock(lib, "Image", "OUTPUT", C)
+lgi = lib.nodes.new("NodeGroupInput")
+lgo = lib.nodes.new("NodeGroupOutput")
+set_loc(lgi, -400, 0)
+lb = B(lib, 0, 400)
+lb.rowh = 120
+lb.new_frame("LUTs", rows=16, color=(0.2, 0.22, 0.12), colw=260)
+ims = []
+for n, img in luts:
+    im = lb.new("CompositorNodeImage", n, image=img)
+    im.hide = True
+    ims.append(im)
+lb.new_frame(None, rows=1, color=(0.15, 0.2, 0.25), colw=260)
+ms = lb.new("GeometryNodeMenuSwitch", "LUT menu", data_type="RGBA")
+ms.enum_items.clear()
+for n in names:
+    ms.enum_items.new(n)
+for n, im in zip(names, ims):
+    lib.links.new(im.outputs["Image"], ms.inputs[n])
+lib.links.new(lgi.outputs["LUT"], ms.inputs["Menu"])
+lib.links.new(ms.outputs["Output"], lgo.inputs["Image"])
+organize(lib, lb, lgo)
+
+g = comp_group(GRADE)
+sock(g, "On", "INPUT", "NodeSocketBool", False)
+sock(g, "LUT", "INPUT", M)
+sock(g, "Image", "INPUT", C, (0.0, 0.0, 0.0))
+sock(g, "Graded Part", "INPUT", C, (0.0, 0.0, 0.0))
+sock(g, "Mask", "INPUT", F, 0.0, lo=0.0, hi=1.0)
+sock(g, "Mix", "INPUT", F, 1.0, lo=0.0, hi=1.0)
+sock(g, "Exposure", "INPUT", F, 1.0, lo=0.0)
+sock(g, "Invert", "INPUT", F, 0.0, lo=0.0, hi=1.0)
+sock(g, "Tint Amount", "INPUT", F, 0.0, lo=0.0, hi=1.0)
+sock(g, "Tint Lum Min", "INPUT", F, 0.0)
+sock(g, "Tint Lum Scale", "INPUT", F, 1.0)
+sock(g, "Tint Dark", "INPUT", C, (0.0, 0.0, 0.0))
+sock(g, "Tint Bright", "INPUT", C, (1.0, 1.0, 1.0))
+sock(g, "Image", "OUTPUT", C)
+gi = g.nodes.new("NodeGroupInput")
+go = g.nodes.new("NodeGroupOutput")
+set_loc(gi, -350, -200)
+b = B(g, 0, 400)
+I = gi.outputs
+
+b.new_frame("Input", rows=7, color=(0.25, 0.2, 0.15))
+ce = b.v("MAXIMUM", b.v("SCALE", I["Graded Part"], scale=I["Exposure"]), (0.0, 0.0, 0.0))
+hdr = b.v("MAXIMUM", b.v("SUBTRACT", ce, (1.0, 1.0, 1.0)), (0.0, 0.0, 0.0), label="HDR above 1 (kept)")
+c = b.v("MINIMUM", ce, (1.0, 1.0, 1.0))
+s = b.v("MAXIMUM", b.v("MULTIPLY_ADD", b.v("POWER", c, (1 / 2.4, 1 / 2.4, 1 / 2.4)), (1.055, 1.055, 1.055), (-0.055, -0.055, -0.055)), (0.0, 0.0, 0.0), label="sRGB")
+
+b.new_frame("LUT", rows=3, color=(0.2, 0.22, 0.12), colw=260)
+ln = b.new("CompositorNodeGroup", "ZZZ LUT Library")
+ln.node_tree = lib
+ln.width = 240
+g.links.new(I["LUT"], ln.inputs["LUT"])
+info = None
+for k in ("CompositorNodeImageInfo", "CompositorNodeImageCoordinates"):
+    try:
+        info = b.new(k, "LUT size")
+        break
+    except Exception:
+        info = None
+Nsock = 64.0
+if info:
+    g.links.new(ln.outputs["Image"], info.inputs[0])
+    dim = next((o for o in info.outputs if "Dimension" in o.name or "Resolution" in o.name or "Size" in o.name), None)
+    if dim:
+        Nsock = b.sepxyz(dim, "N = height")[1]
+
+b.new_frame("LUT UV", rows=8, color=(0.15, 0.2, 0.25))
+r, gg, bl = b.sepxyz(s)
+nm1 = b.m("SUBTRACT", Nsock, 1.0, label="N - 1")
+nn = b.m("MULTIPLY", Nsock, Nsock, label="N * N")
+z = b.m("MULTIPLY", bl, nm1, label="z = b * (N-1)")
+shift = b.m("FLOOR", z, label="slice")
+u = b.m("ADD", b.m("DIVIDE", b.m("ADD", b.m("MULTIPLY", r, nm1), 0.5), nn), b.m("DIVIDE", shift, Nsock), label="u")
+v = b.m("DIVIDE", b.m("ADD", b.m("MULTIPLY", gg, nm1), 0.5), Nsock, label="v")
+uv0 = b.xyz(u, v, 1.0, label="UV slice (z = 1: Map UV alpha)")
+uv1 = b.xyz(b.m("ADD", u, b.m("DIVIDE", 1.0, Nsock)), v, 1.0, label="UV next slice")
+
+b.new_frame("Sample", rows=2, color=(0.2, 0.22, 0.12), colw=260)
+m0 = b.new("CompositorNodeMapUV", "LUT slice")
+m1 = b.new("CompositorNodeMapUV", "LUT next slice")
+interp = None
+for m, uv in ((m0, uv0), (m1, uv1)):
+    g.links.new(ln.outputs["Image"], m.inputs["Image"])
+    b.put(m.inputs["UV"], uv)
+    interp = menu(m.inputs["Interpolation"], "Bilinear", "BILINEAR", "Linear")
+    menu(m.inputs["Extension X"], "Extend", "EXTEND", "Clip")
+    menu(m.inputs["Extension Y"], "Extend", "EXTEND", "Clip")
+
+b.new_frame(None, rows=4, color=(0.15, 0.2, 0.25))
+lut = b.mixc(b.m("SUBTRACT", z, shift), m0.outputs["Image"], m1.outputs["Image"], label="LUT colour")
+lin = b.v("POWER", b.v("DIVIDE", b.v("ADD", lut, (0.055, 0.055, 0.055)), (1.055, 1.055, 1.055)), (2.4, 2.4, 2.4), label="linear")
+lin = b.v("ADD", lin, hdr, label="LUT + HDR rest")
+
+b.new_frame("Tone", rows=7, color=(0.25, 0.15, 0.12))
+sat = b.v("MINIMUM", b.v("MAXIMUM", lin, (0.0, 0.0, 0.0)), (1.0, 1.0, 1.0))
+gc = b.mixc(I["Invert"], lin, b.v("SUBTRACT", (1.0, 1.0, 1.0), sat), label="invert blend")
+lum = b.sat(b.m("MULTIPLY", b.m("SUBTRACT", b.v("DOT_PRODUCT", gc, (0.2126729, 0.7151522, 0.072175)), I["Tint Lum Min"]), I["Tint Lum Scale"]))
+tint = b.mixc(lum, I["Tint Dark"], I["Tint Bright"], label="tint by luminance")
+gc = b.mixc(I["Tint Amount"], gc, tint, label="tint amount")
+
+b.new_frame("Mix", rows=4, color=(0.2, 0.2, 0.2))
+f = b.m("MULTIPLY", b.m("MULTIPLY", I["Mask"], I["Mix"], clamp=True), b.switch("FLOAT", I["On"], 0.0, 1.0, "LUT grade on/off"))
+delta = b.v("SUBTRACT", gc, I["Graded Part"], label="grade(X) - X")
+g.links.new(b.v("MULTIPLY_ADD", delta, b.xyz(f, f, f), I["Image"], label="graded"), go.inputs["Image"])
+organize(g, b, go)
+
+V = "NodeSocketVector"
+tp = comp_group("ZZZ Hair Shadow Tap")
+sock(tp, "Pack", "INPUT", V, (0.0, 0.0, 0.0))
+sock(tp, "Offset", "INPUT", V, (0.0, 0.0, 0.0))
+sock(tp, "Direction", "INPUT", V, (0.0, 0.0, 0.0))
+sock(tp, "AA Radius", "INPUT", F, 0.75)
+sock(tp, "Depth", "INPUT", F, 0.0)
+sock(tp, "Threshold", "INPUT", F, 0.005)
+sock(tp, "Fade", "INPUT", F, 0.2)
+sock(tp, "Occlusion", "OUTPUT", F)
+tpi = tp.nodes.new("NodeGroupInput")
+tpo = tp.nodes.new("NodeGroupOutput")
+tpb = B(tp, 0, 400)
+T = tpi.outputs
+tpb.new_frame("Sample", rows=4, color=(0.15, 0.2, 0.25), colw=260)
+dsp = tpb.new("CompositorNodeDisplace", "Displace")
+tp.links.new(T["Pack"], dsp.inputs["Image"])
+tpb.put(dsp.inputs["Displacement"], tpb.v("ADD", tpb.v("SCALE", T["Direction"], scale=T["AA Radius"]), T["Offset"]))
+menu(dsp.inputs["Extension X"], "Extend", "EXTEND", "Clip")
+menu(dsp.inputs["Extension Y"], "Extend", "EXTEND", "Clip")
+doff, foff, ooff = tpb.sepxyz(dsp.outputs["Image"])
+tpb.new_frame("Occlusion", rows=4, color=(0.25, 0.15, 0.12))
+lit = tpb.m("DIVIDE", tpb.m("MULTIPLY", tpb.m("SUBTRACT", doff, tpb.m("SUBTRACT", T["Depth"], T["Threshold"])), 50.0), T["Fade"], clamp=True)
+tp.links.new(tpb.m("MULTIPLY", tpb.m("MULTIPLY", tpb.m("SUBTRACT", 1.0, lit), tpb.m("SUBTRACT", 1.0, foff)), ooff, clamp=True), tpo.inputs["Occlusion"])
+organize(tp, tpb, tpo)
+
+h = comp_group(HS)
+sock(h, "Image", "INPUT", C, (0.0, 0.0, 0.0))
+sock(h, "Depth", "INPUT", F, 0.0)
+sock(h, "Face", "INPUT", F, 0.0)
+sock(h, "Offset", "INPUT", C, (0.0, 0.0, 0.0))
+sock(h, "Occluder", "INPUT", F, 1.0)
+sock(h, "Threshold", "INPUT", F, 0.005, lo=0.0, hi=0.05)
+sock(h, "Fade", "INPUT", F, 0.2, lo=0.01, hi=2.0)
+sock(h, "Tint", "INPUT", C, (0.80, 0.69, 0.72))
+sock(h, "AA Radius", "INPUT", F, 0.75, lo=0.0, hi=3.0)
+sock(h, "Edge Blur", "INPUT", F, 1.0, lo=0.0, hi=8.0)
+sock(h, "Image", "OUTPUT", C)
+hgi = h.nodes.new("NodeGroupInput")
+hgo = h.nodes.new("NodeGroupOutput")
+set_loc(hgi, -350, -200)
+hb = B(h, 0, 400)
+H = hgi.outputs
+hb.new_frame("Offset", rows=6, color=(0.25, 0.2, 0.12))
+info = hb.new("CompositorNodeImageInfo", "Image size")
+h.links.new(H["Image"], info.inputs[0])
+dim = next(o for o in info.outputs if "Dimension" in o.name or "Resolution" in o.name or "Size" in o.name)
+kpx = hb.m("MULTIPLY", hb.sepxyz(dim)[1], 0.5, label="pixels per screen unit")
+ofx, ofy, _ = hb.sepxyz(H["Offset"])
+disp = hb.xyz(hb.m("MULTIPLY", hb.m("MULTIPLY", ofx, kpx), -1.0), hb.m("MULTIPLY", hb.m("MULTIPLY", ofy, kpx), -1.0), 0.0, label="offset (px, Displace samples at p - d)")
+TAPS = [(0.0, 0.0), (0.7071, 0.7071), (-0.7071, 0.7071), (0.7071, -0.7071), (-0.7071, -0.7071)]
+pack = hb.xyz(H["Depth"], H["Face"], H["Occluder"])
+hb.new_frame("Taps", rows=5, color=(0.15, 0.2, 0.25), colw=260)
+taps = []
+for i, (tx, ty) in enumerate(TAPS):
+    tn = hb.new("CompositorNodeGroup", "Tap %d" % (i + 1))
+    tn.node_tree = tp
+    h.links.new(pack, tn.inputs["Pack"])
+    h.links.new(disp, tn.inputs["Offset"])
+    tn.inputs["Direction"].default_value = (tx, ty, 0.0)
+    for k in ("AA Radius", "Depth", "Threshold", "Fade"):
+        h.links.new(H[k], tn.inputs[k])
+    taps.append(tn.outputs["Occlusion"])
+hb.new_frame("Average", rows=5, color=(0.25, 0.15, 0.12))
+acc = taps[0]
+for t in taps[1:]:
+    acc = hb.m("ADD", acc, t)
+avg = hb.m("MULTIPLY", acc, 1.0 / len(taps), label="anti-aliased occlusion")
+hb.new_frame("Soften", rows=4, color=(0.25, 0.15, 0.12))
+bl = hb.new("CompositorNodeBlur", "Edge blur")
+h.links.new(avg, bl.inputs["Image"])
+hb.put(bl.inputs["Size"], hb.xyz(H["Edge Blur"], H["Edge Blur"], 0.0))
+shad = hb.m("MULTIPLY", hb.sepxyz(bl.outputs["Image"])[0], H["Face"], clamp=True, label="hair shadow")
+hb.new_frame("Apply", rows=2, color=(0.2, 0.2, 0.2))
+h.links.new(hb.v("MULTIPLY", H["Image"], hb.mixc(shad, (1.0, 1.0, 1.0), H["Tint"])), hgo.inputs["Image"])
+organize(h, hb, hgo)
+
+BLOOM = "ZZZ Bloom"
+BLOOM_H = 192.0
+LEVELS = (("L0", 1.41, 0.30), ("L1", 4.79, 0.30), ("L2", 14.48, 0.26), ("L3", 45.2, 0.15))
+PRESETS = (("In-world", 1.0, 1.0), ("Menu", 0.8, 1.3))
+bg = comp_group(BLOOM)
+sock(bg, "Image", "INPUT", C, (0.0, 0.0, 0.0))
+sock(bg, "Bloom", "INPUT", "NodeSocketBool", False)
+sock(bg, "Preset", "INPUT", M)
+sock(bg, "Threshold", "INPUT", F, 0.45, lo=0.0, hi=4.0)
+sock(bg, "Strength", "INPUT", F, 1.0, lo=0.0, hi=4.0)
+sock(bg, "Image", "OUTPUT", C)
+bgi = bg.nodes.new("NodeGroupInput")
+bgo = bg.nodes.new("NodeGroupOutput")
+set_loc(bgi, -350, -200)
+bb = B(bg, 0, 400)
+BI = bgi.outputs
+bb.new_frame("Preset", rows=4, color=(0.2, 0.22, 0.12), colw=260)
+ms = bb.new("GeometryNodeMenuSwitch", "Preset (I, S)", data_type="VECTOR")
+ms.enum_items.clear()
+for p in PRESETS:
+    ms.enum_items.new(p[0])
+bg.links.new(BI["Preset"], ms.inputs["Menu"])
+for i, p in enumerate(PRESETS):
+    bb.put(ms.inputs[i + 1], (p[1], p[2], 0.0))
+pi, ps, _ = bb.sepxyz(ms.outputs[0])
+pv = {"I": pi, "S": ps}
+bb.new_frame("Downscale", rows=4, color=(0.15, 0.2, 0.25))
+binfo = bb.new("CompositorNodeImageInfo", "Image size")
+bg.links.new(BI["Image"], binfo.inputs[0])
+bdim = next(o for o in binfo.outputs if "Dimension" in o.name or "Resolution" in o.name)
+bh = bb.m("MAXIMUM", bb.sepxyz(bdim)[1], 1.0, label="image height")
+down = bb.m("DIVIDE", BLOOM_H, bh, label="192 / height")
+sd = bb.new("CompositorNodeScale", "Down to 192 px")
+bg.links.new(BI["Image"], sd.inputs["Image"])
+menu(sd.inputs["Type"], "Relative", "RELATIVE")
+bb.put(sd.inputs["X"], down)
+bb.put(sd.inputs["Y"], down)
+bb.new_frame("Bright Pass", rows=4, color=(0.25, 0.2, 0.15))
+T = BI["Threshold"]
+bright = bb.v("SCALE", bb.v("MAXIMUM", bb.v("SUBTRACT", sd.outputs["Image"], bb.xyz(T, T, T)), (0.0, 0.0, 0.0)), scale=pv["I"], label="bright")
+blurred = {}
+src = bright
+for name, sigma, w in LEVELS:
+    bb.new_frame("%s Blur" % name, rows=2, color=(0.15, 0.2, 0.25))
+    bn = bb.new("CompositorNodeBlur", name + " blur")
+    bg.links.new(src, bn.inputs["Image"])
+    menu(bn.inputs["Type"], "Gaussian", "GAUSS")
+    bb.put(bn.inputs["Size"], (3.0 * sigma, 3.0 * sigma))
+    blurred[name] = bn.outputs["Image"]
+    if name == "L0":
+        src = bn.outputs["Image"]
+bb.new_frame("Levels", rows=4, color=(0.25, 0.25, 0.12))
+mix = None
+for name, sigma, w in LEVELS:
+    term = bb.v("SCALE", blurred[name], scale=w)
+    mix = term if mix is None else bb.v("ADD", mix, term)
+bb.new_frame("Knee", rows=10, color=(0.25, 0.15, 0.12))
+chans = []
+for c in bb.sepxyz(mix):
+    kn = bb.m("SUBTRACT", bb.m("MULTIPLY", bb.m("POWER", bb.m("MAXIMUM", c, 0.0), 1.0 / 3.0), 1.4938016), 0.7)
+    chans.append(bb.mixf(bb.m("GREATER_THAN", c, 0.29999), c, kn))
+knee = bb.v("SCALE", bb.xyz(*chans), scale=bb.m("MULTIPLY", pv["S"], BI["Strength"]), label="bloom")
+bb.new_frame("Add", rows=4, color=(0.2, 0.2, 0.2))
+su = bb.new("CompositorNodeScale", "Up to image size")
+bg.links.new(knee, su.inputs["Image"])
+menu(su.inputs["Type"], "Relative", "RELATIVE")
+up = bb.m("DIVIDE", bh, BLOOM_H, label="height / 192")
+bb.put(su.inputs["X"], up)
+bb.put(su.inputs["Y"], up)
+added = bb.v("ADD", BI["Image"], su.outputs["Image"], label="image + bloom")
+bg.links.new(bb.switch("RGBA", BI["Bloom"], BI["Image"], added, "Bloom on/off"), bgo.inputs["Image"])
+organize(bg, bb, bgo)
+
+TONE = "ZZZ Game Tonemap"
+TONE_DIR = os.path.join(DATA, "tonemap")
+TONE_NAMES = {"21518": "In-world 21518", "23066": "In-world 23066", "73133": "Obsidian street 73133"}
+tluts = []
+for f in sorted(os.listdir(TONE_DIR)) if os.path.isdir(TONE_DIR) else []:
+    if f.lower().endswith(".exr"):
+        key = os.path.splitext(f)[0].split("_")[-1]
+        img = bpy.data.images.load(os.path.join(TONE_DIR, f), check_existing=True)
+        img.colorspace_settings.name = "Non-Color"
+        tluts.append((TONE_NAMES.get(key, "Capture " + key), img))
+tg = comp_group(TONE)
+sock(tg, "Image", "INPUT", C, (0.0, 0.0, 0.0))
+sock(tg, "Tonemap", "INPUT", "NodeSocketBool", False)
+sock(tg, "LUT", "INPUT", M)
+sock(tg, "Exposure", "INPUT", F, 1.0, lo=0.0, hi=8.0)
+sock(tg, "Image", "OUTPUT", C)
+tgi = tg.nodes.new("NodeGroupInput")
+tgo = tg.nodes.new("NodeGroupOutput")
+set_loc(tgi, -350, -200)
+tb = B(tg, 0, 400)
+TI = tgi.outputs
+tb.new_frame("LogC", rows=6, color=(0.25, 0.2, 0.15))
+xe = tb.v("MAXIMUM", tb.v("SCALE", TI["Image"], scale=TI["Exposure"]), (0.0, 0.0, 0.0))
+lc = []
+for c in tb.sepxyz(xe):
+    lc.append(tb.m("MULTIPLY_ADD", tb.m("LOGARITHM", tb.m("MULTIPLY_ADD", c, 5.5555558, 0.047996), 2.0), 0.0734998, 0.386036, clamp=True))
+tb.new_frame("LUT", rows=8, color=(0.2, 0.22, 0.12), colw=260)
+tims = [tb.new("CompositorNodeImage", n, image=img) for n, img in tluts]
+tms = tb.new("GeometryNodeMenuSwitch", "LUT menu", data_type="RGBA")
+tms.enum_items.clear()
+for n, img in tluts:
+    tms.enum_items.new(n)
+for (n, img), im in zip(tluts, tims):
+    tg.links.new(im.outputs["Image"], tms.inputs[n])
+tg.links.new(TI["LUT"], tms.inputs["Menu"])
+tb.new_frame("LUT UV", rows=8, color=(0.15, 0.2, 0.25))
+N = 32.0
+z = tb.m("MULTIPLY", lc[2], N - 1.0, label="z = b * 31")
+sh = tb.m("FLOOR", z, label="slice")
+tu = tb.m("ADD", tb.m("DIVIDE", tb.m("ADD", tb.m("MULTIPLY", lc[0], N - 1.0), 0.5), N * N), tb.m("DIVIDE", sh, N), label="u")
+tv = tb.m("SUBTRACT", 1.0, tb.m("DIVIDE", tb.m("ADD", tb.m("MULTIPLY", lc[1], N - 1.0), 0.5), N), label="v (flipped)")
+tuv0 = tb.xyz(tu, tv, 1.0)
+tuv1 = tb.xyz(tb.m("ADD", tu, 1.0 / N), tv, 1.0)
+tb.new_frame("Sample", rows=4, color=(0.2, 0.22, 0.12), colw=260)
+outs = []
+for uv in (tuv0, tuv1):
+    mp = tb.new("CompositorNodeMapUV", "LUT slice")
+    tg.links.new(tms.outputs["Output"], mp.inputs["Image"])
+    tb.put(mp.inputs["UV"], uv)
+    menu(mp.inputs["Interpolation"], "Bilinear", "BILINEAR", "Linear")
+    menu(mp.inputs["Extension X"], "Extend", "EXTEND", "Clip")
+    menu(mp.inputs["Extension Y"], "Extend", "EXTEND", "Clip")
+    outs.append(mp.outputs["Image"])
+toned = tb.mixc(tb.m("SUBTRACT", z, sh), outs[0], outs[1], label="tonemapped (linear, 0-1)")
+tg.links.new(tb.switch("RGBA", TI["Tonemap"], TI["Image"], toned, "Tonemap on/off"), tgo.inputs["Image"])
+organize(tg, tb, tgo)
+
+t = comp_group(COMP)
+if t.animation_data:
+    for d in list(t.animation_data.drivers):
+        t.animation_data.drivers.remove(d)
+sock(t, "Image", "OUTPUT", C)
+b2 = B(t, 0, 300)
+b2.new_frame("", rows=2, color=(0.2, 0.2, 0.2), colw=300)
+rl = b2.new("CompositorNodeRLayers")
+rl.scene = sc
+rl.layer = vl.name
+xp = b2.v("ADD", rl.outputs["Diffuse Direct"], rl.outputs["zzz_ambient"], label="X = Diffuse Direct + zzz_ambient")
+b2.new_frame("Character Grade", rows=1, color=(0.15, 0.2, 0.25), colw=320)
+gn = b2.new("CompositorNodeGroup", "ZZZ Character Grade")
+gn.node_tree = g
+gn.width = 300
+t.links.new(rl.outputs["Image"], gn.inputs["Image"])
+t.links.new(xp, gn.inputs["Graded Part"])
+t.links.new(rl.outputs["zzz_character"], gn.inputs["Mask"])
+b2.new_frame("Hair Shadow", rows=1, color=(0.25, 0.2, 0.12), colw=320)
+hn = b2.new("CompositorNodeGroup", HS)
+hn.node_tree = h
+hn.width = 300
+t.links.new(gn.outputs["Image"], hn.inputs["Image"])
+t.links.new(rl.outputs["Depth"], hn.inputs["Depth"])
+t.links.new(rl.outputs["zzz_hs_face"], hn.inputs["Face"])
+t.links.new(rl.outputs["zzz_hs_vec"], hn.inputs["Offset"])
+t.links.new(rl.outputs["zzz_hs_occ"], hn.inputs["Occluder"])
+b2.new_frame("Bloom", rows=1, color=(0.2, 0.22, 0.12), colw=320)
+bln = b2.new("CompositorNodeGroup", BLOOM)
+bln.node_tree = bg
+bln.width = 300
+t.links.new(hn.outputs["Image"], bln.inputs["Image"])
+menu(bln.inputs["Preset"], "In-world")
+b2.new_frame("Tonemap", rows=1, color=(0.25, 0.2, 0.15), colw=320)
+tn = b2.new("CompositorNodeGroup", TONE)
+tn.node_tree = tg
+tn.width = 300
+t.links.new(bln.outputs["Image"], tn.inputs["Image"])
+if tluts:
+    menu(tn.inputs["LUT"], TONE_NAMES["73133"], tluts[-1][0])
+b2.new_frame("", rows=1)
+o = b2.new("NodeGroupOutput")
+t.links.new(tn.outputs["Image"], o.inputs["Image"])
+organize(t, b2)
+gn.inputs["LUT"].default_value = default
+sc.compositing_node_group = t
+if hasattr(sc.render, "compositor_precision"):
+    sc.render.compositor_precision = "FULL"
+for win in bpy.context.window_manager.windows:
+    for area in win.screen.areas:
+        if area.type == "VIEW_3D":
+            area.spaces.active.shading.use_compositor = "ALWAYS"
+result = {"luts": len(luts), "default": default, "skipped": skipped, "interp": interp,
+          "size_node": info.bl_idname if info else None, "size_from_image": not isinstance(Nsock, float)}

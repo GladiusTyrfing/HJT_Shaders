@@ -1,0 +1,17 @@
+{
+  "always_hidden": [],
+  "forms": {
+    "1": {
+      "label": "Gun 1",
+      "hide": ["Kafka_Weapon_2"],
+      "proxy": "Kafka_HairShadow",
+      "swap": {}
+    },
+    "2": {
+      "label": "Gun 2",
+      "hide": ["Kafka_Weapon_1"],
+      "proxy": "Kafka_HairShadow",
+      "swap": {}
+    }
+  }
+}

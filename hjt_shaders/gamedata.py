@@ -1,0 +1,189 @@
+import hashlib
+import json
+import os
+import threading
+
+import bpy
+
+from . import config, net
+
+ROOT = os.path.dirname(os.path.realpath(__file__))
+PACKAGE = __package__
+REPO_DATA = os.path.join(os.path.dirname(ROOT), "data")
+MANIFEST = "manifest.json"
+
+
+class _Status:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.state = "IDLE"
+        self.done = 0
+        self.total = 0
+        self.bytes_done = 0
+        self.bytes_total = 0
+        self.error = ""
+        self.revision = ""
+        self.changed = 0
+        self.thread = None
+
+    def set(self, **kw):
+        with self.lock:
+            for k, v in kw.items():
+                setattr(self, k, v)
+        net.redraw()
+
+
+_STATUS = {}
+
+
+def status(pid):
+    return _STATUS.setdefault(pid, _Status())
+
+
+def installed():
+    return PACKAGE.startswith("bl_ext.")
+
+
+def dev(pid):
+    return os.path.isfile(os.path.join(REPO_DATA, pid, MANIFEST)) and not installed()
+
+
+def user_root():
+    if installed():
+        try:
+            return bpy.utils.extension_path_user(PACKAGE, path="data", create=True)
+        except Exception:
+            pass
+    return REPO_DATA
+
+
+def root(pid):
+    if not installed() and os.path.isdir(os.path.join(REPO_DATA, pid)):
+        return os.path.join(REPO_DATA, pid)
+    p = os.path.join(user_root(), pid)
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def _base(pid):
+    if not installed() and os.path.isdir(os.path.join(REPO_DATA, pid)):
+        return os.path.join(REPO_DATA, pid)
+    return os.path.join(user_root(), pid)
+
+
+def relink(pid):
+    base = _base(pid)
+    if not os.path.isdir(base):
+        return 0
+    marks = ("/data/%s/" % pid, "/profiles/%s/data/" % pid)
+    fixed = 0
+    for im in bpy.data.images:
+        if im.source != "FILE" or im.packed_file or not im.filepath:
+            continue
+        path = bpy.path.abspath(im.filepath)
+        if os.path.exists(path):
+            continue
+        q = path.replace("\\", "/")
+        for m in marks:
+            i = q.rfind(m)
+            if i < 0:
+                continue
+            new = os.path.join(base, *q[i + len(m):].split("/"))
+            if os.path.isfile(new):
+                im.filepath = new
+                im.reload()
+                fixed += 1
+            break
+    return fixed
+
+
+def characters(pid):
+    return os.path.join(root(pid), "characters")
+
+
+def local_manifest(pid):
+    try:
+        with open(os.path.join(root(pid), MANIFEST), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def ready(pid):
+    if dev(pid):
+        return True
+    m = local_manifest(pid)
+    return bool(m and m.get("complete"))
+
+
+def size_mb(manifest):
+    return sum(v.get("size", 0) for v in (manifest or {}).get("files", {}).values()) / 1048576.0
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _needs(base, rel, info, old):
+    path = os.path.join(base, rel)
+    if not os.path.isfile(path) or os.path.getsize(path) != info["size"]:
+        return True
+    if old and old.get("files", {}).get(rel, {}).get("sha256") == info["sha256"]:
+        return False
+    return _sha256(path) != info["sha256"]
+
+
+def _worker(pid):
+    st = status(pid)
+    try:
+        remote = net.read_json(config.raw("data/%s/%s" % (pid, MANIFEST)))
+        base = root(pid)
+        old = local_manifest(pid)
+        files = remote.get("files", {})
+        todo = [(rel, info) for rel, info in sorted(files.items()) if _needs(base, rel, info, old)]
+        st.set(state="DOWNLOADING", done=0, total=len(todo), bytes_done=0,
+               bytes_total=sum(i["size"] for _, i in todo), revision=remote.get("revision", ""))
+        got = 0
+        for i, (rel, info) in enumerate(todo):
+            path = os.path.join(base, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+
+            def prog(done, total, start=got):
+                st.bytes_done = start + done
+                net.redraw()
+            net.download(config.raw("data/%s/%s" % (pid, rel)), path, prog, info["size"])
+            if _sha256(path) != info["sha256"]:
+                raise ValueError("checksum mismatch for %s" % rel)
+            got += info["size"]
+            st.set(done=i + 1, bytes_done=got)
+        for rel in (old or {}).get("files", {}):
+            if rel not in files:
+                try:
+                    os.remove(os.path.join(base, rel))
+                except OSError:
+                    pass
+        remote["complete"] = True
+        with open(os.path.join(base, MANIFEST), "w", encoding="utf-8") as f:
+            json.dump(remote, f, indent=1, sort_keys=True)
+        st.set(state="READY", changed=len(todo), error="")
+    except Exception as exc:
+        st.set(state="ERROR", error=str(exc))
+
+
+def sync(pid):
+    st = status(pid)
+    if dev(pid):
+        st.set(state="READY", error="", changed=0)
+        return False
+    if not net.online_allowed():
+        st.set(state="ERROR", error="Online access is off (Preferences > System > Network)")
+        return False
+    if st.thread is not None and st.thread.is_alive():
+        return False
+    st.set(state="CHECKING", error="", done=0, total=0)
+    st.thread = net.run(_worker, pid, name="hjt-shaders-data-" + pid)
+    return True

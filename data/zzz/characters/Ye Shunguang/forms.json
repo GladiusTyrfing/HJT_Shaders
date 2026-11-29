@@ -1,0 +1,24 @@
+{
+  "always_hidden": ["Zhenzhen_Jiao", "Zhenzhen_Leg_FX"],
+  "forms": {
+    "1": {
+      "label": "Base",
+      "hide": ["Zhenzhen_Pro_Hair", "Zhenzhen_Pro_HairShadow", "Zhenzhen_Piaodai_Pro"],
+      "proxy": "Zhenzhen_2_HairShadow",
+      "swap": {}
+    },
+    "2": {
+      "label": "Pro",
+      "hide": ["Zhenzhen_Hair_1", "Zhenzhen_2_Hair", "Zhenzhen_2_HairShadow", "Zhenzhen_Piaodai", "Zhenzhen_Fashi_1", "Zhenzhen_Fashi_2"],
+      "proxy": "Zhenzhen_Pro_HairShadow",
+      "swap": {
+        "MAT_Zhenzhen_Body": "MAT_Zhenzhen_Body_Pro",
+        "MAT_Zhenzhen_Body_T": "MAT_Zhenzhen_Body_Pro_T",
+        "MAT_Zhenzhen_Face": "MAT_Zhenzhen_Face_Pro",
+        "MAT_Zhenzhen_Eyebrows": "MAT_Zhenzhen_Eyebrows_Pro",
+        "MAT_Zhenzhen_Leg": "MAT_Zhenzhen_Leg_Pro",
+        "MAT_Zhenzhen_Hair_2": "MAT_Zhenzhen_Hair_2_pro"
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+HJT_Shaders - Copyright (C) 2026 HJT Studio
+
+LICENCE
+
+The add-on code (hjt_shaders/) and the build tools (tools/) are free software under the
+GNU General Public License v3.0 or later (see LICENSE). Blender add-ons run inside Blender's GPL Python API,
+so the GPL applies to them.
+
+What the GPL means for you:
+
+- You may use HJT_Shaders for any purpose, including commercial renders and animations.
+- If you share a changed version of the add-on, you must share its full source under the same GPL licence,
+  keep this notice and the copyright lines, and state that you changed it.
+
+NAME AND BRANDING
+
+"HJT_Shaders", "HJT Studio" and the HJT logo are the names of this project. The GPL covers the code, not the
+names: a changed or redistributed version must use a different name and must not suggest that HJT Studio made
+or endorses it. Credit to the original project ("based on HJT_Shaders by HJT Studio") is welcome.
+
+GAME DATA
+
+The folder data/ holds material data, lookup tables and textures taken from the games each profile supports,
+so the shaders can rebuild the games' look. These files belong to their publishers (for Zenless Zone Zero:
+HoYoverse / COGNOSPHERE). They are provided for fan, study and non-commercial rendering use, are not covered by
+the GPL, and are removed on request by the rights holder.
+
+HJT_Shaders is a fan project. It is not affiliated with or endorsed by HoYoverse, COGNOSPHERE or any other game
+publisher.
