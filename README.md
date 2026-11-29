@@ -13,6 +13,7 @@
   <a href="https://github.com/GladiusTyrfing/HJT_Shaders/releases/latest"><img src="https://img.shields.io/github/v/release/GladiusTyrfing/HJT_Shaders?label=release&color=e8384f" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Blender-5.3%2B-f5792a?logo=blender&logoColor=white" alt="Blender 5.3+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-8a2be2" alt="GPL-3.0"></a>
+  <a href="https://discord.gg/J4p9EmasYF"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
 ---
@@ -33,6 +34,7 @@
 - [Performance](#performance)
 - [Known issues](#known-issues)
 - [Updating](#updating)
+- [Community and support](#community-and-support)
 - [License](#license)
 
 ---
@@ -42,10 +44,18 @@
 Every game lives in its own **profile**: its own shader groups, its own panel and its own game data.
 Profiles are added over time, and each one downloads only the data it needs.
 
-| Profile | Game | Status |
-| :-- | :-- | :-- |
-| `zzz` | Zenless Zone Zero | **Available** |
-| more | more games | In development |
+<table>
+  <tr><th></th><th align="left">Game</th><th align="left">Profile</th><th align="left">Status</th></tr>
+  <tr><td align="center"><img src="assets/games/zzz.webp" width="40" height="40" alt="Zenless Zone Zero"></td><td>Zenless Zone Zero</td><td><code>zzz</code></td><td><b>Available</b></td></tr>
+  <tr><td align="center"><img src="assets/games/genshin.webp" width="40" height="40" alt="Genshin Impact"></td><td>Genshin Impact</td><td><code>genshin</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/hsr.webp" width="40" height="40" alt="Honkai: Star Rail"></td><td>Honkai: Star Rail</td><td><code>hsr</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/endfield.webp" width="40" height="40" alt="Arknights: Endfield"></td><td>Arknights: Endfield</td><td><code>endfield</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/gfl2.webp" width="40" height="40" alt="Girls' Frontline 2: Exilium"></td><td>Girls' Frontline 2: Exilium</td><td><code>gfl2</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/nte.webp" width="40" height="40" alt="Neverness to Everness"></td><td>Neverness to Everness</td><td><code>nte</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/ananta.webp" width="40" height="40" alt="Ananta"></td><td>Ananta</td><td><code>ananta</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/hna.webp" width="40" height="40" alt="Honkai: Nexus Anima"></td><td>Honkai: Nexus Anima</td><td><code>hna</code></td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/silver_palace.webp" width="40" height="40" alt="Silver Palace"></td><td>Silver Palace</td><td><code>silver_palace</code></td><td>In development</td></tr>
+</table>
 
 ---
 
@@ -370,7 +380,7 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 - **Beta and test models**: models taken from beta or test builds of a game can be missing data the shader relies on, for example the UV1 channel that holds the smoothed outline normals. The add-on fills in what it can (missing outline normals are rebuilt from the mesh), but such models can still show uneven outlines or other small differences from the game.
 - **Exports without vertex colours or extra UV channels** show the same kind of differences. Export models with all UV channels and vertex colours.
 
-Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shaders/issues) with a screenshot and the model name.
+Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shaders/issues/new/choose) with a screenshot and the model name, or ask on [Discord](https://discord.gg/J4p9EmasYF).
 
 ---
 
@@ -378,6 +388,17 @@ Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shad
 
 - **Add-on**: HJT_Shaders updates itself from this repository. It checks once a day when Blender starts (switch this off in the add-on preferences), or press **Check for Updates** in the panel's *Addon* section. When an update is shown, press **Update**: only the changed files are downloaded, checked and installed, and the add-on reloads. Your scenes keep working.
 - **Game data**: press the refresh button next to *Game data ready* in the panel. Only changed files are downloaded.
+
+---
+
+## Community and support
+
+<p align="center">
+  <a href="https://discord.gg/J4p9EmasYF"><img src="https://img.shields.io/badge/Join%20the%20HJT%20Studio%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the HJT Studio Discord"></a>
+</p>
+
+- **Discord**: questions, help with a model, showcases of your renders, and news about updates and new game profiles. The Discord button in the add-on's panel opens the server too.
+- **Bugs and feature requests**: open an [issue](https://github.com/GladiusTyrfing/HJT_Shaders/issues/new/choose). The form asks for your Blender version, the add-on version, the game and the model, which makes problems much faster to fix.
 
 ---
 

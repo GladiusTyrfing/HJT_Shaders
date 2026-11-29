@@ -1,6 +1,6 @@
 import bpy
 
-from . import core, deps, gamedata, ui_kit, updater
+from . import config, core, deps, gamedata, icons, ui_kit, updater
 
 
 def draw_update_banner(layout):
@@ -8,9 +8,8 @@ def draw_update_banner(layout):
     if j.state == "DOWNLOADING":
         layout.progress(factor=j.progress, type="BAR", text="Updating HJT_Shaders")
     elif j.state == "AVAILABLE" and not updater.dev():
-        box = layout.box()
-        row = box.row(align=True)
-        row.label(text="Update available (%d file(s))" % (len(j.files) + len(j.removed)), icon="INFO")
+        row = layout.box().row(align=True)
+        row.label(text="Update available", icon="INFO")
         row.operator("hjt_shaders.update_install", text="Update", icon="IMPORT")
     elif j.state == "INSTALLED":
         layout.label(text="HJT_Shaders updated", icon="CHECKMARK")
@@ -20,25 +19,19 @@ def draw_updates(layout):
     j = updater.JOB
     col = layout.column(align=True)
     col.label(text="HJT_Shaders %s%s" % (updater.current_version(), " (development copy)" if updater.dev() else ""), icon="PACKAGE")
+    available = j.state == "AVAILABLE" and not updater.dev()
     row = col.row(align=True)
     row.operator("hjt_shaders.update_check", icon="FILE_REFRESH")
-    if j.state == "AVAILABLE" and not updater.dev():
-        row.operator("hjt_shaders.update_install", icon="IMPORT")
-    msg = {"CHECKING": ("Checking GitHub", "SORTTIME"), "UP_TO_DATE": ("Up to date", "CHECKMARK"),
-           "INSTALLED": ("Updated and reloaded", "CHECKMARK")}.get(j.state)
+    if available:
+        row.operator("hjt_shaders.update_install", text="Update", icon="IMPORT")
+    msg = {"CHECKING": ("Checking for updates", "SORTTIME"), "UP_TO_DATE": ("Up to date", "CHECKMARK"),
+           "DOWNLOADING": ("Updating", "SORTTIME"), "INSTALLED": ("Updated", "CHECKMARK")}.get(j.state)
     if j.state == "AVAILABLE":
-        msg = ("%d file(s) changed on GitHub" % (len(j.files) + len(j.removed)), "INFO")
+        msg = ("Update available", "INFO") if available else ("Up to date", "CHECKMARK")
     if j.state == "ERROR" and j.error:
         msg = (j.error, "CANCEL")
     if msg:
         col.label(text=msg[0], icon=msg[1])
-    info = j.info or {}
-    if j.state == "AVAILABLE" and info.get("message"):
-        box = col.box()
-        box.label(text="%s  %s" % (info.get("date", ""), info.get("sha", "")[:7]))
-        for line in info["message"].splitlines()[:6]:
-            if line.strip():
-                box.label(text=line.strip()[:90])
     prefs = bpy.context.preferences.addons.get(__package__)
     if prefs:
         col.prop(prefs.preferences, "auto_update_check")
@@ -49,6 +42,10 @@ def draw_updates(layout):
             layout.prop(prefs.preferences, "use_fbx_plus")
     else:
         deps.draw_status(layout)
+    layout.separator()
+    row = layout.row(align=True)
+    icons.discord_button(row, text="Join the Discord")
+    row.operator("wm.url_open", text="GitHub", icon="URL").url = config.page()
 
 
 def draw_data(layout, p):
@@ -79,6 +76,9 @@ class HJT_PT_main(bpy.types.Panel):
     bl_region_type = "UI"
     bl_category = "HJT_Shaders"
     bl_label = "HJT_Shaders"
+
+    def draw_header_preset(self, context):
+        icons.discord_button(self.layout)
 
     def draw(self, context):
         s = context.scene.hjt_shaders
@@ -156,6 +156,7 @@ classes = (HJT_PT_main, HJT_PT_profile, HJT_PT_dev)
 
 
 def register():
+    icons.register()
     ui_kit.register()
     for c in classes:
         bpy.utils.register_class(c)
@@ -165,3 +166,4 @@ def unregister():
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
     ui_kit.unregister()
+    icons.unregister()

@@ -14,8 +14,9 @@ class HJT_Prefs(bpy.types.AddonPreferences):
                                          description="Import game models with HJT FBX+ when it is installed")
 
     def draw(self, context):
-        from . import dev_reload
+        from . import dev_reload, icons
         l = self.layout
+        icons.discord_button(l, text="Join the HJT Studio Discord: help, questions and updates")
         l.prop(self, "auto_update_check")
         l.prop(self, "use_fbx_plus")
         if dev_reload.DEV:

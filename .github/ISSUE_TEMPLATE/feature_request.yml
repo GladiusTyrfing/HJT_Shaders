@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest a feature, a game profile or a shader improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome! You can also talk them through on the [Discord](https://discord.gg/J4p9EmasYF) first.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like
+      description: Describe the feature and what it would help you do.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: References
+      description: In-game screenshots or videos of the look you are after.

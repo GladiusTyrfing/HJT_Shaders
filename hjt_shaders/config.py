@@ -3,6 +3,7 @@ BRANCH = "main"
 USER_AGENT = "HJT-Shaders"
 TIMEOUT = 20
 
+DISCORD = "https://discord.gg/J4p9EmasYF"
 PACKAGE_DIR = "hjt_shaders"
 DEV_PROFILES = ("genshin",)
 RELEASE_ASSET = r"^hjt_shaders-.*\.zip$"
