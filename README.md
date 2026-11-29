@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/GladiusTyrfing/HJT_Shaders/releases/latest"><img src="https://img.shields.io/github/v/release/GladiusTyrfing/HJT_Shaders?label=release&color=e8384f" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Blender-5.3%2B-f5792a?logo=blender&logoColor=white" alt="Blender 5.3+">
+  <a href="https://www.blender.org/download/"><img src="https://img.shields.io/badge/Blender-5.3%2B-f5792a?logo=blender&logoColor=white" alt="Blender 5.3+"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-8a2be2" alt="GPL-3.0"></a>
   <a href="https://discord.gg/J4p9EmasYF"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
@@ -45,16 +45,16 @@ Every game lives in its own **profile**: its own shader groups, its own panel an
 Profiles are added over time, and each one downloads only the data it needs.
 
 <table>
-  <tr><th></th><th align="left">Game</th><th align="left">Profile</th><th align="left">Status</th></tr>
-  <tr><td align="center"><img src="assets/games/zzz.webp" width="40" height="40" alt="Zenless Zone Zero"></td><td>Zenless Zone Zero</td><td><code>zzz</code></td><td><b>Available</b></td></tr>
-  <tr><td align="center"><img src="assets/games/genshin.webp" width="40" height="40" alt="Genshin Impact"></td><td>Genshin Impact</td><td><code>genshin</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/hsr.webp" width="40" height="40" alt="Honkai: Star Rail"></td><td>Honkai: Star Rail</td><td><code>hsr</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/endfield.webp" width="40" height="40" alt="Arknights: Endfield"></td><td>Arknights: Endfield</td><td><code>endfield</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/gfl2.webp" width="40" height="40" alt="Girls' Frontline 2: Exilium"></td><td>Girls' Frontline 2: Exilium</td><td><code>gfl2</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/nte.webp" width="40" height="40" alt="Neverness to Everness"></td><td>Neverness to Everness</td><td><code>nte</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/ananta.webp" width="40" height="40" alt="Ananta"></td><td>Ananta</td><td><code>ananta</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/hna.webp" width="40" height="40" alt="Honkai: Nexus Anima"></td><td>Honkai: Nexus Anima</td><td><code>hna</code></td><td>In development</td></tr>
-  <tr><td align="center"><img src="assets/games/silver_palace.webp" width="40" height="40" alt="Silver Palace"></td><td>Silver Palace</td><td><code>silver_palace</code></td><td>In development</td></tr>
+  <tr><th></th><th align="left">Game</th><th align="left">Status</th></tr>
+  <tr><td align="center"><img src="assets/games/zzz.webp" width="40" height="40" alt="Zenless Zone Zero"></td><td>Zenless Zone Zero</td><td><b>Available</b></td></tr>
+  <tr><td align="center"><img src="assets/games/genshin.webp" width="40" height="40" alt="Genshin Impact"></td><td>Genshin Impact</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/hsr.webp" width="40" height="40" alt="Honkai: Star Rail"></td><td>Honkai: Star Rail</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/endfield.webp" width="40" height="40" alt="Arknights: Endfield"></td><td>Arknights: Endfield</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/gfl2.webp" width="40" height="40" alt="Girls' Frontline 2: Exilium"></td><td>Girls' Frontline 2: Exilium</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/nte.webp" width="40" height="40" alt="Neverness to Everness"></td><td>Neverness to Everness</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/ananta.webp" width="40" height="40" alt="Ananta"></td><td>Ananta</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/hna.webp" width="40" height="40" alt="Honkai: Nexus Anima"></td><td>Honkai: Nexus Anima</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/silver_palace.webp" width="40" height="40" alt="Silver Palace"></td><td>Silver Palace</td><td>In development</td></tr>
 </table>
 
 ---
@@ -63,7 +63,7 @@ Profiles are added over time, and each one downloads only the data it needs.
 
 **Requirements**
 
-- Blender **5.3** or newer
+- [Blender **5.3**](https://www.blender.org/download/) or newer
 - [HJT FBX+](https://github.com/Jideeh1/HJT-FBX-PLUS), the companion importer for game FBX files. HJT_Shaders offers to install it for you.
 - Online access enabled in Blender (`Edit > Preferences > System > Network > Allow Online Access`), for the game data, HJT FBX+ and updates
 
