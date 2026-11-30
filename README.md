@@ -405,7 +405,11 @@ Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shad
 
 ## License
 
-HJT_Shaders is released under the **GNU General Public License v3.0**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+HJT_Shaders is released under the **GNU General Public License v3.0** with additional terms. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+- **Learn from it**: you're welcome to read the shaders, study how they work and build your own shaders from what you learn.
+- **The original stays the original**: HJT_Shaders may not be republished in modified form under its name. A modified version must use a new name with no HJT names or logo, say clearly that it is modified, not present itself as official or endorsed by HJT Studio, and keep the credit "Based on HJT_Shaders by HJT Studio".
+- Official versions are published only here.
 
 HJT_Shaders does not include any game models. It is a fan project and is not affiliated with or endorsed by the developers or publishers of the games it supports. All game names, characters and assets belong to their respective owners.
 

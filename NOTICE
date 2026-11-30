@@ -6,17 +6,35 @@ The add-on code (hjt_shaders/) and the build tools (tools/) are free software un
 GNU General Public License v3.0 or later (see LICENSE). Blender add-ons run inside Blender's GPL Python API,
 so the GPL applies to them.
 
-What the GPL means for you:
+You may use HJT_Shaders for any purpose, including commercial renders and animations.
 
-- You may use HJT_Shaders for any purpose, including commercial renders and animations.
-- If you share a changed version of the add-on, you must share its full source under the same GPL licence,
-  keep this notice and the copyright lines, and state that you changed it.
+LEARNING FROM THE SHADERS
 
-NAME AND BRANDING
+You are welcome to read the add-on and its shaders, study how they work, and use what you learn to build
+your own shaders and tools.
 
-"HJT_Shaders", "HJT Studio" and the HJT logo are the names of this project. The GPL covers the code, not the
-names: a changed or redistributed version must use a different name and must not suggest that HJT Studio made
-or endorses it. Credit to the original project ("based on HJT_Shaders by HJT Studio") is welcome.
+THE ORIGINAL STAYS THE ORIGINAL
+
+HJT_Shaders is published only by HJT Studio, at https://github.com/GladiusTyrfing/HJT_Shaders.
+The original add-on and its shaders may not be republished in modified form as HJT_Shaders.
+
+As permitted by section 7 of the GNU General Public License v3.0, the following additional terms apply to
+this work and to every modified version of it:
+
+1. Names and logo. A modified version must not use the names "HJT_Shaders", "HJT Studio" or "HJT", or the
+   HJT logo, in its name, add-on id, description, menus, store pages or promotion. Rights to these names and
+   the logo are not granted by this licence (GPL section 7 e).
+
+2. Marked as modified. A modified version must state clearly, in its name or description and in the
+   add-on's information, that it is a modified version and is different from the original (GPL section 7 c).
+
+3. No misrepresentation. A modified version must not claim or suggest that it is the original HJT_Shaders,
+   an official update or release, or made, approved or endorsed by HJT Studio (GPL section 7 c).
+
+4. Credit. A modified version must keep this NOTICE, the copyright lines and the author attribution
+   "Based on HJT_Shaders by HJT Studio" (GPL section 7 b).
+
+If you share a modified version, the GPL also requires you to share its full source under the same licence.
 
 GAME DATA
 
