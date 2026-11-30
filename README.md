@@ -384,7 +384,7 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 - **Beta and test models**: models taken from beta or test builds of a game can be missing data the shader relies on, for example the UV1 channel that holds the smoothed outline normals. The add-on fills in what it can (missing outline normals are rebuilt from the mesh), but such models can still show uneven outlines or other small differences from the game.
 - **Exports without vertex colours or extra UV channels** show the same kind of differences. Export models with all UV channels and vertex colours.
 
-Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shaders/issues/new/choose) with a screenshot and the model name, or ask on [Discord](https://discord.gg/J4p9EmasYF).
+Found something else? Report it on [Discord](https://discord.gg/J4p9EmasYF) with a screenshot and the model name.
 
 ---
 
@@ -401,8 +401,14 @@ Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shad
   <a href="https://discord.gg/J4p9EmasYF"><img src="https://img.shields.io/badge/Join%20the%20HJT%20Studio%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the HJT Studio Discord"></a>
 </p>
 
-- **Discord**: questions, help with a model, showcases of your renders, and news about updates and new game profiles. The Discord button in the add-on's panel opens the server too.
-- **Bugs and feature requests**: open an [issue](https://github.com/GladiusTyrfing/HJT_Shaders/issues/new/choose). The form asks for your Blender version, the add-on version, the game and the model, which makes problems much faster to fix.
+Everything happens on the [HJT Studio Discord](https://discord.gg/J4p9EmasYF): questions, help with a model, bug reports, feature ideas, showcases of your renders, and news about updates and new game profiles. The Discord button in the add-on's panel opens the server too.
+
+**Reporting a bug?** Include these and it gets fixed much faster:
+
+- Blender version and HJT_Shaders version (shown in the panel's *Addon* section)
+- The game and the model (character, weapon or prop)
+- What you did, what you expected and what you saw
+- A screenshot or render, and any error message from the Info bar or *Window > Toggle System Console*
 
 ---
 

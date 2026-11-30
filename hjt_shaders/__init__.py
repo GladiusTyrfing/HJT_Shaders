@@ -6,7 +6,7 @@ bl_info = {
     "location": "View3D > Sidebar (N) > HJT Shaders",
     "description": "Game toon shaders: pick a game, pick a model folder, apply the game's shader and data",
     "doc_url": "https://github.com/GladiusTyrfing/HJT_Shaders",
-    "tracker_url": "https://github.com/GladiusTyrfing/HJT_Shaders/issues",
+    "tracker_url": "https://discord.gg/J4p9EmasYF",
     "category": "Material",
 }
 
