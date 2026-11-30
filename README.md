@@ -35,6 +35,9 @@
 - [Known issues](#known-issues)
 - [Updating](#updating)
 - [Community and support](#community-and-support)
+- [Credits](#credits)
+- [Team](#team)
+- [Special thanks](#special-thanks)
 - [License](#license)
 
 ---
@@ -400,6 +403,35 @@ Found something else? Open an [issue](https://github.com/GladiusTyrfing/HJT_Shad
 
 - **Discord**: questions, help with a model, showcases of your renders, and news about updates and new game profiles. The Discord button in the add-on's panel opens the server too.
 - **Bugs and feature requests**: open an [issue](https://github.com/GladiusTyrfing/HJT_Shaders/issues/new/choose). The form asks for your Blender version, the add-on version, the game and the model, which makes problems much faster to fix.
+
+---
+
+## Credits
+
+Using HJT_Shaders in your renders, animations or videos? **Credit is appreciated but not required.** If you'd like to credit the shaders, something like this is perfect:
+
+```
+Shaders: HJT_Shaders by Gladius_Tyrfing / HJT Studio
+```
+
+---
+
+## Team
+
+| | |
+| :-- | :-- |
+| **Gladius_Tyrfing** | Lead developer |
+| **SlitherZen** | Team |
+| **NomNom** | Team |
+| **Gatox34** | Team |
+
+---
+
+## Special thanks
+
+- **Jideeh**
+- **Hiragara**
+- **Lambo Xiao Long**
 
 ---
 

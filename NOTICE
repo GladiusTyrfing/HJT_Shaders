@@ -6,7 +6,8 @@ The add-on code (hjt_shaders/) and the build tools (tools/) are free software un
 GNU General Public License v3.0 or later (see LICENSE). Blender add-ons run inside Blender's GPL Python API,
 so the GPL applies to them.
 
-You may use HJT_Shaders for any purpose, including commercial renders and animations.
+You may use HJT_Shaders for any purpose, including commercial renders and animations. Credit in your work
+("Shaders: HJT_Shaders by Gladius_Tyrfing / HJT Studio") is appreciated but not required.
 
 LEARNING FROM THE SHADERS
 

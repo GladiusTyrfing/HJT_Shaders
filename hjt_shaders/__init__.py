@@ -1,6 +1,6 @@
 bl_info = {
     "name": "HJT_Shaders",
-    "author": "HJT Studio",
+    "author": "GladiusTyrfing, HJT Studio",
     "version": (1, 0, 0),
     "blender": (5, 3, 0),
     "location": "View3D > Sidebar (N) > HJT Shaders",

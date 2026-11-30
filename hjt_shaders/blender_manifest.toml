@@ -4,7 +4,7 @@ id = "hjt_shaders"
 version = "1.0.0"
 name = "HJT_Shaders"
 tagline = "Game toon shaders for Blender: pick a game, pick a model folder, apply"
-maintainer = "HJT Studio"
+maintainer = "GladiusTyrfing (HJT Studio)"
 type = "add-on"
 
 website = "https://github.com/GladiusTyrfing/HJT_Shaders"
