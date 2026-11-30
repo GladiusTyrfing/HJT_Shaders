@@ -21,6 +21,7 @@
 ## Contents
 
 - [Game profiles](#game-profiles)
+- [Models and website](#models-and-website)
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Zenless Zone Zero](#zenless-zone-zero)
@@ -60,6 +61,22 @@ Profiles are added over time, and each one downloads only the data it needs.
   <tr><td align="center"><img src="assets/games/hna.webp" width="40" height="40" alt="Honkai: Nexus Anima"></td><td>Honkai: Nexus Anima</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/silver_palace.webp" width="40" height="40" alt="Silver Palace"></td><td>Silver Palace</td><td>In development</td></tr>
 </table>
+
+---
+
+## Models and website
+
+<p align="center">
+  <a href="https://hjtstudio.com/"><img src="assets/website.webp" alt="HJT Studio website" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://hjtstudio.com/"><img src="https://img.shields.io/badge/hjtstudio.com-Download%20models-e8384f?style=for-the-badge" alt="hjtstudio.com: download models"></a>
+</p>
+
+Need a model to use with the shaders? Download models from the **[HJT Studio website](https://hjtstudio.com/)**, then point HJT_Shaders' *Model folder* at the downloaded folder and press **Import + Apply Shader**.
+
+The website is also the home of HJT Studio's other projects and news.
 
 ---
 
