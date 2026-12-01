@@ -297,8 +297,8 @@
    "size": 227833
   },
   "npc/NpcPartOverrideInfosTable.json": {
-   "sha256": "2f94601655f1bd189f7c3c3fe57a17d4fc03259fb574f358be0d4d47335b156f",
-   "size": 430005
+   "sha256": "4498c6117debaa5e467498fc2ff0e10ab75050d309d0fc85afc7a3324379fb9c",
+   "size": 412978
   },
   "playables.json": {
    "sha256": "30480f4b47c77c5cc984a6b37e2a43b3ed1d79a692f335d79f42d42a362a13b9",
@@ -1074,5 +1074,5 @@
   }
  },
  "profile": "zzz",
- "revision": "497d425e318b2c2d"
+ "revision": "9ab36ffda5db8d19"
 }

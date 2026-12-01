@@ -12,7 +12,8 @@
         "Transparent renders work. If you turn on Film > Transparent, the saved image has a see-through background.",
         "NPCs no longer show up grey or white. They now get the shader and their proper skin, hair and eye colours.",
         "Some parts were glowing when they shouldn't (like Storyteller's blindfold turning lavender). Now only the parts that glow in the game will glow.",
-        "Models now always import through HJT FBX+ when it's installed."
+        "Models now always import through HJT FBX+ when it's installed.",
+        "Downloading the ZZZ game data works again. It was stopping with a \"checksum mismatch\" error."
       ],
       "new": [
         "Show more than one character at a time. Click the eye next to a name to show or hide that character. Click the name to pick which one you're editing. Ctrl+click a name to show only that one.",
