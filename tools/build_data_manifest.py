@@ -6,6 +6,17 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data")
 SKIP = {"manifest.json"}
+TEXT_EXT = (".json", ".txt", ".csv", ".tsv", ".xml", ".ini", ".cfg")
+
+
+def to_lf(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    if b"\r\n" in data:
+        with open(path, "wb") as f:
+            f.write(data.replace(b"\r\n", b"\n"))
+        return True
+    return False
 
 
 def sha256(path):
@@ -25,6 +36,8 @@ def build(pid):
             if name in SKIP or name.startswith("."):
                 continue
             full = os.path.join(dp, name)
+            if name.lower().endswith(TEXT_EXT):
+                to_lf(full)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             files[rel] = {"size": os.path.getsize(full), "sha256": sha256(full)}
     digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:16]

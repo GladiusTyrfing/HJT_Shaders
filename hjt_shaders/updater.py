@@ -6,7 +6,7 @@ import time
 
 import bpy
 
-from . import config, net, releases
+from . import config, logs, net, releases
 
 PKG_DIR = os.path.dirname(os.path.realpath(__file__))
 SRC = config.PACKAGE_DIR
@@ -138,6 +138,7 @@ def _check_worker():
         if available:
             releases.on_main(notify)
     except Exception as exc:
+        logs.error("Update check failed", exc)
         JOB.set(state="ERROR", error=_reason(exc), checked=time.time())
 
 
@@ -194,6 +195,7 @@ def _download_worker():
         JOB.set(info=info, files=changed, removed=removed)
         releases.on_main(lambda: _apply(stage, changed, removed))
     except Exception as exc:
+        logs.error("Update download failed", exc)
         JOB.set(state="ERROR", error=_reason(exc) if getattr(exc, "code", None) else "Update failed: %s" % exc)
 
 
@@ -214,6 +216,7 @@ def _apply(stage, changed, removed):
         _save()
         bpy.app.timers.register(_reload, first_interval=0.2)
     except Exception as exc:
+        logs.error("Writing the update failed", exc)
         JOB.set(state="ERROR", error="Could not write the update (%s). Install the latest release instead" % exc)
         _fallback()
 

@@ -302,7 +302,9 @@ def build(mat, js):
     kw = js.get("m_ValidKeywords") or js.get("m_ShaderKeywords") or []
     kw = kw.split() if isinstance(kw, str) else list(kw)
     ent = tx.get("_ChannelMixTex")
-    if fl.get("_UseChannelMixer", 0.0) >= 0.5 and (not kw or "_CHANNEL_MIXER" in kw) and ent and not ent["m_Texture"]["IsNull"]:
+    main_ent = tx.get("_MainTex") or {}
+    pre_dyed = bool((main_ent.get("m_Texture") or {}).get("Baked"))
+    if not pre_dyed and fl.get("_UseChannelMixer", 0.0) >= 0.5 and (not kw or "_CHANNEL_MIXER" in kw) and ent and not ent["m_Texture"]["IsNull"]:
         img = load_image(ent["m_Texture"]["Name"], "Non-Color")
         if img:
             uv4 = fl.get("_ChannelMixerUsingUV4", 0.0) >= 0.5

@@ -5,7 +5,7 @@ import threading
 
 import bpy
 
-from . import config, net
+from . import config, logs, net
 
 ROOT = os.path.dirname(os.path.realpath(__file__))
 PACKAGE = __package__
@@ -184,6 +184,7 @@ def _worker(pid):
             json.dump(remote, f, indent=1, sort_keys=True)
         st.set(state="READY", changed=len(todo), error="")
     except Exception as exc:
+        logs.error("Game data download failed (%s)" % pid, exc)
         st.set(state="ERROR", error=str(exc))
 
 

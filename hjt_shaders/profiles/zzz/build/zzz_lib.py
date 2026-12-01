@@ -34,8 +34,11 @@ def normalize(js):
         empty = bool(t.get("empty", True)) or not t.get("name")
         til = (list(t.get("tiling") or [1, 1]) + [1, 1])[:2]
         off = (list(t.get("offset") or [0, 0]) + [0, 0])[:2]
-        tex[t["slot"]] = {"m_Texture": {"m_FileID": 0, "m_PathID": t.get("pathId", 0), "Name": "" if empty else t["name"],
-                                        "IsNull": empty},
+        name = "" if empty else t["name"]
+        stem = re.sub(r"\.[A-Za-z0-9]+$", "", (t.get("file") or "").replace("\\", "/").rsplit("/", 1)[-1])
+        baked = bool(name and stem and stem != name and stem.startswith(name + "_MAT_"))
+        tex[t["slot"]] = {"m_Texture": {"m_FileID": 0, "m_PathID": t.get("pathId", 0), "Name": stem if baked else name,
+                                        "Original": name, "Baked": baked, "IsNull": empty},
                           "m_Scale": {"X": til[0], "Y": til[1]}, "m_Offset": {"X": off[0], "Y": off[1]}}
     name = js.get("name", "")
     return {"m_Shader": {"Name": js.get("shader", ""), "m_FileID": 0, "m_PathID": 0, "IsNull": False},

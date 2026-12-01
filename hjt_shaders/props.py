@@ -13,6 +13,9 @@ class HJT_Prefs(bpy.types.AddonPreferences):
                                                           "hour while it is open, and show a popup when one is found")
     use_fbx_plus: bpy.props.BoolProperty(name="Import with HJT FBX+", default=True,
                                          description="Import game models with HJT FBX+ when it is installed")
+    write_logs: bpy.props.BoolProperty(name="Write logs", default=True,
+                                       description="Keep a log of add-on errors and crashes (no personal or PC information) "
+                                                   "so problems are easier to report")
 
     def draw(self, context):
         from . import dev_reload, icons
@@ -20,6 +23,7 @@ class HJT_Prefs(bpy.types.AddonPreferences):
         icons.discord_button(l, text="Join the HJT Studio Discord: help, questions and updates")
         l.prop(self, "auto_update_check")
         l.prop(self, "use_fbx_plus")
+        l.prop(self, "write_logs")
         if dev_reload.DEV:
             l.prop(self, "auto_reload")
 

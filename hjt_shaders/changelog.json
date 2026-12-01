@@ -1,27 +1,16 @@
 {
   "entries": [
     {
-      "id": "2026-12-01",
+      "id": "2026-12-01-2",
       "title": "Update",
       "date": "2026-12-01",
       "fixed": [
-        "Blender no longer gets slower the longer you use it. You don't need to restart it to make the lag go away anymore.",
-        "The See Through button works now. Turn it on and you can see the eyes through the bangs; turn it off and the bangs are solid. If a character doesn't have this in the game, the button is greyed out.",
-        "The eyebrows now show through the bangs too, not only the eyes. This was missing on characters whose eyebrows are a separate part (like Storyteller, Kafka and Ye Shunguang).",
-        "Each character's head controller now stays inside that character's own folder, instead of all of them piling up in ZZZ Lighting.",
-        "Transparent renders work. If you turn on Film > Transparent, the saved image has a see-through background.",
-        "NPCs no longer show up grey or white. They now get the shader and their proper skin, hair and eye colours.",
-        "Some parts were glowing when they shouldn't (like Storyteller's blindfold turning lavender). Now only the parts that glow in the game will glow.",
-        "Models now always import through HJT FBX+ when it's installed.",
-        "Downloading the ZZZ game data works again. It was stopping with a \"checksum mismatch\" error."
+        "NPCs from newer exports no longer get flat dark skin or white patches around the eyes. Their real textures are used now.",
+        "Downloading the game data no longer stops with a 'checksum mismatch' error. If you saw it, press Download again."
       ],
       "new": [
-        "Show more than one character at a time. Click the eye next to a name to show or hide that character. Click the name to pick which one you're editing. Ctrl+click a name to show only that one.",
-        "You can pick a zip, 7z or rar file, or a single .fbx, .uemodel or .obj file, not only a folder. Archives get unpacked next to themselves automatically.",
-        "NPCs get the same colours they have in the game: skin tone, hair colour and eye colour.",
-        "This What's New window shows up after each update. You can open it again any time from the Addon section.",
-        "The character list is tidier: each character only shows up once.",
-        "A popup now tells you when a new update is out, shows what changed, and lets you install it with one click. The add-on checks when Blender starts and every hour while it's open."
+        "Error and crash log. If something in the add-on goes wrong, or Blender crashes while the add-on is working, the details are saved to a log. Press Copy Last Error in the Addon section and paste it when you ask for help. The log never includes your name, PC details or folder locations, and you can turn it off.",
+        "Character Report. One button in the Addon section saves everything about the character you're working on (parts, materials, textures, shader settings) and copies it, so you can paste it when something looks wrong."
       ]
     }
   ]

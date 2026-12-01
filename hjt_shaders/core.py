@@ -145,6 +145,8 @@ def import_model(path, agent, tag, then=None):
         def done(new, cols, ok, summary):
             if not ok and not new:
                 print("[HJT_Shaders] HJT FBX+ import did not finish (%s)" % summary)
+                from . import logs
+                logs.write("ERROR", "HJT FBX+ import did not finish (%s)" % os.path.basename(path), summary or "")
                 if path.lower().endswith((".fbx", ".obj")):
                     import_fbx(path)
             adopt()
@@ -171,6 +173,8 @@ def import_fbx(path, on_done=None):
             return "pending"
         except Exception as e:
             print("[HJT_Shaders] HJT FBX+ import failed:", e)
+            from . import logs
+            logs.error("HJT FBX+ import could not start (%s)" % os.path.basename(path), e)
     low = path.lower()
     if low.endswith(".uemodel"):
         raise RuntimeError("UEModel files are imported with HJT FBX+: install or enable it (Addon section)")

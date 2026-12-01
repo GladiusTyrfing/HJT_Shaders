@@ -1,6 +1,6 @@
 import bpy
 
-from . import config, core, deps, gamedata, icons, ui_kit, updater
+from . import config, core, deps, gamedata, icons, logs, ui_kit, updater
 
 
 def draw_update_banner(layout):
@@ -43,6 +43,8 @@ def draw_updates(layout):
             layout.prop(prefs.preferences, "use_fbx_plus")
     else:
         deps.draw_status(layout)
+    layout.separator()
+    logs.draw(layout)
     layout.separator()
     row = layout.row(align=True)
     icons.discord_button(row, text="Join the Discord")

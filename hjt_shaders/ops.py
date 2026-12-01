@@ -3,7 +3,7 @@ import traceback
 
 import bpy
 
-from . import core, gamedata
+from . import core, gamedata, logs
 
 
 def _settings(context):
@@ -84,6 +84,7 @@ class HJT_OT_apply(bpy.types.Operator):
                 name, info = p.apply(context, folder)
         except Exception as e:
             traceback.print_exc()
+            logs.error("%s failed (%s)" % (self.bl_label, getattr(_settings(context), "model_dir", "")), e)
             self.report({"ERROR"}, "%s: %s" % (type(e).__name__, e))
             return {"CANCELLED"}
         if info and info.get("pending"):
@@ -143,6 +144,7 @@ class HJT_OT_apply_existing(bpy.types.Operator):
             name, info = core.apply_existing(p, context, folder, col)
         except Exception as e:
             traceback.print_exc()
+            logs.error("%s failed (%s)" % (self.bl_label, getattr(_settings(context), "model_dir", "")), e)
             self.report({"ERROR"}, "%s: %s" % (type(e).__name__, e))
             return {"CANCELLED"}
         s.character = name
@@ -197,6 +199,7 @@ class HJT_OT_rebuild(bpy.types.Operator):
                 info = p.rebuild(context)
         except Exception as e:
             traceback.print_exc()
+            logs.error("%s failed (%s)" % (self.bl_label, getattr(_settings(context), "model_dir", "")), e)
             self.report({"ERROR"}, "%s: %s" % (type(e).__name__, e))
             return {"CANCELLED"}
         _after(info)
