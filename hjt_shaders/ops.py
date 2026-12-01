@@ -252,6 +252,40 @@ class HJT_OT_update_install(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HJT_OT_update_popup(bpy.types.Operator):
+    bl_idname = "hjt_shaders.update_popup"
+    bl_label = "HJT_Shaders Update"
+    bl_description = "A newer version of HJT_Shaders is on GitHub"
+    bl_options = {"INTERNAL"}
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self, width=560, title="HJT_Shaders update available",
+                                                          confirm_text="Update Now")
+
+    def draw(self, context):
+        from . import changelog, updater
+        j = updater.JOB
+        info = j.info or {}
+        l = self.layout
+        l.label(text="A new update for HJT_Shaders is on GitHub", icon="INFO")
+        if info.get("date"):
+            l.label(text="Published %s" % info["date"], icon="TIME")
+        if j.notes:
+            for e in j.notes:
+                changelog.draw_entry(l, e)
+        elif info.get("message"):
+            l.box().label(text=info["message"].splitlines()[0][:90], icon="TEXT")
+        l.label(text="Click Update Now to install it, or update later from the HJT_Shaders panel.")
+
+    def execute(self, context):
+        from . import updater
+        if not updater.update():
+            if updater.JOB.error:
+                self.report({"ERROR"}, updater.JOB.error)
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class HJT_OT_fbx_plus_install(bpy.types.Operator):
     bl_idname = "hjt_shaders.fbx_plus_install"
     bl_label = "Install HJT FBX+"
@@ -267,7 +301,8 @@ class HJT_OT_fbx_plus_install(bpy.types.Operator):
 
 
 classes = (HJT_OT_data_sync, HJT_OT_detect, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_char_visible, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
-           HJT_OT_open_folder, HJT_OT_update_check, HJT_OT_update_install, HJT_OT_fbx_plus_install)
+           HJT_OT_open_folder, HJT_OT_update_check, HJT_OT_update_install, HJT_OT_update_popup,
+           HJT_OT_fbx_plus_install)
 
 
 def register():
@@ -275,10 +310,13 @@ def register():
     for c in classes:
         bpy.utils.register_class(c)
     if not bpy.app.background:
-        bpy.app.timers.register(updater.auto_check, first_interval=3.0)
+        bpy.app.timers.register(updater.auto_check, first_interval=3.0, persistent=True)
         deps.remind()
 
 
 def unregister():
+    from . import updater
+    if bpy.app.timers.is_registered(updater.auto_check):
+        bpy.app.timers.unregister(updater.auto_check)
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

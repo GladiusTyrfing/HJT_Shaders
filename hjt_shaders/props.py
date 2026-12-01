@@ -8,8 +8,9 @@ class HJT_Prefs(bpy.types.AddonPreferences):
 
     auto_reload: bpy.props.BoolProperty(name="Auto reload on file change", default=True,
                                         description="Reload the addon when its source files change")
-    auto_update_check: bpy.props.BoolProperty(name="Check for updates daily", default=True,
-                                              description="Look for a newer version on GitHub once a day when Blender starts")
+    auto_update_check: bpy.props.BoolProperty(name="Check for updates", default=True,
+                                              description="Look for a newer version on GitHub when Blender starts and every "
+                                                          "hour while it is open, and show a popup when one is found")
     use_fbx_plus: bpy.props.BoolProperty(name="Import with HJT FBX+", default=True,
                                          description="Import game models with HJT FBX+ when it is installed")
 

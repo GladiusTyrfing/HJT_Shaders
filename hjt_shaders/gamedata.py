@@ -137,10 +137,19 @@ def _needs(base, rel, info, old):
     return _sha256(path) != info["sha256"]
 
 
+def _data_ref(pid):
+    try:
+        commits = net.read_json(config.commits_api("data/%s" % pid))
+        return commits[0]["sha"] if commits else None
+    except Exception:
+        return None
+
+
 def _worker(pid):
     st = status(pid)
     try:
-        remote = net.read_json(config.raw("data/%s/%s" % (pid, MANIFEST)))
+        ref = _data_ref(pid)
+        remote = net.read_json(config.raw("data/%s/%s" % (pid, MANIFEST), ref=ref))
         base = root(pid)
         old = local_manifest(pid)
         files = remote.get("files", {})
@@ -155,9 +164,13 @@ def _worker(pid):
             def prog(done, total, start=got):
                 st.bytes_done = start + done
                 net.redraw()
-            net.download(config.raw("data/%s/%s" % (pid, rel)), path, prog, info["size"])
+            net.download(config.raw("data/%s/%s" % (pid, rel), ref=ref), path, prog, info["size"])
             if _sha256(path) != info["sha256"]:
-                raise ValueError("checksum mismatch for %s" % rel)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+                raise ValueError("A downloaded file was damaged (%s). Click Download to try again" % rel)
             got += info["size"]
             st.set(done=i + 1, bytes_done=got)
         for rel in (old or {}).get("files", {}):

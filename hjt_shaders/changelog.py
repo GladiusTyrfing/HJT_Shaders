@@ -61,6 +61,34 @@ def _lines(layout, text, icon):
         col.label(text=p, icon="BLANK1")
 
 
+def draw_entry(layout, e):
+    box = layout.box()
+    title = e.get("title") or e.get("id", "")
+    box.label(text="%s   %s" % (title, e.get("date", "")), icon="PACKAGE")
+    if e.get("fixed"):
+        box.label(text="Fixed")
+        for t in e["fixed"]:
+            _lines(box, t, "CHECKMARK")
+    if e.get("new"):
+        box.label(text="New")
+        for t in e["new"]:
+            _lines(box, t, "ADD")
+
+
+def new_lines(remote):
+    local = {e["id"]: e for e in entries()}
+    out = []
+    for e in remote:
+        if not isinstance(e, dict) or not e.get("id"):
+            continue
+        old = local.get(e["id"], {})
+        fixed = [t for t in e.get("fixed", []) if t not in old.get("fixed", [])]
+        new = [t for t in e.get("new", []) if t not in old.get("new", [])]
+        if fixed or new:
+            out.append(dict(e, fixed=fixed, new=new))
+    return out[:3]
+
+
 class HJT_OT_whats_new(bpy.types.Operator):
     bl_idname = "hjt_shaders.whats_new"
     bl_label = "What's New"
@@ -78,17 +106,7 @@ class HJT_OT_whats_new(bpy.types.Operator):
             return
         layout.label(text="HJT_Shaders: what's new", icon="INFO")
         for e in ents[:6]:
-            box = layout.box()
-            title = e.get("title") or e["id"]
-            box.label(text="%s   %s" % (title, e.get("date", "")), icon="PACKAGE")
-            if e.get("fixed"):
-                box.label(text="Fixed")
-                for t in e["fixed"]:
-                    _lines(box, t, "CHECKMARK")
-            if e.get("new"):
-                box.label(text="New")
-                for t in e["new"]:
-                    _lines(box, t, "ADD")
+            draw_entry(layout, e)
 
     def execute(self, context):
         mark_seen()

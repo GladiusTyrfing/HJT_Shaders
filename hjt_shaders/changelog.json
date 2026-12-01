@@ -20,7 +20,8 @@
         "You can pick a zip, 7z or rar file, or a single .fbx, .uemodel or .obj file, not only a folder. Archives get unpacked next to themselves automatically.",
         "NPCs get the same colours they have in the game: skin tone, hair colour and eye colour.",
         "This What's New window shows up after each update. You can open it again any time from the Addon section.",
-        "The character list is tidier: each character only shows up once."
+        "The character list is tidier: each character only shows up once.",
+        "A popup now tells you when a new update is out, shows what changed, and lets you install it with one click. The add-on checks when Blender starts and every hour while it's open."
       ]
     }
   ]

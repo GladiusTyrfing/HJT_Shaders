@@ -12,11 +12,16 @@ PKG_DIR = os.path.dirname(os.path.realpath(__file__))
 SRC = config.PACKAGE_DIR
 CODE_EXT = (".py", ".toml", ".json", ".txt")
 STATE_FILE = "update_check.json"
+CHECK_EVERY = 3600
+TICK = 600
 JOB = releases.Job()
 JOB.state = "IDLE"
 JOB.files = []
 JOB.removed = []
 JOB.checked = 0.0
+JOB.notes = []
+JOB.notified = ""
+_LOADED = False
 
 
 def dev():
@@ -64,7 +69,8 @@ def _state_path():
 def _save():
     try:
         with open(_state_path(), "w", encoding="utf-8") as f:
-            json.dump({"checked": JOB.checked, "info": JOB.info, "files": JOB.files, "removed": JOB.removed}, f)
+            json.dump({"checked": JOB.checked, "info": JOB.info, "files": JOB.files, "removed": JOB.removed,
+                       "notes": JOB.notes, "notified": JOB.notified}, f)
     except OSError:
         pass
 
@@ -76,8 +82,10 @@ def load():
     except (OSError, ValueError):
         return
     JOB.checked = float(d.get("checked", 0.0))
+    JOB.notified = d.get("notified", "")
     if d.get("files") or d.get("removed"):
         JOB.info, JOB.files, JOB.removed = d.get("info"), d.get("files", []), d.get("removed", [])
+        JOB.notes = d.get("notes", [])
         JOB.state = "AVAILABLE"
 
 
@@ -109,15 +117,45 @@ def _diff(remote):
     return changed, removed
 
 
+def _remote_notes(sha):
+    from . import changelog
+    try:
+        data = net.read_json(config.raw("%s/changelog.json" % SRC, ref=sha))
+        return changelog.new_lines(data.get("entries", []))
+    except Exception:
+        return []
+
+
 def _check_worker():
     try:
         info, remote = _remote()
         changed, removed = _diff(remote)
+        available = bool(changed or removed)
         JOB.files, JOB.removed = changed, removed
-        JOB.set(state="AVAILABLE" if changed or removed else "UP_TO_DATE", info=info, error="", checked=time.time())
+        JOB.notes = _remote_notes(info["sha"]) if available else []
+        JOB.set(state="AVAILABLE" if available else "UP_TO_DATE", info=info, error="", checked=time.time())
         _save()
+        if available:
+            releases.on_main(notify)
     except Exception as exc:
         JOB.set(state="ERROR", error=_reason(exc), checked=time.time())
+
+
+def notify():
+    if bpy.app.background or dev() or JOB.state != "AVAILABLE":
+        return
+    sha = (JOB.info or {}).get("sha", "")
+    if not sha or sha == JOB.notified:
+        return
+    wm = bpy.context.window_manager
+    if not wm or not wm.windows:
+        return
+    try:
+        bpy.ops.hjt_shaders.update_popup("INVOKE_DEFAULT")
+    except Exception:
+        return
+    JOB.notified = sha
+    _save()
 
 
 def _reason(exc):
@@ -171,7 +209,7 @@ def _apply(stage, changed, removed):
             except OSError:
                 pass
         shutil.rmtree(stage, ignore_errors=True)
-        JOB.files, JOB.removed = [], []
+        JOB.files, JOB.removed, JOB.notes = [], [], []
         JOB.set(state="INSTALLED", error="", progress=1.0)
         _save()
         bpy.app.timers.register(_reload, first_interval=0.2)
@@ -227,9 +265,16 @@ def update():
 
 
 def auto_check():
-    load()
+    global _LOADED
+    if not _LOADED:
+        load()
+        _LOADED = True
     prefs = bpy.context.preferences.addons.get(__package__)
     on = getattr(prefs.preferences, "auto_update_check", True) if prefs else True
-    if on and net.online_allowed() and time.time() - JOB.checked > 86400:
+    if not on or JOB.busy():
+        return TICK
+    if net.online_allowed() and time.time() - JOB.checked > CHECK_EVERY:
         check()
-    return None
+    elif JOB.state == "AVAILABLE":
+        releases.on_main(notify)
+    return TICK

@@ -32,7 +32,18 @@ def read_json(url):
         return json.loads(r.read().decode("utf-8"))
 
 
-def download(url, path, progress=None, expected=0):
+def download(url, path, progress=None, expected=0, tries=3):
+    import time
+    for i in range(tries):
+        try:
+            return _download(url, path, progress, expected)
+        except OSError as exc:
+            if getattr(exc, "code", None) in (403, 404) or i == tries - 1:
+                raise
+            time.sleep(1.5 * (i + 1))
+
+
+def _download(url, path, progress=None, expected=0):
     tmp = path + ".part"
     with get(url) as resp, open(tmp, "wb") as out:
         total = int(resp.headers.get("Content-Length") or expected or 0)
