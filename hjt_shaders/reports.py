@@ -23,7 +23,7 @@ def _json_for(model_dir, mat):
     if not os.path.isdir(mats):
         mats = os.path.join(model_dir or "", "materials")
     if not os.path.isdir(mats):
-        return None, None
+        return None, None, None
     index = {f.lower(): f for f in os.listdir(mats)}
     base = mat.name.split(".")[0]
     for stem in (base, re.sub(r"_\d{7}$", "", base)):
@@ -33,10 +33,43 @@ def _json_for(model_dir, mat):
                 with open(os.path.join(mats, hit), encoding="utf-8-sig") as f:
                     js = json.load(f)
             except (OSError, ValueError):
-                return hit, None
+                return hit, None, None
             sh = (js.get("m_Shader") or {}).get("Name") or js.get("shader") or ""
-            return hit, sh
-    return None, None
+            return hit, sh, js
+    return None, None, None
+
+
+def _tex_stems(model_dir):
+    out = set()
+    if not model_dir or not os.path.isdir(model_dir):
+        return out
+    for dp, dn, fn in os.walk(model_dir):
+        for f in fn:
+            if f.lower().endswith((".png", ".tga", ".exr", ".jpg", ".dds")):
+                out.add(os.path.splitext(f)[0].lower())
+    return out
+
+
+def _stem(path):
+    return re.sub(r"\.[A-Za-z0-9]+$", "", (path or "").replace("\\", "/").rsplit("/", 1)[-1])
+
+
+def _requests(js):
+    out = []
+    if not isinstance(js, dict):
+        return out
+    if isinstance(js.get("textures"), list):
+        for t in js["textures"]:
+            if t.get("slot") and t.get("name") and not t.get("empty", False):
+                out.append((t["slot"], t["name"], _stem(t.get("file"))))
+        return out
+    envs = (js.get("m_SavedProperties") or {}).get("m_TexEnvs")
+    if isinstance(envs, dict):
+        for slot, ent in envs.items():
+            t = (ent or {}).get("m_Texture") or {}
+            if t.get("Name") and not t.get("IsNull"):
+                out.append((slot, t["Name"], ""))
+    return out
 
 
 def _image_line(img):
@@ -111,8 +144,10 @@ def build(context):
             add("%s  %s%s" % (o.name, o.type.lower(), extra))
     add("")
     add("== Materials ==")
+    stems = _tex_stems(md)
+    add("Texture files in model folder: %d" % len(stems))
     for m in seen:
-        jf, sh = _json_for(md, m)
+        jf, sh, js = _json_for(md, m)
         n = _shader_node(m)
         add("%s" % m.name)
         add("    game material file: %s | game shader: %s" % (jf or "NOT FOUND", sh or "?"))
@@ -122,6 +157,13 @@ def build(context):
                                                                 m.get("zzz_colour_id", "-")))
         if not n:
             warn.append("%s has no HJT shader node" % m.name)
+        for slot, tname, fstem in _requests(js):
+            has_file = bool(fstem) and fstem.lower() in stems
+            has_name = tname.lower() in stems
+            state = "file found" if has_file else "plain texture found" if has_name else "NOT IN MODEL FOLDER"
+            add("    asks for [%s]: %s%s  -> %s" % (slot, tname, (" | file " + fstem) if fstem and fstem.lower() != tname.lower() else "", state))
+            if slot == "_MainTex" and not (has_file or has_name):
+                warn.append("%s: colour texture %s is not in the model folder" % (m.name, fstem or tname))
         for t in (x for x in m.node_tree.nodes if x.type == "TEX_IMAGE") if m.node_tree else ():
             line = _image_line(t.image)
             add("    texture [%s]: %s" % (t.label or t.name, line))

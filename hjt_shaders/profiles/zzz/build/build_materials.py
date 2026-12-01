@@ -6,7 +6,7 @@ import re
 
 AGENT = globals().get("AGENT", "Ellen")
 FORCE = bool(globals().get("FORCE", False))
-BUILD_KEY = globals().get("BUILD_KEY", "") + "g1"
+BUILD_KEY = globals().get("BUILD_KEY", "") + "g2"
 ROOT = MODEL_DIR
 MATS = os.path.join(ROOT, "Materials")
 pngs = {}
@@ -134,7 +134,44 @@ SLOTS = [("_MainTex", "Albedo", "sRGB"), ("_LightTex", "LightTex", "Non-Color"),
          ("_OtherDataTex", "OtherData", "Non-Color"), ("_OtherDataTex2", "OtherData2", "Non-Color")]
 
 
+PNG_LOWER = {k.lower(): k for k in pngs}
+
+
+def tex_key(name):
+    if not name:
+        return None
+    if name in pngs:
+        return name
+    if name.lower() in PNG_LOWER:
+        return PNG_LOWER[name.lower()]
+    if any(i.packed_file and os.path.splitext(i.name)[0].lower() == name.lower() for i in bpy.data.images):
+        return name
+    return None
+
+
+def fix_textures(js):
+    envs = ((js or {}).get("m_SavedProperties") or {}).get("m_TexEnvs")
+    if not isinstance(envs, dict):
+        return js
+    for ent in envs.values():
+        t = (ent or {}).get("m_Texture") or {}
+        if t.get("IsNull"):
+            continue
+        hit = tex_key(t.get("Name"))
+        if hit:
+            t["Name"] = hit
+            continue
+        alt = tex_key(t.get("Original"))
+        if alt:
+            t["Name"] = alt
+            t["Baked"] = False
+        else:
+            t["Missing"] = True
+    return js
+
+
 def load_image(name, cs):
+    name = tex_key(name) or name
     p = pngs.get(name)
     img = None
     if not (p and p.lower().endswith(".exr")):
@@ -644,7 +681,7 @@ for o in list(col.objects):
             report[mat.name] = "no json"
             continue
         mat["zzz_colour_id"] = cid
-        js = normalize(json.load(open(p, encoding="utf-8")))
+        js = fix_textures(normalize(json.load(open(p, encoding="utf-8"))))
         shader = shader_name(js)
         if shader == SH_PROXY:
             roles.add("hair_proxy")
@@ -708,7 +745,7 @@ if FORMS and os.path.exists(FORMS):
             if not FORCE and mat.get("gs_key") == key and mat.node_tree and len(mat.node_tree.nodes):
                 report[nm] = "unchanged"
             else:
-                report[nm] = build(mat, normalize(json.loads(raw.decode("utf-8"))))
+                report[nm] = build(mat, fix_textures(normalize(json.loads(raw.decode("utf-8")))))
                 mat["gs_key"] = key
             done.add(nm)
 sc = bpy.context.scene
