@@ -29,13 +29,7 @@ LIGHT_COLOR = (0.71705, 0.76859, 0.866)
 
 
 def find_model(folder):
-    hits = []
-    for dp, dn, fn in os.walk(folder):
-        for f in fn:
-            if f.lower().endswith(".fbx"):
-                hits.append(os.path.join(dp, f))
-    hits.sort(key=lambda p: (not os.path.isdir(os.path.join(os.path.dirname(p), "Materials")), len(p)))
-    return hits[0] if hits else None
+    return core.find_model(folder)
 
 
 def detect(folder):
@@ -82,22 +76,8 @@ def char_ctx(col):
     return {"AGENT": col.name, "MODEL_DIR": col.get("gs_model_dir", "")}
 
 
-def import_model(fbx, agent):
-    sc = bpy.context.scene
-    col = bpy.data.collections.get(agent)
-    if col and len(col.objects):
-        return col, False
-    if not col:
-        col = bpy.data.collections.new(agent)
-        sc.collection.children.link(col)
-    before = set(bpy.data.objects)
-    core.import_fbx(fbx)
-    for o in [o for o in bpy.data.objects if o not in before]:
-        for c in list(o.users_collection):
-            c.objects.unlink(o)
-        col.objects.link(o)
-        o["gi_agent"] = agent
-    return col, True
+def import_model(fbx, agent, then=None):
+    return core.import_model(fbx, agent, "gi_agent", then)
 
 
 def ensure_shared(force=False):
@@ -201,18 +181,27 @@ def show(name):
             pass
 
 
-def apply(context, folder):
+def apply(context, folder, then=None):
     fbx = find_model(folder)
     if not fbx:
-        raise RuntimeError("no .fbx in " + folder)
+        raise RuntimeError("no model (.fbx, .uemodel, .obj) in " + folder)
     agent = os.path.splitext(os.path.basename(fbx))[0]
-    col, imported = import_model(fbx, agent)
-    col["gs_game"] = ID
-    col["gs_model_dir"] = os.path.dirname(fbx)
-    show(agent)
-    info = {"imported": imported, "shared": ensure_shared()}
-    info.update(build_character(col))
-    return agent, info
+
+    def finish(col, imported):
+        col["gs_game"] = ID
+        col["gs_model_dir"] = os.path.dirname(fbx)
+        show(agent)
+        info = {"imported": imported, "shared": ensure_shared()}
+        info.update(build_character(col))
+        return agent, info
+
+    if then is not None:
+        col, imported = import_model(fbx, agent, then=lambda c: then(*finish(c, "hjt_fbx_plus")))
+        if imported == "pending":
+            return agent, {"pending": "Importing with HJT FBX+"}
+    else:
+        col, imported = import_model(fbx, agent)
+    return finish(col, imported)
 
 
 def rebuild(context):
@@ -268,11 +257,20 @@ def _uses(m, feature):
 class HJT_OT_gi_show(bpy.types.Operator):
     bl_idname = "hjt_shaders.gi_show"
     bl_label = "Show Character"
-    bl_description = "Make this the active character and exclude the other Genshin characters (keeps Blender light)"
+    bl_description = ("Click: make this the active character (the panel edits it) and show it, other characters stay visible. "
+                      "Ctrl+Click: show only this character (keeps Blender light)")
     name: bpy.props.StringProperty()
+    solo: bpy.props.BoolProperty(options={"SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        self.solo = event.ctrl
+        return self.execute(context)
 
     def execute(self, context):
-        show(self.name)
+        if self.solo:
+            show(self.name)
+        else:
+            core.set_char_visible(self.name, True)
         context.scene.hjt_shaders.character = self.name
         return {"FINISHED"}
 

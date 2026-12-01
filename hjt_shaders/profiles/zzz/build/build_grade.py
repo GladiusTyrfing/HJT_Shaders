@@ -441,9 +441,14 @@ tn.width = 300
 t.links.new(bln.outputs["Image"], tn.inputs["Image"])
 if tluts:
     menu(tn.inputs["LUT"], TONE_NAMES["73133"], tluts[-1][0])
+b2.new_frame("Keep Render Alpha", rows=1, color=(0.2, 0.2, 0.2), colw=260)
+sa = b2.new("CompositorNodeSetAlpha", "Render alpha back (transparent film)")
+menu(sa.inputs["Type"], "Replace Alpha", "REPLACE_ALPHA")
+t.links.new(tn.outputs["Image"], sa.inputs["Image"])
+t.links.new(rl.outputs["Alpha"], sa.inputs["Alpha"])
 b2.new_frame("", rows=1)
 o = b2.new("NodeGroupOutput")
-t.links.new(tn.outputs["Image"], o.inputs["Image"])
+t.links.new(sa.outputs["Image"], o.inputs["Image"])
 organize(t, b2)
 gn.inputs["LUT"].default_value = default
 sc.compositing_node_group = t

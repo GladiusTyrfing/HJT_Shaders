@@ -34,7 +34,6 @@ def head_bone(arm, faces):
 
 
 bone = head_bone(arm, faces)
-col = bpy.data.collections["ZZZ Lighting"]
 if AGENT == "Ellen" and "ZZZ_Head" in bpy.data.objects:
     bpy.data.objects["ZZZ_Head"].name = "ZZZ_Head_Ellen"
 emp = bpy.data.objects.get("ZZZ_Head_" + AGENT)
@@ -42,7 +41,12 @@ if not emp:
     emp = bpy.data.objects.new("ZZZ_Head_" + AGENT, None)
     emp.empty_display_type = "ARROWS"
     emp.empty_display_size = 0.12
-    col.objects.link(emp)
+for c in list(emp.users_collection):
+    if c != agent_col:
+        c.objects.unlink(emp)
+if emp.name not in agent_col.objects:
+    agent_col.objects.link(emp)
+emp["zzz_agent"] = AGENT
 emp.parent = arm
 emp.parent_type = "BONE"
 emp.parent_bone = bone.name

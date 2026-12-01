@@ -29,7 +29,6 @@ head = bpy.data.objects.get("ZZZ_Head_" + AGENT)
 if not hairs or not brow_objs or not head:
     result = {"skipped": "no Hair_T, eyebrows or head", "hairs": [o.name for o in hairs]}
 else:
-    brow = brow_objs[0]
 
     def find_lc(lc):
         if lc.collection == agent_col:
@@ -46,16 +45,23 @@ else:
         lc.exclude = False
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
-    ev = brow.evaluated_get(dg)
-    me = ev.to_mesh()
-    me.calc_loop_triangles()
-    to_head = head.matrix_world.inverted() @ ev.matrix_world
-    co = np.array([tuple(to_head @ v.co) for v in me.vertices])
-    mats = [is_brow(m) for m in brow.data.materials]
-    tris = np.array([t.vertices[:] for t in me.loop_triangles if mats[t.material_index]])
-    face_mats = [bool(m) and (mat_base(m.name).endswith("_Face") or mat_base(m.name).endswith("_Face_Pro")) for m in brow.data.materials]
-    ftris = np.array([t.vertices[:] for t in me.loop_triangles if face_mats[t.material_index]]).reshape(-1, 3)
-    ev.to_mesh_clear()
+    head_inv = head.matrix_world.inverted()
+    co_parts, tri_parts, ftri_parts, base_i = [], [], [], 0
+    for bo in brow_objs:
+        ev = bo.evaluated_get(dg)
+        me = ev.to_mesh()
+        me.calc_loop_triangles()
+        to_head = head_inv @ ev.matrix_world
+        co_parts.append(np.array([tuple(to_head @ v.co) for v in me.vertices]).reshape(-1, 3))
+        mats = [is_brow(m) for m in bo.data.materials]
+        face_mats = [bool(m) and (mat_base(m.name).endswith("_Face") or mat_base(m.name).endswith("_Face_Pro")) for m in bo.data.materials]
+        tri_parts.append(np.array([t.vertices[:] for t in me.loop_triangles if mats[t.material_index]]).reshape(-1, 3) + base_i)
+        ftri_parts.append(np.array([t.vertices[:] for t in me.loop_triangles if face_mats[t.material_index]]).reshape(-1, 3) + base_i)
+        base_i += len(me.vertices)
+        ev.to_mesh_clear()
+    co = np.concatenate(co_parts)
+    tris = np.concatenate(tri_parts).astype(np.int64)
+    ftris = np.concatenate(ftri_parts).astype(np.int64)
     if was_excluded:
         lc.exclude = True
     s, f, u = co[:, 0], -co[:, 1], co[:, 2]
@@ -166,4 +172,4 @@ else:
             t.links.new(sp.outputs[1], co_.inputs["Depth"])
             t.links.new(co_.outputs[0], grp.inputs["See Through Map"])
         out[h.name] = hard_px
-    result = {"brows": [brow.name, len(tris)], "rect_m": [round(float(v), 4) for v in (*lo, *size)], "depth": round(depth, 4), "mask_px": out}
+    result = {"brows": [[o.name for o in brow_objs], len(tris)], "rect_m": [round(float(v), 4) for v in (*lo, *size)], "depth": round(depth, 4), "mask_px": out}

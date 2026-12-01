@@ -15,7 +15,6 @@ ORDER = 10
 
 HERE = os.path.dirname(__file__)
 BUILD = os.path.join(HERE, "build")
-SKIP_DIRS = ("_trident_textures", "_as", "_mat")
 SWITCHES = ("MatCap", "Specular", "Rim", "Emission", "Hair Shadow", "Cloth Shading", "See Through", "SSS", "Nose Line",
             "Soft Shadows")
 SHADER_GROUP = "ZZZ Avatar Standard"
@@ -24,14 +23,7 @@ GROUP_PREFIX = "ZZZ "
 
 
 def find_model(folder):
-    hits = []
-    for dp, dn, fn in os.walk(folder):
-        dn[:] = [d for d in dn if d not in SKIP_DIRS]
-        for f in fn:
-            if f.lower().endswith(".fbx"):
-                hits.append(os.path.join(dp, f))
-    hits.sort(key=lambda p: (not os.path.isdir(os.path.join(os.path.dirname(p), "Materials")), len(p)))
-    return hits[0] if hits else None
+    return core.find_model(folder)
 
 
 def detect(folder):
@@ -96,40 +88,7 @@ def char_ctx(col):
 
 
 def import_model(fbx, agent, then=None):
-    sc = bpy.context.scene
-    col = bpy.data.collections.get(agent)
-    if col and len(col.objects):
-        return col, False
-    if not col:
-        col = bpy.data.collections.new(agent)
-        sc.collection.children.link(col)
-    before = set(bpy.data.objects)
-    before_cols = set(bpy.data.collections)
-
-    def adopt():
-        for o in [o for o in bpy.data.objects if o not in before]:
-            for c in list(o.users_collection):
-                c.objects.unlink(o)
-            col.objects.link(o)
-            o["zzz_agent"] = agent
-        for c in sorted((c for c in bpy.data.collections if c not in before_cols and c != col),
-                        key=lambda c: -len(c.children_recursive)):
-            if not c.all_objects:
-                bpy.data.collections.remove(c)
-
-    if then is not None:
-        def done(new, cols, ok, summary):
-            if not ok:
-                print("[HJT_Shaders] HJT FBX+ import did not finish (%s), using Blender's importer" % summary)
-                core.import_fbx(fbx)
-            adopt()
-            then(col)
-        if core.import_fbx(fbx, on_done=done) == "pending":
-            return col, "pending"
-    else:
-        core.import_fbx(fbx)
-    adopt()
-    return col, True
+    return core.import_model(fbx, agent, "zzz_agent", then)
 
 
 def src_hash(*names):
@@ -200,8 +159,28 @@ def _restore_values(keep):
     return n_set
 
 
+HEAD_PREFIX = "ZZZ_Head_"
+
+
+def tidy_heads():
+    moved, removed = [], []
+    for o in [o for o in bpy.data.objects if o.type == "EMPTY" and o.name.startswith(HEAD_PREFIX)]:
+        col = bpy.data.collections.get(o.name[len(HEAD_PREFIX):])
+        if col is None or not any(x.type == "ARMATURE" for x in col.objects):
+            removed.append(o.name)
+            bpy.data.objects.remove(o)
+            continue
+        if o.name not in col.objects:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            col.objects.link(o)
+            o["zzz_agent"] = col.name
+            moved.append(o.name)
+    return {"moved": moved, "removed": removed}
+
+
 def ensure_shared(force=False):
-    out = {}
+    out = {"heads": tidy_heads()}
     hg = src_hash("build_groups.py", "zzz_lib.py")
     g = bpy.data.node_groups.get(SHADER_GROUP)
     if force or not g or g.get("gs_hash") != hg:
@@ -355,11 +334,20 @@ def _active(context):
 class HJT_OT_zzz_show(bpy.types.Operator):
     bl_idname = "hjt_shaders.zzz_show"
     bl_label = "Show Character"
-    bl_description = "Make this the active character and exclude the other ZZZ characters (keeps Blender light)"
+    bl_description = ("Click: make this the active character (the panel edits it) and show it, other characters stay visible. "
+                      "Ctrl+Click: show only this character (keeps Blender light)")
     name: bpy.props.StringProperty()
+    solo: bpy.props.BoolProperty(options={"SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        self.solo = event.ctrl
+        return self.execute(context)
 
     def execute(self, context):
-        show(self.name)
+        if self.solo:
+            show(self.name)
+        else:
+            core.set_char_visible(self.name, True)
         context.scene.hjt_shaders.character = self.name
         return {"FINISHED"}
 
@@ -397,6 +385,13 @@ class HJT_OT_zzz_form(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def is_seethrough_only(m):
+    if "zzz_seethrough" in m.keys():
+        return bool(m["zzz_seethrough"])
+    base = m.name.split(".")[0]
+    return base.endswith("_Hair_T") or base.endswith("_Hair_Pro_T")
+
+
 class HJT_OT_zzz_switch(bpy.types.Operator):
     bl_idname = "hjt_shaders.zzz_switch"
     bl_label = "Toggle Shader Feature"
@@ -412,6 +407,12 @@ class HJT_OT_zzz_switch(bpy.types.Operator):
         for m, n in _shader_nodes(col):
             if self.switch == "MatCap" and not n.inputs["MatCap Map"].is_linked:
                 continue
+            if self.switch == "See Through":
+                if not n.inputs["See Through Map"].is_linked:
+                    n.inputs["See Through"].default_value = False
+                    continue
+                if is_seethrough_only(m):
+                    n.inputs["Transparent"].default_value = self.value
             if self.switch in n.inputs:
                 n.inputs[self.switch].default_value = self.value
             om = _shader_node_of(bpy.data.materials.get(m.get("zzz_outline_mat", "")))
@@ -915,9 +916,16 @@ def _draw_features(body, context):
         body.label(text="No ZZZ materials on this character", icon="INFO")
         return
     grid = body.grid_flow(columns=2, align=True)
+    has_fringe = any(n.inputs["See Through Map"].is_linked for m, n in nodes if "See Through Map" in n.inputs)
     for sw in SWITCHES:
-        on = any(n.inputs[sw].default_value for m, n in nodes if sw in n.inputs)
-        op = grid.operator("hjt_shaders.zzz_switch", text=sw, depress=on)
+        on = any(n.inputs[sw].default_value for m, n in nodes if sw in n.inputs
+                 and (sw != "See Through" or n.inputs["See Through Map"].is_linked))
+        cell = grid
+        if sw == "See Through" and not has_fringe:
+            cell = grid.row(align=True)
+            cell.enabled = False
+            on = False
+        op = cell.operator("hjt_shaders.zzz_switch", text=sw, depress=on)
         op.name = act.name
         op.switch = sw
         op.value = not on
@@ -1069,42 +1077,9 @@ def _shader_node_of(m):
     return next((n for n in m.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == SHADER_GROUP), None)
 
 
-def _draw_agent(body, context):
-    act = _active(context)
-    key, a = playables.info(act) if act else (None, None)
-    col = body.column(align=True)
-    if a:
-        name = a.get("name", key)
-        if act.get("zzz_outfit"):
-            name += " (%s)" % act["zzz_outfit"]
-        col.label(text=name, icon="USER")
-        col.label(text="Playable agent" if a.get("playable") else "Non-playable character", icon="CHECKMARK" if a.get("playable") else "INFO")
-    elif act:
-        col.label(text="Not in the playables list (NPC, enemy or prop)", icon="INFO")
-    if act:
-        ctx = char_ctx(act)
-        extras = []
-        if ctx["SIG_PATH"] or os.path.isfile(os.path.join(ctx["CHAR_DIR"], "signature_weapon.json")):
-            extras.append(("Signature W-Engine glow", "LIGHT_SUN"))
-        if ctx["FORMS"]:
-            extras.append(("Forms", "MOD_ARMATURE"))
-        for text, icon in extras:
-            col.label(text=text, icon=icon)
-    ag = playables.agents()
-    if not ag:
-        return
-    head, sub = body.panel("gs_zzz_playables_list", default_closed=True)
-    play = sorted((v.get("name", k), bool(v.get("data"))) for k, v in ag.items() if v.get("playable"))
-    head.label(text="Playable agents (%d)" % len(play))
-    if sub:
-        grid = sub.grid_flow(columns=3, even_columns=True, align=True)
-        for name, extra in play:
-            grid.label(text=name, icon="LIGHT_SUN" if extra else "DOT")
-
-
 def ui_sections(context):
     act = _active(context)
-    out = ["characters", ("agent", "Agent", "USER", False, _draw_agent)]
+    out = ["characters"]
     if act and _forms(char_ctx(act)["FORMS"]):
         out.append(("forms", "Forms", "MOD_ARMATURE", False, _draw_forms))
     out += [("features", "Shader features", "NODE_MATERIAL", False, _draw_features)]

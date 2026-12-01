@@ -51,10 +51,10 @@ def start_import(path, on_done, timeout=900.0):
     def tick():
         wm = bpy.context.window_manager
         st = getattr(wm, "hjt_fbx_plus", None)
-        running = bool(st and st.running)
+        running = bool(st and (st.running or st.status_text))
         seen["run"] = seen["run"] or running
         elapsed = time.monotonic() - t0
-        if (running or (not seen["run"] and elapsed < 1.0)) and elapsed < timeout:
+        if (running or (not seen["run"] and elapsed < 3.0)) and elapsed < timeout:
             return 0.25
         new = [o for o in bpy.data.objects if o not in before_objs]
         cols = [c for c in bpy.data.collections if c not in before_cols]

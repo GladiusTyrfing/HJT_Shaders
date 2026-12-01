@@ -1,5 +1,4 @@
 import inspect
-import os
 import traceback
 
 import bpy
@@ -46,8 +45,12 @@ class HJT_OT_detect(bpy.types.Operator):
 
     def execute(self, context):
         s = _settings(context)
-        folder = bpy.path.abspath(s.model_dir)
-        p = core.detect(folder) if os.path.isdir(folder) else None
+        try:
+            folder = core.resolve_source(s.model_dir)
+        except RuntimeError as e:
+            self.report({"WARNING"}, str(e))
+            return {"CANCELLED"}
+        p = core.detect(folder)
         if not p:
             self.report({"WARNING"}, "No game profile recognises this folder")
             return {"CANCELLED"}
@@ -63,13 +66,14 @@ class HJT_OT_apply(bpy.types.Operator):
 
     def execute(self, context):
         s = _settings(context)
-        folder = bpy.path.abspath(s.model_dir)
         p = core.get(s.game)
         if not p:
             self.report({"ERROR"}, "Pick a game")
             return {"CANCELLED"}
-        if not os.path.isdir(folder):
-            self.report({"ERROR"}, "Pick a model folder")
+        try:
+            folder = core.resolve_source(s.model_dir)
+        except Exception as e:
+            self.report({"ERROR"}, str(e))
             return {"CANCELLED"}
         if _missing_data(self, p):
             return {"CANCELLED"}
@@ -120,13 +124,14 @@ class HJT_OT_apply_existing(bpy.types.Operator):
 
     def execute(self, context):
         s = _settings(context)
-        folder = bpy.path.abspath(s.model_dir)
         p = core.get(s.game)
         if not p:
             self.report({"ERROR"}, "Pick a game")
             return {"CANCELLED"}
-        if not os.path.isdir(folder):
-            self.report({"ERROR"}, "Set Model Folder to the model's export folder (material .json files and textures)")
+        try:
+            folder = core.resolve_source(s.model_dir)
+        except Exception as e:
+            self.report({"ERROR"}, "Set Model to the model's export folder or archive (material .json files and textures): %s" % e)
             return {"CANCELLED"}
         if _missing_data(self, p):
             return {"CANCELLED"}
@@ -146,6 +151,18 @@ class HJT_OT_apply_existing(bpy.types.Operator):
         self.report({"INFO"}, "%s: %s%s" % (p.NAME, name, " (saved)" if saved else ""))
         for k, v in (info or {}).items():
             print("[HJT_Shaders]", k, v)
+        return {"FINISHED"}
+
+
+class HJT_OT_char_visible(bpy.types.Operator):
+    bl_idname = "hjt_shaders.char_visible"
+    bl_label = "Show / Hide Character"
+    bl_description = "Show or hide this character in the scene; the other characters stay as they are"
+    bl_options = {"UNDO"}
+    name: bpy.props.StringProperty()
+
+    def execute(self, context):
+        core.set_char_visible(self.name, not core.char_visible(self.name))
         return {"FINISHED"}
 
 
@@ -249,7 +266,7 @@ class HJT_OT_fbx_plus_install(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (HJT_OT_data_sync, HJT_OT_detect, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
+classes = (HJT_OT_data_sync, HJT_OT_detect, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_char_visible, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
            HJT_OT_open_folder, HJT_OT_update_check, HJT_OT_update_install, HJT_OT_fbx_plus_install)
 
 

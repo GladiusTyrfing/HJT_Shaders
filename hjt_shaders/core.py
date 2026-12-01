@@ -28,6 +28,135 @@ def profile_items(self, context):
     return _cache["items"]
 
 
+MODEL_EXT = (".fbx", ".uemodel", ".obj")
+ARCHIVE_EXT = (".zip", ".7z", ".rar")
+SKIP_DIRS = ("_trident_textures", "_as", "_mat", "__MACOSX")
+UNPACK_MARK = ".hjt_unpacked"
+PICKED = {"file": ""}
+
+
+def _fbx_plus_archives():
+    import importlib
+    import sys
+    for name in list(sys.modules):
+        if name.endswith(".hjt_fbx_plus"):
+            try:
+                return importlib.import_module(name + ".archives")
+            except ImportError:
+                return None
+    return None
+
+
+def unpack_archive(path):
+    stem = os.path.splitext(os.path.basename(path))[0]
+    dest = os.path.join(os.path.dirname(path), stem)
+    mark = os.path.join(dest, UNPACK_MARK)
+    st = os.stat(path)
+    sig = "%d %d" % (st.st_size, int(st.st_mtime))
+    try:
+        with open(mark, encoding="utf-8") as f:
+            if f.read().strip() == sig:
+                return dest
+    except OSError:
+        pass
+    os.makedirs(dest, exist_ok=True)
+    arc = _fbx_plus_archives()
+    if arc is not None:
+        try:
+            with arc.open_archive(path) as r:
+                enc = getattr(r, "has_encrypted", False)
+                if enc() if callable(enc) else enc:
+                    raise RuntimeError("%s is password protected: extract it yourself and pick the folder" % os.path.basename(path))
+                r.extract(r.files(), dest)
+        except arc.ArchiveError as e:
+            raise RuntimeError("Could not unpack %s: %s" % (os.path.basename(path), e))
+    elif path.lower().endswith(".zip"):
+        import zipfile
+        with zipfile.ZipFile(path) as z:
+            root = os.path.realpath(dest)
+            for info in z.infolist():
+                target = os.path.realpath(os.path.join(dest, info.filename))
+                if not target.startswith(root + os.sep) and target != root:
+                    continue
+                z.extract(info, dest)
+    else:
+        raise RuntimeError("Unpacking .7z / .rar needs HJT FBX+")
+    with open(mark, "w", encoding="utf-8") as f:
+        f.write(sig)
+    return dest
+
+
+def resolve_source(path):
+    path = os.path.abspath(bpy.path.abspath(path or "")).rstrip("\\/")
+    PICKED["file"] = ""
+    if os.path.isdir(path):
+        return path
+    if not os.path.isfile(path):
+        raise RuntimeError("Pick a model folder, a model file (.fbx, .uemodel, .obj) or an archive (.zip, .7z, .rar)")
+    low = path.lower()
+    if low.endswith(MODEL_EXT):
+        PICKED["file"] = path
+        return os.path.dirname(path)
+    if low.endswith(ARCHIVE_EXT):
+        return unpack_archive(path)
+    raise RuntimeError("%s is not a model or an archive" % os.path.basename(path))
+
+
+def find_model(folder):
+    picked = PICKED["file"]
+    if picked and os.path.isfile(picked):
+        root = os.path.normcase(os.path.abspath(folder))
+        if os.path.normcase(os.path.abspath(picked)).startswith(root):
+            return picked
+    hits = []
+    for dp, dn, fn in os.walk(folder):
+        dn[:] = [d for d in dn if d not in SKIP_DIRS]
+        for f in fn:
+            if f.lower().endswith(MODEL_EXT):
+                hits.append(os.path.join(dp, f))
+    hits.sort(key=lambda p: (not os.path.isdir(os.path.join(os.path.dirname(p), "Materials")),
+                             not p.lower().endswith(".fbx"), len(p)))
+    return hits[0] if hits else None
+
+
+def import_model(path, agent, tag, then=None):
+    sc = bpy.context.scene
+    col = bpy.data.collections.get(agent)
+    if col and len(col.objects):
+        return col, False
+    if not col:
+        col = bpy.data.collections.new(agent)
+        sc.collection.children.link(col)
+    before = set(bpy.data.objects)
+    before_cols = set(bpy.data.collections)
+
+    def adopt():
+        for o in [o for o in bpy.data.objects if o not in before]:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            col.objects.link(o)
+            o[tag] = agent
+        for c in sorted((c for c in bpy.data.collections if c not in before_cols and c != col),
+                        key=lambda c: -len(c.children_recursive)):
+            if not c.all_objects:
+                bpy.data.collections.remove(c)
+
+    if then is not None:
+        def done(new, cols, ok, summary):
+            if not ok and not new:
+                print("[HJT_Shaders] HJT FBX+ import did not finish (%s)" % summary)
+                if path.lower().endswith((".fbx", ".obj")):
+                    import_fbx(path)
+            adopt()
+            then(col)
+        if import_fbx(path, on_done=done) == "pending":
+            return col, "pending"
+    else:
+        import_fbx(path)
+    adopt()
+    return col, True
+
+
 def fbx_is_binary(path):
     with open(path, "rb") as f:
         return f.read(18) == b"Kaydara FBX Binary"
@@ -35,12 +164,19 @@ def fbx_is_binary(path):
 
 def import_fbx(path, on_done=None):
     from . import deps
-    if on_done is not None and not bpy.app.background and deps.fbx_plus_enabled_pref() and deps.fbx_plus_available():
+    use_plus = not bpy.app.background and deps.fbx_plus_enabled_pref() and deps.fbx_plus_available()
+    if on_done is not None and use_plus:
         try:
             deps.start_import(path, on_done)
             return "pending"
         except Exception as e:
-            print("[HJT_Shaders] HJT FBX+ import failed, using Blender's importer:", e)
+            print("[HJT_Shaders] HJT FBX+ import failed:", e)
+    low = path.lower()
+    if low.endswith(".uemodel"):
+        raise RuntimeError("UEModel files are imported with HJT FBX+: install or enable it (Addon section)")
+    if low.endswith(".obj"):
+        bpy.ops.wm.obj_import(filepath=path)
+        return "obj"
     if fbx_is_binary(path):
         bpy.ops.import_scene.fbx(filepath=path, use_custom_normals=True, use_image_search=False, ignore_leaf_bones=True,
                                  automatic_bone_orientation=False)
@@ -129,6 +265,25 @@ def apply_existing(p, context, folder, col):
     return col.name, info
 
 
+def layer_collection(name):
+    def walk(lc):
+        yield lc
+        for c in lc.children:
+            yield from walk(c)
+    return next((lc for lc in walk(bpy.context.view_layer.layer_collection) if lc.name == name), None)
+
+
+def char_visible(name):
+    lc = layer_collection(name)
+    return bool(lc) and not lc.exclude
+
+
+def set_char_visible(name, on):
+    lc = layer_collection(name)
+    if lc is not None:
+        lc.exclude = not on
+
+
 def target_collection(context):
     sel = [o for o in context.selected_objects if o.type in ("MESH", "ARMATURE", "EMPTY")]
     if not sel:
@@ -192,6 +347,11 @@ def hjt_shaders_relink(*_):
     relink_all()
 
 
+def _relink_once():
+    relink_all()
+    return None
+
+
 def _drop_handler():
     for h in list(bpy.app.handlers.load_post):
         if getattr(h, "__name__", "") == "hjt_shaders_relink":
@@ -207,11 +367,14 @@ def register():
             p.register_extra()
     _drop_handler()
     bpy.app.handlers.load_post.append(hjt_shaders_relink)
-    bpy.app.timers.register(lambda: relink_all() and None, first_interval=0.5)
+    if not bpy.app.timers.is_registered(_relink_once):
+        bpy.app.timers.register(_relink_once, first_interval=0.5)
 
 
 def unregister():
     _drop_handler()
+    if bpy.app.timers.is_registered(_relink_once):
+        bpy.app.timers.unregister(_relink_once)
     for p in reversed(profiles()):
         if hasattr(p, "unregister_extra"):
             p.unregister_extra()

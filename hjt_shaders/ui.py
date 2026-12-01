@@ -24,6 +24,7 @@ def draw_updates(layout):
     row.operator("hjt_shaders.update_check", icon="FILE_REFRESH")
     if available:
         row.operator("hjt_shaders.update_install", text="Update", icon="IMPORT")
+    col.operator("hjt_shaders.whats_new", icon="INFO").show_all = True
     msg = {"CHECKING": ("Checking for updates", "SORTTIME"), "UP_TO_DATE": ("Up to date", "CHECKMARK"),
            "DOWNLOADING": ("Updating", "SORTTIME"), "INSTALLED": ("Updated", "CHECKMARK")}.get(j.state)
     if j.state == "AVAILABLE":

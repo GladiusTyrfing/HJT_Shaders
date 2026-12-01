@@ -2,6 +2,7 @@ import bpy
 import hashlib
 import json
 import os
+import re
 
 AGENT = globals().get("AGENT", "Ellen")
 FORCE = bool(globals().get("FORCE", False))
@@ -29,6 +30,46 @@ SIG_DATA = json.load(open(SIG, encoding="utf-8")) if SIG else {}
 if SIG:
     with open(SIG, "rb") as fh:
         BUILD_KEY = BUILD_KEY + hashlib.sha1(fh.read()).hexdigest()[:8]
+
+
+DYE_PATH = os.path.join(DATA, "npc", "NpcPartOverrideInfosTable.json")
+DYE = {}
+if os.path.exists(DYE_PATH):
+    with open(DYE_PATH, "rb") as fh:
+        raw = fh.read()
+    BUILD_KEY = BUILD_KEY + hashlib.sha1(raw).hexdigest()[:8]
+    for e in json.loads(raw.decode("utf-8-sig")).get("PartOverrideInfoList", []):
+        DYE[int(e["id"])] = e
+JSON_INDEX = {f.lower(): f for f in os.listdir(MATS)} if os.path.isdir(MATS) else {}
+
+
+def find_json(name):
+    base = name.split(".")[0]
+    cands = [(base, 0)]
+    m = re.match(r"^(.*)_(\d{7})$", base)
+    if m:
+        cands.append((m.group(1), int(m.group(2))))
+    for stem, cid in cands:
+        hit = JSON_INDEX.get((stem + ".json").lower())
+        if hit:
+            return os.path.join(MATS, hit), cid
+    return None, 0
+
+
+def dye_colors(sp, cid):
+    out = {}
+    for c in "RGBA":
+        v = sp["m_Colors"].get("_%sChannelColor" % c)
+        if v:
+            out[c] = (v["r"], v["g"], v["b"])
+    e = DYE.get(cid) if cid else None
+    if e:
+        flags = list(e.get("overrideColorArray") or []) + [True] * 4
+        for i, c in enumerate("RGBA"):
+            col = e.get(c.lower() + "Color")
+            if col and flags[i]:
+                out[c] = (col["r"] / 255.0, col["g"] / 255.0, col["b"] / 255.0)
+    return out
 
 
 def signature_for(name):
@@ -220,6 +261,7 @@ def build(mat, js):
     is_trans = shader.endswith("Transparent") or is_eye
     g.inputs["Transparent"].default_value = is_trans or see
     g.inputs["See Through"].default_value = see
+    mat["zzz_seethrough"] = 1 if see and not is_trans else 0
     g.inputs["Additive"].default_value = is_trans and fl.get("_Surface", 0.0) > 0.5
     mat.surface_render_method = "BLENDED" if is_trans else "DITHERED"
     if hasattr(mat, "use_transparency_overlap"):
@@ -260,7 +302,7 @@ def build(mat, js):
     kw = js.get("m_ValidKeywords") or js.get("m_ShaderKeywords") or []
     kw = kw.split() if isinstance(kw, str) else list(kw)
     ent = tx.get("_ChannelMixTex")
-    if fl.get("_UseChannelMixer", 0.0) >= 0.5 and "_CHANNEL_MIXER" in kw and ent and not ent["m_Texture"]["IsNull"]:
+    if fl.get("_UseChannelMixer", 0.0) >= 0.5 and (not kw or "_CHANNEL_MIXER" in kw) and ent and not ent["m_Texture"]["IsNull"]:
         img = load_image(ent["m_Texture"]["Name"], "Non-Color")
         if img:
             uv4 = fl.get("_ChannelMixerUsingUV4", 0.0) >= 0.5
@@ -279,10 +321,8 @@ def build(mat, js):
                 t.links.new(mn.outputs["Alpha"], g.inputs["Channel Mix Alpha"])
             g.inputs["Channel Mix UV4"].default_value = uv4
             g.inputs["Channel Mixer"].default_value = True
-            for c in "RGBA":
-                v = sp["m_Colors"].get("_%sChannelColor" % c)
-                if v:
-                    g.inputs["%s Channel Color" % c].default_value = (v["r"], v["g"], v["b"], 1.0)
+            for c, v in dye_colors(sp, int(mat.get("zzz_colour_id", 0))).items():
+                g.inputs["%s Channel Color" % c].default_value = (v[0], v[1], v[2], 1.0)
     mc_names = []
     for i in range(1, 6):
         ent = tx.get("_MatCapTex" if i == 1 else "_MatCapTex%d" % i)
@@ -305,6 +345,8 @@ def build(mat, js):
             t.links.new(nodes[nm].outputs["Color"], cc.inputs["Color %d" % i])
             t.links.new(nodes[nm].outputs["Alpha"], cc.inputs["Alpha %d" % i])
         t.links.new(cc.outputs[0], g.inputs["MatCap Map"])
+        g.inputs["MatCap"].default_value = True
+    elif fl.get("_MatCap", 0.0) > 0.5:
         g.inputs["MatCap"].default_value = True
     ov = signature_for(mat.name)
     if ov:
@@ -594,11 +636,12 @@ for o in list(col.objects):
         mat = bpy.data.materials.get(mname)
         if not mat:
             continue
-        p = os.path.join(MATS, mat.name.split(".")[0] + ".json")
+        p, cid = find_json(mat.name)
         base = mat_base(mat.name)
-        if not os.path.exists(p):
+        if not p:
             report[mat.name] = "no json"
             continue
+        mat["zzz_colour_id"] = cid
         js = normalize(json.load(open(p, encoding="utf-8")))
         shader = shader_name(js)
         if shader == SH_PROXY:

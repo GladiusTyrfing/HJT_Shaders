@@ -25,8 +25,10 @@ class HJT_Prefs(bpy.types.AddonPreferences):
 
 class HJT_Settings(bpy.types.PropertyGroup):
     game: bpy.props.EnumProperty(name="Game", items=core.profile_items)
-    model_dir: bpy.props.StringProperty(name="Model Folder", subtype="DIR_PATH",
-                                        description="Folder of the exported character (model, materials, textures)")
+    model_dir: bpy.props.StringProperty(name="Model", subtype="FILE_PATH",
+                                        description="The exported character: its folder (model, materials, textures), a model file "
+                                                    "(.fbx, .uemodel, .obj) or an archive (.zip, .7z, .rar, unpacked next to it). "
+                                                    "Imported with HJT FBX+")
     save_after: bpy.props.BoolProperty(name="Save after apply", default=True,
                                        description="Save the .blend after applying (only if it has a file path)")
     character: bpy.props.StringProperty(name="Character")

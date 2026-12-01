@@ -1,5 +1,7 @@
 import bpy
 
+from . import core
+
 CE = "Custom Emission"
 
 
@@ -31,7 +33,9 @@ def draw_characters(body, context, p):
     col = body.column(align=True)
     for c in cs:
         row = col.row(align=True)
-        op = row.operator(p.SHOW_OP, text=c.name, depress=(c == act), icon="HIDE_OFF" if c == act else "HIDE_ON")
+        vis = core.char_visible(c.name)
+        row.operator("hjt_shaders.char_visible", text="", icon="HIDE_OFF" if vis else "HIDE_ON", depress=vis).name = c.name
+        op = row.operator(p.SHOW_OP, text=c.name, depress=(c == act), icon="RADIOBUT_ON" if c == act else "RADIOBUT_OFF")
         op.name = c.name
         row.operator(p.REBUILD_OP, text="", icon="FILE_REFRESH").name = c.name
         if not c.get("gs_model_dir"):
