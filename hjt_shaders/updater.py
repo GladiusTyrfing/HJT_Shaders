@@ -41,7 +41,7 @@ def _skip(rel):
     parts = rel.split("/")
     if "__pycache__" in parts or rel.endswith((".pyc", ".pyo")):
         return True
-    return len(parts) > 1 and parts[0] == "profiles" and parts[1] in config.DEV_PROFILES
+    return len(parts) > 2 and parts[0] == "profiles" and parts[1] not in config.SHIPPED_PROFILES
 
 
 def _blob_sha(path):

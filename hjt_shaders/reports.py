@@ -7,8 +7,6 @@ import bpy
 
 from . import core, logs
 
-SHADER_PREFIXES = ("ZZZ ", "GI ")
-
 
 def _val(v):
     if isinstance(v, float):
@@ -88,9 +86,26 @@ def _image_line(img):
     return "%s  %dx%d  %s  %s" % (img.name, w, h, img.colorspace_settings.name, where)
 
 
+def _group_prefixes():
+    return tuple(getattr(p, "GROUP_PREFIX", p.ID.upper() + " ") for p in core.profiles())
+
+
+def _prefixes():
+    return tuple(g.strip().lower() + "_" for g in _group_prefixes())
+
+
+def _first(idb, pf, key):
+    for x in pf:
+        v = idb.get(x + key)
+        if v:
+            return v
+    return None
+
+
 def _shader_node(m):
+    gp = _group_prefixes()
     for n in (m.node_tree.nodes if m.node_tree else ()):
-        if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith(SHADER_PREFIXES) and len(n.inputs) > 10:
+        if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith(gp) and len(n.inputs) > 10:
             return n
     return None
 
@@ -100,6 +115,7 @@ def build(context):
     p = core.get(s.game)
     col = p.active(context) if p and hasattr(p, "active") else None
     lines, warn = [], []
+    pf = _prefixes()
     add = lines.append
     add("HJT_Shaders character report  %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
     add(logs.header())
@@ -115,7 +131,7 @@ def build(context):
     model = core.find_model(md) if md and os.path.isdir(md) else None
     add("Model file: %s" % (os.path.basename(model) if model else "(not found)"))
     for k in sorted(col.keys()):
-        if k.startswith(("zzz_", "gi_", "gs_")) and k != "gs_model_dir":
+        if k.startswith(pf + ("gs_",)) and k != "gs_model_dir":
             add("  %s = %s" % (k, _val(col[k])))
     add("Visible: %s" % core.char_visible(col.name))
     add("")
@@ -124,16 +140,17 @@ def build(context):
     for o in sorted(col.all_objects, key=lambda o: o.name):
         if o.type == "MESH":
             me = o.data
-            if o.get("zzz_outline_of") or o.get("gi_outline_of"):
-                add("%s  (outline hull of %s)" % (o.name, o.get("zzz_outline_of") or o.get("gi_outline_of")))
+            hull = _first(o, pf, "outline_of")
+            if hull:
+                add("%s  (outline hull of %s)" % (o.name, hull))
                 continue
-            add("%s  mesh  verts %d  faces %d  roles [%s]%s" % (o.name, len(me.vertices), len(me.polygons), o.get("zzz_roles", o.get("gi_roles", "")),
+            add("%s  mesh  verts %d  faces %d  roles [%s]%s" % (o.name, len(me.vertices), len(me.polygons), _first(o, pf, "roles") or "",
                                                               "  hidden" if o.hide_get() or o.hide_render else ""))
             add("    UV maps: %s | colour attributes: %s | modifiers: %s" % (
                 ", ".join(u.name for u in me.uv_layers) or "-", ", ".join("%s(%s)" % (a.name, a.data_type) for a in me.color_attributes) or "-",
                 ", ".join(m.name for m in o.modifiers) or "-"))
             for m in me.materials:
-                if m and m not in seen and not (m.get("zzz_outline_of") or m.get("gi_outline_of")):
+                if m and m not in seen and not _first(m, pf, "outline_of"):
                     seen.append(m)
         elif o.type in ("ARMATURE", "EMPTY", "LIGHT"):
             extra = ""
@@ -182,10 +199,10 @@ def build(context):
     sc = context.scene
     add("Render engine: %s | view transform: %s | film transparent: %s" % (sc.render.engine, sc.view_settings.view_transform, sc.render.film_transparent))
     for k in sorted(sc.keys()):
-        if k.startswith(("zzz_", "gi_")):
+        if k.startswith(pf):
             add("  %s = %s" % (k, _val(sc[k])))
     for o in sc.objects:
-        if o.type == "LIGHT" and (o.name.startswith(("ZZZ_", "GI_"))):
+        if o.type == "LIGHT" and o.name.startswith(tuple(x.upper() for x in pf)):
             add("Light %s: %s energy %.3f rotation %s" % (o.name, o.data.type, o.data.energy, _val(tuple(o.rotation_euler))))
     comp = sc.compositing_node_group
     if comp:

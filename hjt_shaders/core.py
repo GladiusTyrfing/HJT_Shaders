@@ -8,12 +8,24 @@ PROFILE_DIR = os.path.join(ROOT, "profiles")
 _cache = {"profiles": None, "items": []}
 
 
+def _drop_unshipped(names):
+    import shutil
+    for name in names:
+        shutil.rmtree(os.path.join(PROFILE_DIR, name), ignore_errors=True)
+        try:
+            os.remove(os.path.join(ROOT, "icons", "game_%s.png" % name))
+        except OSError:
+            pass
+
+
 def profiles():
     if _cache["profiles"] is None:
-        out = []
-        for name in sorted(os.listdir(PROFILE_DIR)):
-            if os.path.isfile(os.path.join(PROFILE_DIR, name, "__init__.py")):
-                out.append(importlib.import_module(f"{__package__}.profiles.{name}"))
+        from . import config
+        names = [n for n in sorted(os.listdir(PROFILE_DIR)) if os.path.isfile(os.path.join(PROFILE_DIR, n, "__init__.py"))]
+        if __package__.startswith("bl_ext."):
+            _drop_unshipped([n for n in names if n not in config.SHIPPED_PROFILES])
+            names = [n for n in names if n in config.SHIPPED_PROFILES]
+        out = [importlib.import_module(f"{__package__}.profiles.{name}") for name in names]
         out.sort(key=lambda p: getattr(p, "ORDER", 100))
         _cache["profiles"] = out
     return _cache["profiles"]
