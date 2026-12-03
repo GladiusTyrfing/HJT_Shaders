@@ -1,7 +1,7 @@
 bl_info = {
     "name": "HJT_Shaders",
     "author": "GladiusTyrfing, HJT Studio",
-    "version": (1, 0, 0),
+    "version": (1, 1, 0),
     "blender": (5, 3, 0),
     "location": "View3D > Sidebar (N) > HJT Shaders",
     "description": "Game toon shaders: pick a game, pick a model folder, apply the game's shader and data",

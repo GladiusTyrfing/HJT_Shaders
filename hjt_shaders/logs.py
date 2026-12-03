@@ -352,12 +352,14 @@ class HJT_OT_clear_logs(bpy.types.Operator):
 
 def draw(layout):
     col = layout.column(align=True)
-    col.label(text="Logs and reports", icon="TEXT")
-    col.operator("hjt_shaders.char_report", icon="FILE_TEXT")
     row = col.row(align=True)
-    row.operator("hjt_shaders.copy_last_error", icon="COPYDOWN")
-    row.operator("hjt_shaders.open_logs", text="", icon="FILE_FOLDER")
-    row.operator("hjt_shaders.clear_logs", text="", icon="TRASH")
+    left = row.column(align=True)
+    left.operator("hjt_shaders.char_report", icon="FILE_TEXT")
+    left.operator("hjt_shaders.copy_last_error", icon="COPYDOWN")
+    for op, icon in (("hjt_shaders.open_logs", "FILE_FOLDER"), ("hjt_shaders.clear_logs", "TRASH")):
+        tall = row.column(align=True)
+        tall.scale_y = 2.0
+        tall.operator(op, text="", icon=icon)
     prefs = bpy.context.preferences.addons.get(PKG)
     if prefs and hasattr(prefs.preferences, "write_logs"):
         col.prop(prefs.preferences, "write_logs")

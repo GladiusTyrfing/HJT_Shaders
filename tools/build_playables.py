@@ -6,7 +6,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data", "zzz")
 OUT = os.path.join(DATA, "playables.json")
-EXTRA = {"signature_weapon.json": "signature_weapon", "forms.json": "forms"}
+EXTRA = {"signature_weapon.json": "signature_weapon", "forms.json": "forms", "story_effects.json": "story_effects"}
 
 
 def nice(code):

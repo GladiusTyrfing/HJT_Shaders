@@ -24,7 +24,12 @@ def get(pid):
 
 
 def profile_items(self, context):
-    _cache["items"] = [(p.ID, p.NAME, p.DESCRIPTION) for p in profiles()] or [("NONE", "No profiles", "")]
+    from . import icons
+    out = []
+    for i, p in enumerate(profiles()):
+        ic = icons.get("game_" + getattr(p, "ICON", p.ID))
+        out.append((p.ID, p.NAME, p.DESCRIPTION, ic, i) if ic else (p.ID, p.NAME, p.DESCRIPTION, "NONE", i))
+    _cache["items"] = out or [("NONE", "No profiles", "")]
     return _cache["items"]
 
 

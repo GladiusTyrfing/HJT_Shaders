@@ -1,0 +1,31 @@
+{
+ "agent": "RemielleOrigin",
+ "source": "Runtime Material Track clips in story Effect_Timelines",
+ "slots_decoded": false,
+ "effects": [
+  {
+   "timeline": "TL_C31_ChatPlus_10B_Effect_Timeline",
+   "scene": "3.1 ending dialogue (gold body lines)",
+   "renderer": "Remielle_Face",
+   "mask": "Eff_Mask_663_XZL_01",
+   "noise": "Eff_Noise_020_ZZT_02",
+   "applied_as": "mask R + scrolling noise"
+  },
+  {
+   "timeline": "TL_C31_ChatPlus_10B_Effect_Timeline",
+   "scene": "3.1 ending dialogue (gold body lines)",
+   "renderer": "Remielle_Origin_Body_1",
+   "mask": "Eff_Mask_663",
+   "noise": "Eff_Noise_092_YC_01",
+   "applied_as": "mask R + scrolling noise"
+  },
+  {
+   "timeline": "TL_C31_ChatPlus_10B_Effect_Timeline",
+   "scene": "3.1 ending dialogue (gold body lines)",
+   "renderer": "Remielle_Wings",
+   "mask": "Eff_Mask_671",
+   "noise": "Eff_Noise_099_AZX_01",
+   "applied_as": "mask R + scrolling noise"
+  }
+ ]
+}

@@ -24,6 +24,23 @@ for an, at in (("zzz_character", "VALUE"), ("zzz_ambient", "COLOR"), ("zzz_hs_fa
 vl.use_pass_diffuse_direct = True
 vl.use_pass_z = True
 HS = "ZZZ Hair Shadow"
+EXACT = "ZZZ Exact See Through"
+if "zzz_st_mode" not in sc.keys():
+    sc["zzz_st_mode"] = 0
+FACE_VL = "ZZZ See Through"
+fvl = sc.view_layers.get(FACE_VL)
+if fvl is None:
+    fvl = sc.view_layers.new(FACE_VL)
+    fvl.use = False
+fvl.use_pass_diffuse_direct = True
+fvl.use_pass_z = True
+for layer, names in ((fvl, (("zzz_character", "VALUE"), ("zzz_ambient", "COLOR"), ("zzz_st_eye", "VALUE"))),
+                     (vl, (("zzz_st_hair", "VALUE"), ("zzz_st_eye", "VALUE")))):
+    for an, at in names:
+        if an not in [a.name for a in layer.aovs]:
+            a = layer.aovs.add()
+            a.name = an
+            a.type = at
 
 
 def comp_group(name):
@@ -401,6 +418,25 @@ toned = tb.mixc(tb.m("SUBTRACT", z, sh), outs[0], outs[1], label="tonemapped (li
 tg.links.new(tb.switch("RGBA", TI["Tonemap"], TI["Image"], toned, "Tonemap on/off"), tgo.inputs["Image"])
 organize(tg, tb, tgo)
 
+ex = comp_group(EXACT)
+for n_, t_ in (("Image", C), ("X", C), ("Mask", F), ("Face Image", C), ("Face X", C), ("Face Mask", F),
+               ("Fringe", F), ("Stencil", F), ("On", F)):
+    sock(ex, n_, "INPUT", t_, 0.0 if t_ == F else (0.0, 0.0, 0.0))
+for n_, t_ in (("Image", C), ("X", C), ("Mask", F)):
+    sock(ex, n_, "OUTPUT", t_)
+exi = ex.nodes.new("NodeGroupInput")
+exo = ex.nodes.new("NodeGroupOutput")
+set_loc(exi, -350, -200)
+eb = B(ex, 0, 400)
+E = exi.outputs
+eb.new_frame("Game Stencil Blend", rows=4, color=(0.15, 0.2, 0.25))
+w = eb.m("MULTIPLY", eb.m("MULTIPLY", E["Fringe"], E["Stencil"], clamp=True), E["On"], label="1 - hair alpha")
+eb.new_frame("Hair x a + Eyes x (1 - a)", rows=4, color=(0.25, 0.2, 0.12))
+ex.links.new(eb.mixc(w, E["Image"], E["Face Image"]), exo.inputs["Image"])
+ex.links.new(eb.mixc(w, E["X"], E["Face X"]), exo.inputs["X"])
+ex.links.new(eb.mixf(w, E["Mask"], E["Face Mask"]), exo.inputs["Mask"])
+organize(ex, eb, exo)
+
 t = comp_group(COMP)
 if t.animation_data:
     for d in list(t.animation_data.drivers):
@@ -412,13 +448,32 @@ rl = b2.new("CompositorNodeRLayers")
 rl.scene = sc
 rl.layer = vl.name
 xp = b2.v("ADD", rl.outputs["Diffuse Direct"], rl.outputs["zzz_ambient"], label="X = Diffuse Direct + zzz_ambient")
+b2.new_frame("Exact See Through (F12)", rows=3, color=(0.15, 0.2, 0.25), colw=320)
+frl = b2.new("CompositorNodeRLayers", "Hair-free face layer")
+frl.scene = sc
+frl.layer = fvl.name
+fxp = b2.v("ADD", frl.outputs["Diffuse Direct"], frl.outputs["zzz_ambient"], label="face layer X")
+en = b2.new("CompositorNodeGroup", EXACT)
+en.node_tree = ex
+en.width = 260
+for a_, b_ in ((rl.outputs["Image"], "Image"), (xp, "X"), (rl.outputs["zzz_character"], "Mask"),
+               (frl.outputs["Image"], "Face Image"), (fxp, "Face X"), (frl.outputs["zzz_character"], "Face Mask"),
+               (rl.outputs["zzz_st_hair"], "Fringe"), (frl.outputs["zzz_st_eye"], "Stencil")):
+    t.links.new(a_, en.inputs[b_])
+fc = t.driver_add('nodes["%s"].inputs["On"].default_value' % en.name)
+fc.driver.type = "AVERAGE"
+dv = fc.driver.variables.new()
+dv.type = "SINGLE_PROP"
+dv.targets[0].id_type = "SCENE"
+dv.targets[0].id = sc
+dv.targets[0].data_path = '["zzz_st_mode"]'
 b2.new_frame("Character Grade", rows=1, color=(0.15, 0.2, 0.25), colw=320)
 gn = b2.new("CompositorNodeGroup", "ZZZ Character Grade")
 gn.node_tree = g
 gn.width = 300
-t.links.new(rl.outputs["Image"], gn.inputs["Image"])
-t.links.new(xp, gn.inputs["Graded Part"])
-t.links.new(rl.outputs["zzz_character"], gn.inputs["Mask"])
+t.links.new(en.outputs["Image"], gn.inputs["Image"])
+t.links.new(en.outputs["X"], gn.inputs["Graded Part"])
+t.links.new(en.outputs["Mask"], gn.inputs["Mask"])
 b2.new_frame("Hair Shadow", rows=1, color=(0.25, 0.2, 0.12), colw=320)
 hn = b2.new("CompositorNodeGroup", HS)
 hn.node_tree = h

@@ -1,0 +1,283 @@
+{
+ "agent": "Promeia",
+ "model": "Avatar_Female_Size03_Promeia",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_Promeia_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Promeia_Body_1",
+   "tex": "Eff_Noise_099_LZL_01",
+   "mask": "Eff_Mask_1620",
+   "color": [
+    1.581,
+    2.3658,
+    5.1563
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    3.0,
+    2.0,
+    -0.06,
+    -0.67
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.1,
+    -0.1
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Promeia_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Promeia_Body_3",
+   "tex": null,
+   "mask": "Eff_Mask_1622",
+   "color": [
+    0.843,
+    2.6399,
+    4.2371
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Promeia_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Promeia_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_1622",
+   "color": [
+    0.843,
+    2.6399,
+    4.2371
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Promeia_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Promeia_Body_4",
+   "tex": null,
+   "mask": "Eff_Mask_1622",
+   "color": [
+    0.843,
+    2.6399,
+    4.2371
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Promeia_MA_SignatureWeapon_SecondaryEmission_04",
+   "layer": "secondary",
+   "renderer": "Promeia_Hair",
+   "tex": null,
+   "mask": "Eff_Mask_1625",
+   "color": [
+    0.6389,
+    2.0006,
+    3.2111
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [
+  {
+   "tag": "Avatar_Female_Size03_Promeia_MA_SignatureWeapon_ScreenImage_02",
+   "kind": "ScreenImage",
+   "renderers": [],
+   "properties": {
+    "_ScreenImage": true,
+    "_ScreenScale": false,
+    "_MultiplySrcColor": false,
+    "_ScreenColor": [
+     22.716152,
+     39.043385,
+     135.58704,
+     1.0
+    ],
+    "_ScreenTex": {
+     "tex": "Eff_Noise_079",
+     "tiling": [
+      3.0,
+      3.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_ScreenMask": {
+     "tex": "Eff_Mask_1623",
+     "tiling": [
+      1.0,
+      1.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_ScreenMaskUV": 0.0,
+    "_UseInvSecondaryEmissionMask": false,
+    "_ScreenImageUvMove": [
+     0.05,
+     0.05,
+     0.0,
+     0.0
+    ],
+    "_Blink": false,
+    "_BlinkOpacity": [
+     0.0,
+     0.0,
+     0.2,
+     0.0
+    ]
+   }
+  }
+ ],
+ "attached_effects": []
+}

@@ -1,0 +1,209 @@
+{
+ "agent": "SPBilly",
+ "model": "Avatar_SPBilly",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_SPBilly_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "special",
+   "renderer": "Billy_Hair",
+   "tex": "Eff_Mask_2045",
+   "mask": null,
+   "color": [
+    1.6,
+    0.5333,
+    0.0
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_SPBilly_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "special",
+   "renderer": "SPBilly_Body_2",
+   "tex": "Eff_Mask_2046",
+   "mask": "Eff_Noise_107",
+   "color": [
+    16.9484,
+    5.7678,
+    1.4198
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    2.0,
+    2.0,
+    0.0,
+    0.0
+   ],
+   "speed": [
+    0.0,
+    0.0,
+    -0.01,
+    0.1
+   ]
+  },
+  {
+   "tag": "Avatar_SPBilly_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "SPBilly_Body_1",
+   "tex": "Eff_Mask_2047",
+   "mask": null,
+   "color": [
+    16.0,
+    16.0,
+    16.0
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_SPBilly_MA_SignatureWeapon_SecondaryEmission_04",
+   "layer": "special",
+   "renderer": "SPBilly_Face",
+   "tex": "Eff_Mask_2044_YC_07",
+   "mask": null,
+   "color": [
+    11.1818,
+    0.0,
+    0.0
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_SPBilly_MA_SignatureWeapon_SecondaryEmission_05",
+   "layer": "special",
+   "renderer": "SPBilly_Motuoche",
+   "tex": "Eff_Mask_2048",
+   "mask": null,
+   "color": [
+    11.1818,
+    1.5602,
+    1.0538
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

@@ -294,7 +294,8 @@ def eye():
     alb = b.v("MULTIPLY", s["Albedo"], b.v("SCALE", pal["Color"], scale=2.0), label="Eye albedo")
     a = b.m("MULTIPLY", gi.outputs["Albedo Alpha"], pal["Alpha"], clamp=True, label="Eye alpha")
     b.new_frame("", rows=1)
-    g.links.new(b.bundle([(n, t, alb if n == "Albedo" else s[n]) for n, t in SURF]), go.inputs["Surface"])
+    over = {"Albedo": alb, "Is Skin": 0.0, "Flag": 0.0}
+    g.links.new(b.bundle([(n, t, over.get(n, s[n])) for n, t in SURF]), go.inputs["Surface"])
     g.links.new(a, go.inputs["Alpha"])
     finish(g, go, b)
 
@@ -854,6 +855,32 @@ def combine():
     finish(g, go, b)
 
 
+def fx_time(b):
+    t = b.new("GeometryNodeInputSceneTime").outputs["Seconds"]
+    speed = b.m("ADD", b.attr("zzz_fx_speed_delta", "OBJECT").outputs["Fac"], 1.0, label="effect speed (1 + object zzz_fx_speed_delta)")
+    off = b.attr("zzz_fx_time_offset", "OBJECT").outputs["Fac"]
+    return b.m("MULTIPLY_ADD", t, speed, off, label="effect time = t * speed + offset (keyed speed)")
+
+
+def fx_dir(b, vec):
+    rot = b.new("ShaderNodeVectorRotate", "live direction (object zzz_fx_angle_rad)", rotation_type="Z_AXIS")
+    b.put(rot.inputs["Vector"], vec)
+    b.put(rot.inputs["Angle"], b.attr("zzz_fx_angle_rad", "OBJECT").outputs["Fac"])
+    return rot.outputs["Vector"]
+
+
+def fx_size(b):
+    return b.m("ADD", b.attr("zzz_fx_size_delta", "OBJECT").outputs["Fac"], 1.0, label="live pattern size")
+
+
+def fx_bright(b):
+    return b.m("ADD", b.attr("zzz_fx_bright_delta", "OBJECT").outputs["Fac"], 1.0, label="live brightness")
+
+
+def fx_tint(b):
+    return b.v("ADD", b.attr("zzz_fx_tint_delta", "OBJECT").outputs["Vector"], (1.0, 1.0, 1.0), label="live tint")
+
+
 def secondary_emission():
     g, gi, go, b = start("ZZZ Secondary Emission")
     sock(g, "Albedo", IN, C, (1.0, 1.0, 1.0))
@@ -865,6 +892,7 @@ def secondary_emission():
     sock(g, "Mask Channel", IN, I, 0)
     sock(g, "UV2", IN, BO, False)
     sock(g, "Mask Follows Tex UV", IN, BO, True)
+    sock(g, "Mask UV2", IN, BO, True)
     sock(g, "Tex Scale", IN, V, (1.0, 1.0, 0.0))
     sock(g, "Tex Offset", IN, V, (0.0, 0.0, 0.0))
     sock(g, "Mask Scale", IN, V, (1.0, 1.0, 0.0))
@@ -872,16 +900,18 @@ def secondary_emission():
     sock(g, "Tex Speed", IN, V, (0.0, 0.0, 0.0))
     sock(g, "Mask Speed", IN, V, (0.0, 0.0, 0.0))
     sock(g, "Multiply Albedo", IN, BO, False)
+    sock(g, "Blend Mode", IN, I, 0)
     sock(g, "Emission", OUT, C)
+    sock(g, "Factor", OUT, C)
     G = gi.outputs
     b.new_frame("UV", rows=10, color=(0.15, 0.2, 0.25))
     u0 = b.new("ShaderNodeUVMap", uv_map="UV0").outputs["UV"]
     u1 = b.new("ShaderNodeUVMap", uv_map="UV1").outputs["UV"]
-    t = b.new("GeometryNodeInputSceneTime").outputs["Seconds"]
+    t = fx_time(b)
     tset = b.switch("VECTOR", G["UV2"], u0, u1, "_SecondaryEmissionUseUV2")
-    tuv = b.v("ADD", b.v("MULTIPLY_ADD", tset, G["Tex Scale"], G["Tex Offset"]), b.v("SCALE", G["Tex Speed"], scale=t), label="tex UV")
-    mset = b.switch("VECTOR", G["Mask Follows Tex UV"], b.switch("VECTOR", G["UV2"], u1, u0, "other set"), tset, "mask UV set")
-    muv = b.v("ADD", b.v("MULTIPLY_ADD", mset, G["Mask Scale"], G["Mask Offset"]), b.v("SCALE", G["Mask Speed"], scale=t), label="mask UV")
+    tuv = b.v("ADD", b.v("MULTIPLY_ADD", tset, b.v("SCALE", G["Tex Scale"], scale=fx_size(b)), G["Tex Offset"]), b.v("SCALE", fx_dir(b, G["Tex Speed"]), scale=t), label="tex UV")
+    mset = b.switch("VECTOR", G["Mask Follows Tex UV"], b.switch("VECTOR", G["Mask UV2"], u0, u1, "mask UV0 or UV1"), tset, "mask UV set")
+    muv = b.v("ADD", b.v("MULTIPLY_ADD", mset, G["Mask Scale"], G["Mask Offset"]), b.v("SCALE", fx_dir(b, G["Mask Speed"]), scale=t), label="mask UV")
     b.new_frame("Sample", rows=4, color=(0.22, 0.15, 0.2))
     smp = b.evaluate(G["Maps"], [("Tex UV", "VECTOR", tuv), ("Mask UV", "VECTOR", muv)], [("Tex", "RGBA"), ("Mask", "RGBA")], "Glow maps")
     tr, tg, tb = b.sep(smp["Tex"])
@@ -893,7 +923,80 @@ def secondary_emission():
     one = b.v("MULTIPLY", tex, G["Color"])
     col = b.v("SCALE", b.switch("VECTOR", G["Two Colors"], one, two, "two colours"), scale=mask)
     col = b.switch("VECTOR", G["Multiply Albedo"], col, b.v("MULTIPLY", col, G["Albedo"]), "* albedo")
-    g.links.new(col, go.inputs["Emission"])
+    b.new_frame("Blend", rows=8, color=(0.2, 0.15, 0.25))
+    tsum = b.switch("FLOAT", G["Tex RGB"], tr, b.m("ADD", b.m("ADD", tr, tg), tb), "tex R or R+G+B")
+    a1 = b.m("MULTIPLY", mask, b.m("MINIMUM", tsum, 1.0), label="mode 1 amount")
+    a2 = b.m("MULTIPLY", mask, b.m("MINIMUM", b.m("ADD", tsum, mask), 1.0), label="mode 2 amount")
+    em1 = b.v("SUBTRACT", col, (1.0, 1.0, 1.0))
+    f1 = b.v("ADD", b.v("SCALE", em1, scale=a1), (1.0, 1.0, 1.0), label="1 + a * (glow - 1)")
+    f2 = b.v("ADD", b.v("SCALE", em1, scale=a2), (1.0, 1.0, 1.0), label="1 + a * (glow - 1), mask added")
+    g.links.new(b.index_switch("RGBA", G["Blend Mode"], [col, (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0, 1.0)], "mode 0 adds"),
+                go.inputs["Emission"])
+    g.links.new(b.index_switch("RGBA", G["Blend Mode"], [(1.0, 1.0, 1.0, 1.0), f1, f2], "modes 1-2 multiply the lit colour"),
+                go.inputs["Factor"])
+    finish(g, go, b)
+
+
+def screen_image():
+    g, gi, go, b = start("ZZZ Screen Image")
+    sock(g, "Maps", IN, CL)
+    sock(g, "Color", IN, C, (1.0, 1.0, 1.0))
+    sock(g, "Color Alpha", IN, F, 1.0)
+    sock(g, "Multiply", IN, BO, False)
+    sock(g, "Tex Scale", IN, V, (1.0, 1.0, 0.0))
+    sock(g, "Tex Offset", IN, V, (0.0, 0.0, 0.0))
+    sock(g, "UV Move", IN, V, (0.0, 0.0, 0.0))
+    sock(g, "Mask UV2", IN, BO, False)
+    sock(g, "Mask Scale", IN, V, (1.0, 1.0, 0.0))
+    sock(g, "Mask Offset", IN, V, (0.0, 0.0, 0.0))
+    sock(g, "Screen Scale", IN, BO, False)
+    sock(g, "Blink", IN, BO, False)
+    sock(g, "Blink Frequency", IN, F, 1.0)
+    sock(g, "Blink Min", IN, F, 0.0)
+    sock(g, "Blink Max", IN, F, 1.0)
+    sock(g, "Emission", OUT, C)
+    sock(g, "Factor", OUT, C)
+    G = gi.outputs
+    b.new_frame("Screen UV", rows=10, color=(0.15, 0.2, 0.25))
+    win = b.new("ShaderNodeTexCoord").outputs["Window"]
+    asp = b.attr("zzz_view_aspect").outputs["Fac"]
+    asp = b.m("ADD", asp, b.m("LESS_THAN", asp, 0.001), label="aspect (1 if unknown)")
+    wx, wy, _ = b.sepxyz(win)
+    cx = b.m("MULTIPLY", b.m("MULTIPLY_ADD", wx, 2.0, -1.0), asp, label="centred x * aspect")
+    cy = b.m("MULTIPLY_ADD", wy, 2.0, -1.0, label="centred y")
+    t = fx_time(b)
+    b.new_frame("Screen Scale", rows=8, color=(0.2, 0.2, 0.15))
+    cpos = b.new("ShaderNodeVectorTransform", vector_type="POINT", convert_from="WORLD", convert_to="CAMERA")
+    b.put(cpos.inputs[0], b.new("ShaderNodeNewGeometry").outputs["Position"])
+    _, _, cz = b.sepxyz(cpos.outputs[0])
+    tanh = b.attr("zzz_outline_tan").outputs["Fac"]
+    orth = b.attr("zzz_outline_ortho").outputs["Fac"]
+    orth_h = b.attr("zzz_outline_ortho_h").outputs["Fac"]
+    half = b.switch("FLOAT", b.m("GREATER_THAN", orth, 0.5), b.m("MULTIPLY", b.m("ABSOLUTE", cz), tanh), orth_h,
+                    "half view height at this depth")
+    sc = b.switch("FLOAT", G["Screen Scale"], 1.0, b.m("MULTIPLY", half, 0.5), "_ScreenScale: 0.5 * depth * tan(fov/2)")
+    suv = b.v("MULTIPLY_ADD", b.v("SCALE", b.xyz(cx, cy, 0.0), scale=sc), b.v("SCALE", G["Tex Scale"], scale=fx_size(b)), G["Tex Offset"])
+    suv = b.v("ADD", b.v("ADD", suv, (0.5, 0.5, 0.0)), b.v("SCALE", fx_dir(b, G["UV Move"]), scale=t), label="screen UV")
+    u0 = b.new("ShaderNodeUVMap", uv_map="UV0").outputs["UV"]
+    u1 = b.new("ShaderNodeUVMap", uv_map="UV1").outputs["UV"]
+    muv = b.v("MULTIPLY_ADD", b.switch("VECTOR", G["Mask UV2"], u0, u1, "_ScreenMaskUV"), G["Mask Scale"], G["Mask Offset"], label="mask UV")
+    b.new_frame("Sample", rows=4, color=(0.22, 0.15, 0.2))
+    smp = b.evaluate(G["Maps"], [("Tex UV", "VECTOR", suv), ("Mask UV", "VECTOR", muv)],
+                     [("Tex", "RGBA"), ("Tex Alpha", "FLOAT"), ("Mask", "RGBA")], "Screen maps")
+    b.new_frame("Blend", rows=8, color=(0.2, 0.15, 0.25))
+    s = b.v("MULTIPLY", smp["Tex"], G["Color"], label="screen colour")
+    a = b.m("MULTIPLY", smp["Tex Alpha"], G["Color Alpha"], label="alpha")
+    pulse = b.m("MULTIPLY_ADD", b.m("SINE", b.m("MULTIPLY", b.m("DIVIDE", t, b.m("MAXIMUM", G["Blink Frequency"], 0.01)), 6.2831853)),
+                0.5, 0.5, label="sin(2 pi t / frequency) * 0.5 + 0.5")
+    blink = b.m("MULTIPLY_ADD", pulse, b.m("SUBTRACT", G["Blink Max"], G["Blink Min"]), G["Blink Min"], label="blink opacity")
+    a = b.m("MULTIPLY", a, b.switch("FLOAT", G["Blink"], 1.0, blink, "_Blink"))
+    mr, _, _ = b.sep(smp["Mask"])
+    k = b.m("MULTIPLY", mr, a, label="mask * alpha")
+    rep_f = b.m("SUBTRACT", 1.0, k)
+    rep_e = b.v("SCALE", s, scale=k, label="replace: screen * k")
+    mul_f = b.v("ADD", b.v("SCALE", b.v("SUBTRACT", s, (1.0, 1.0, 1.0)), scale=k), (1.0, 1.0, 1.0), label="multiply: 1 + k * (screen - 1)")
+    g.links.new(b.switch("RGBA", G["Multiply"], rep_e, (0.0, 0.0, 0.0, 1.0), "_MultiplySrcColor"), go.inputs["Emission"])
+    g.links.new(b.switch("RGBA", G["Multiply"], b.xyz(rep_f, rep_f, rep_f), mul_f, "_MultiplySrcColor"), go.inputs["Factor"])
     finish(g, go, b)
 
 
@@ -904,6 +1007,7 @@ def see_through():
     sock(g, "Front Min", IN, F, 0.4)
     sock(g, "Up Limit", IN, F, 0.45)
     sock(g, "Alpha", OUT, F)
+    sock(g, "Game Alpha", OUT, F)
     b.new_frame("", rows=1)
     s = b.unbundle(gi.outputs["Surface"], [("View", "VECTOR"), ("OD2 R", "FLOAT")])
     V = s["View"]
@@ -946,6 +1050,11 @@ def see_through():
     st = b.attr("zzz_see_through_strength").outputs["Fac"]
     a = b.sat(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("SUBTRACT", 1.0, a), st)))
     g.links.new(a, go.inputs["Alpha"])
+    b.new_frame("Game Alpha", rows=4, color=(0.25, 0.25, 0.12))
+    fr = b.sat(b.m("DIVIDE", b.m("SUBTRACT", b.v("DOT_PRODUCT", V, fwd), fm), b.m("MAXIMUM", b.m("SUBTRACT", 1.0, fm), 0.001)))
+    ga = b.mixf(b.m("MINIMUM", fr, u), 1.0, s["OD2 R"], label="game alpha, no mask")
+    ga = b.sat(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("SUBTRACT", 1.0, ga), st)))
+    g.links.new(ga, go.inputs["Game Alpha"])
     finish(g, go, b)
 
 
@@ -1078,6 +1187,7 @@ def standard():
     sock(g, "See Through", IN, BO, False, parent=pf)
     sock(g, "See Through Front Min", IN, F, -0.2, parent=pf, lo=-1.0, hi=0.99)
     sock(g, "See Through Up Limit", IN, F, 2.0, parent=pf, lo=0.01, hi=2.0)
+    sock(g, "See Through Stencil", IN, BO, False, parent=pf)
     sock(g, "SSS", IN, BO, True, parent=pf)
     sock(g, "Outline Pass", IN, BO, False, parent=pf)
     sock(g, "Nose Line", IN, BO, False, parent=pf)
@@ -1103,6 +1213,7 @@ def standard():
     sock(g, "Glow Mask Channel", IN, I, 0, parent=pw)
     sock(g, "Glow UV2", IN, BO, False, parent=pw)
     sock(g, "Glow Mask Follows Tex UV", IN, BO, True, parent=pw)
+    sock(g, "Glow Mask UV2", IN, BO, True, parent=pw)
     sock(g, "Glow Tex Scale", IN, V, (1.0, 1.0, 0.0), parent=pw)
     sock(g, "Glow Tex Offset", IN, V, (0.0, 0.0, 0.0), parent=pw)
     sock(g, "Glow Mask Scale", IN, V, (1.0, 1.0, 0.0), parent=pw)
@@ -1110,7 +1221,46 @@ def standard():
     sock(g, "Glow Tex Speed", IN, V, (0.0, 0.0, 0.0), parent=pw)
     sock(g, "Glow Mask Speed", IN, V, (0.0, 0.0, 0.0), parent=pw)
     sock(g, "Glow Multiply Albedo", IN, BO, False, parent=pw)
+    sock(g, "Glow Blend Mode", IN, I, 0, parent=pw, lo=0, hi=2)
     sock(g, "Glow Strength", IN, F, 1.0, parent=pw, lo=0.0, hi=10.0)
+    pb = g.interface.new_panel("W-Engine glow B (special weapon emission)", default_closed=True)
+    sock(g, "Glow B", IN, BO, False, parent=pb)
+    sock(g, "Glow B Maps", IN, CL, parent=pb)
+    sock(g, "Glow B Color", IN, C, (1.0, 1.0, 1.0), parent=pb)
+    sock(g, "Glow B Color 2", IN, C, (1.0, 1.0, 1.0), parent=pb)
+    sock(g, "Glow B Two Colors", IN, BO, False, parent=pb)
+    sock(g, "Glow B Tex RGB", IN, BO, False, parent=pb)
+    sock(g, "Glow B Mask Channel", IN, I, 0, parent=pb)
+    sock(g, "Glow B UV2", IN, BO, False, parent=pb)
+    sock(g, "Glow B Mask UV2", IN, BO, False, parent=pb)
+    sock(g, "Glow B Tex Scale", IN, V, (1.0, 1.0, 0.0), parent=pb)
+    sock(g, "Glow B Tex Offset", IN, V, (0.0, 0.0, 0.0), parent=pb)
+    sock(g, "Glow B Mask Scale", IN, V, (1.0, 1.0, 0.0), parent=pb)
+    sock(g, "Glow B Mask Offset", IN, V, (0.0, 0.0, 0.0), parent=pb)
+    sock(g, "Glow B Tex Speed", IN, V, (0.0, 0.0, 0.0), parent=pb)
+    sock(g, "Glow B Mask Speed", IN, V, (0.0, 0.0, 0.0), parent=pb)
+    sock(g, "Glow B Multiply Albedo", IN, BO, True, parent=pb)
+    sock(g, "Glow B Blend Mode", IN, I, 0, parent=pb, lo=0, hi=2)
+    ps = g.interface.new_panel("W-Engine screen image", default_closed=True)
+    sock(g, "Screen Image", IN, BO, False, parent=ps)
+    sock(g, "Screen Maps", IN, CL, parent=ps)
+    sock(g, "Screen Color", IN, C, (1.0, 1.0, 1.0), parent=ps)
+    sock(g, "Screen Color Alpha", IN, F, 1.0, parent=ps, lo=0.0, hi=1.0)
+    sock(g, "Screen Multiply", IN, BO, False, parent=ps)
+    sock(g, "Screen Tex Scale", IN, V, (1.0, 1.0, 0.0), parent=ps)
+    sock(g, "Screen Tex Offset", IN, V, (0.0, 0.0, 0.0), parent=ps)
+    sock(g, "Screen UV Move", IN, V, (0.0, 0.0, 0.0), parent=ps)
+    sock(g, "Screen Mask UV2", IN, BO, False, parent=ps)
+    sock(g, "Screen Mask Scale", IN, V, (1.0, 1.0, 0.0), parent=ps)
+    sock(g, "Screen Mask Offset", IN, V, (0.0, 0.0, 0.0), parent=ps)
+    sock(g, "Screen Scale", IN, BO, False, parent=ps)
+    sock(g, "Screen Blink", IN, BO, False, parent=ps)
+    sock(g, "Screen Blink Frequency", IN, F, 1.0, parent=ps, lo=0.0, hi=5.0)
+    sock(g, "Screen Blink Min", IN, F, 0.0, parent=ps, lo=0.0, hi=1.0)
+    sock(g, "Screen Blink Max", IN, F, 1.0, parent=ps, lo=0.0, hi=1.0)
+    sock(g, "Glow Always", IN, BO, False, parent=pw)
+    sock(g, "Glow B Always", IN, BO, False, parent=pb)
+    sock(g, "Screen Always", IN, BO, False, parent=ps)
     pn = g.interface.new_panel("Crowd NPC colours (channel mixer)", default_closed=True)
     sock(g, "Channel Mixer", IN, BO, False, parent=pn)
     sock(g, "Channel Mix Map", IN, C, (0.0, 0.0, 0.0), parent=pn)
@@ -1187,6 +1337,7 @@ def standard():
                 b.m("MULTIPLY", b.m("LESS_THAN", sva["VC A"], 0.5), b.m("LESS_THAN", ID, 0.5)),
                 label="game face fp 118-120, 691: ID1 and vertex alpha < 0.5 keep plain albedo")
     alb = b.mixc(fkeep, alb, al)
+    alb = b.switch("RGBA", G["Eye"], alb, ca.outputs["Albedo"], "Eye Curve")
     b.new_frame("Specular", rows=2, color=(0.25, 0.25, 0.12), colw=300)
     sp = b.group("ZZZ Specular", Surface=SU, Light=LI, ID__Params=idp, Material=MB, Albedo=alb, NdotL=ndl, X=bb.outputs["X"])
     spc = b.switch("RGBA", G["Specular"], (0.0, 0.0, 0.0, 1.0), b.v("SCALE", sp.outputs["Specular"], scale=slit, label="specular in cast shadow"), "Specular")
@@ -1210,24 +1361,59 @@ def standard():
     b.new_frame(None, rows=2, color=(0.25, 0.15, 0.12), colw=300)
     oh = b.group("ZZZ Outline Hull", Width=G["Outline Width"], Z__Offset=G["Outline Z Offset"])
     g.links.new(b.switch("VECTOR", OP, (0.0, 0.0, 0.0), oh.outputs["Displacement"], "Outline Pass"), go.inputs["Displacement"])
+    b.new_frame("W-Engine Glow", rows=3, color=(0.25, 0.2, 0.12), colw=300)
+    wg = b.group("ZZZ Secondary Emission", "W-Engine glow (game secondary emission layer A)", Albedo=al, Maps=G["Glow Maps"],
+                 Color=G["Glow Color"], Color__2=G["Glow Color 2"], Two__Colors=G["Glow Two Colors"], Tex__RGB=G["Glow Tex RGB"],
+                 Mask__Channel=G["Glow Mask Channel"], UV2=G["Glow UV2"], Mask__Follows__Tex__UV=G["Glow Mask Follows Tex UV"],
+                 Mask__UV2=G["Glow Mask UV2"], Tex__Scale=G["Glow Tex Scale"], Tex__Offset=G["Glow Tex Offset"], Mask__Scale=G["Glow Mask Scale"],
+                 Mask__Offset=G["Glow Mask Offset"], Tex__Speed=G["Glow Tex Speed"], Mask__Speed=G["Glow Mask Speed"],
+                 Multiply__Albedo=G["Glow Multiply Albedo"], Blend__Mode=G["Glow Blend Mode"])
+    wb = b.group("ZZZ Secondary Emission", "W-Engine glow B (game special weapon emission)", Albedo=al, Maps=G["Glow B Maps"],
+                 Color=G["Glow B Color"], Color__2=G["Glow B Color 2"], Two__Colors=G["Glow B Two Colors"], Tex__RGB=G["Glow B Tex RGB"],
+                 Mask__Channel=G["Glow B Mask Channel"], UV2=G["Glow B UV2"], Mask__Follows__Tex__UV=False, Mask__UV2=G["Glow B Mask UV2"],
+                 Tex__Scale=G["Glow B Tex Scale"], Tex__Offset=G["Glow B Tex Offset"], Mask__Scale=G["Glow B Mask Scale"],
+                 Mask__Offset=G["Glow B Mask Offset"], Tex__Speed=G["Glow B Tex Speed"], Mask__Speed=G["Glow B Mask Speed"],
+                 Multiply__Albedo=G["Glow B Multiply Albedo"], Blend__Mode=G["Glow B Blend Mode"])
+    wsi = b.group("ZZZ Screen Image", "W-Engine screen image", Maps=G["Screen Maps"], Color=G["Screen Color"],
+                  Color__Alpha=G["Screen Color Alpha"], Multiply=G["Screen Multiply"], Tex__Scale=G["Screen Tex Scale"],
+                  Tex__Offset=G["Screen Tex Offset"], UV__Move=G["Screen UV Move"], Mask__UV2=G["Screen Mask UV2"],
+                  Mask__Scale=G["Screen Mask Scale"], Mask__Offset=G["Screen Mask Offset"], Screen__Scale=G["Screen Scale"],
+                  Blink=G["Screen Blink"], Blink__Frequency=G["Screen Blink Frequency"], Blink__Min=G["Screen Blink Min"],
+                  Blink__Max=G["Screen Blink Max"])
+    one = (1.0, 1.0, 1.0, 1.0)
+    zero = (0.0, 0.0, 0.0, 1.0)
+
+    def layer(node, switch, always, label):
+        s = b.m("MULTIPLY", G["Glow Strength"], fx_bright(b), label=label + " strength * live brightness")
+        e = b.v("MULTIPLY", b.v("SCALE", node.outputs["Emission"], scale=s), fx_tint(b), label=label + " emission * strength * live tint")
+        d = b.v("SCALE", b.v("SUBTRACT", node.outputs["Factor"], (1.0, 1.0, 1.0)), scale=s, label=label + " (factor - 1) * strength")
+        up = b.v("MULTIPLY", b.v("MAXIMUM", d, (0.0, 0.0, 0.0)), fx_tint(b), label=label + " brightening part * live tint")
+        f = b.v("ADD", b.v("ADD", up, b.v("MINIMUM", d, (0.0, 0.0, 0.0))), (1.0, 1.0, 1.0), label=label + " 1 + tinted gain + darkening")
+        if switch is not None:
+            e = b.switch("RGBA", switch, zero, e, label)
+            f = b.switch("RGBA", switch, one, f, label)
+        e = b.switch("RGBA", always, b.switch("RGBA", G["W-Engine Glow"], zero, e, "W-Engine Glow"), e, label + " always on (material)")
+        f = b.switch("RGBA", always, b.switch("RGBA", G["W-Engine Glow"], one, f, "W-Engine Glow"), f, label + " always on (material)")
+        return e, f
+
+    ea, fa = layer(wg, None, G["Glow Always"], "glow A")
+    eb, fb = layer(wb, G["Glow B"], G["Glow B Always"], "glow B")
+    es, fs = layer(wsi, G["Screen Image"], G["Screen Always"], "screen")
+    wgf = b.v("MULTIPLY", b.v("MULTIPLY", fa, fb), fs, label="all glow factors")
+    wgc = b.v("ADD", b.v("MULTIPLY", b.v("ADD", b.v("MULTIPLY", ea, fb), eb), fs), es, label="((A * fB) + B) * fScreen + screen")
     b.new_frame("Lighting", rows=3, color=(0.2, 0.22, 0.12), colw=300)
     acc = b.new("ShaderNodeLightAccumulation")
-    g.links.new(b.switch("RGBA", OP, cb.outputs["Diffuse Light"], oc.outputs["Diffuse Light"], "toon or outline"), acc.inputs["Diffuse Light"])
+    g.links.new(b.switch("RGBA", OP, b.v("MULTIPLY", cb.outputs["Diffuse Light"], wgf), oc.outputs["Diffuse Light"], "toon or outline"),
+                acc.inputs["Diffuse Light"])
     b.put(acc.inputs["Diffuse Color"], (1.0, 1.0, 1.0, 1.0))
-    g.links.new(b.switch("RGBA", OP, cb.outputs["Glossy Light"], (0.0, 0.0, 0.0, 1.0), "no glossy on outline"), acc.inputs["Glossy Light"])
+    g.links.new(b.switch("RGBA", OP, b.v("MULTIPLY", cb.outputs["Glossy Light"], wgf), (0.0, 0.0, 0.0, 1.0), "no glossy on outline"),
+                acc.inputs["Glossy Light"])
     b.put(acc.inputs["Glossy Color"], (1.0, 1.0, 1.0, 1.0))
     cem = b.v("SCALE", b.v("MULTIPLY", G["Custom Emission Map"], G["Custom Emission Color"]),
               scale=b.m("MULTIPLY", G["Custom Emission Strength"], G["Custom Emission Mask"]), label="custom emission: map * colour * strength * mask")
     cem = b.switch("RGBA", G["Custom Emission"], (0.0, 0.0, 0.0, 1.0), cem, "Custom Emission")
-    wg = b.group("ZZZ Secondary Emission", "W-Engine glow (game secondary emission layer A)", Albedo=al, Maps=G["Glow Maps"],
-                 Color=G["Glow Color"], Color__2=G["Glow Color 2"], Two__Colors=G["Glow Two Colors"], Tex__RGB=G["Glow Tex RGB"],
-                 Mask__Channel=G["Glow Mask Channel"], UV2=G["Glow UV2"], Mask__Follows__Tex__UV=G["Glow Mask Follows Tex UV"],
-                 Tex__Scale=G["Glow Tex Scale"], Tex__Offset=G["Glow Tex Offset"], Mask__Scale=G["Glow Mask Scale"],
-                 Mask__Offset=G["Glow Mask Offset"], Tex__Speed=G["Glow Tex Speed"], Mask__Speed=G["Glow Mask Speed"],
-                 Multiply__Albedo=G["Glow Multiply Albedo"])
-    wgc = b.v("SCALE", wg.outputs["Emission"], scale=G["Glow Strength"], label="glow * strength")
-    cem = b.v("ADD", cem, b.switch("RGBA", G["W-Engine Glow"], (0.0, 0.0, 0.0, 1.0), wgc, "W-Engine Glow"))
-    unl = b.v("ADD", cb.outputs["Unlit"], cem, label="game unlit + custom emission")
+    cem = b.v("ADD", cem, wgc)
+    unl = b.v("ADD", b.v("MULTIPLY", cb.outputs["Unlit"], wgf), cem, label="game unlit * glow factor + custom emission")
     em = b.new("ShaderNodeEmission")
     g.links.new(b.switch("RGBA", OP, unl, oc.outputs["Unlit"], "outline: + colour * ambient"), em.inputs["Color"])
     add = b.new("ShaderNodeAddShader")
@@ -1259,10 +1445,16 @@ def standard():
     alpha = b.switch("FLOAT", G["Eye"], od2a, ey.outputs["Alpha"], "Eye alpha")
     stg = b.group("ZZZ See Through", Surface=SU, Map=G["See Through Map"], Front__Min=G["See Through Front Min"],
                   Up__Limit=G["See Through Up Limit"])
-    alpha = b.switch("FLOAT", G["See Through"], alpha, stg.outputs["Alpha"], "See-through hair alpha")
+    exact = b.attr("zzz_st_exact", label="F12 exact see-through").outputs["Fac"]
+    alpha = b.switch("FLOAT", G["See Through"], alpha, b.mixf(exact, stg.outputs["Alpha"], 1.0), "See-through hair alpha")
+    aovh = b.new("ShaderNodeOutputAOV", "AOV zzz_st_hair", aov_name="zzz_st_hair")
+    b.put(aovh.inputs["Value"], b.switch("FLOAT", G["See Through"], 0.0, b.m("SUBTRACT", 1.0, stg.outputs["Game Alpha"]), "fringe see-through"))
+    aove = b.new("ShaderNodeOutputAOV", "AOV zzz_st_eye", aov_name="zzz_st_eye")
+    b.put(aove.inputs["Value"], b.switch("FLOAT", G["See Through Stencil"], 0.0, 1.0, "game stencil 144"))
     aovo = b.new("ShaderNodeOutputAOV", "AOV zzz_hs_occ (hair shadow occluder: opaque only, dithered see-through parts never cast)", aov_name="zzz_hs_occ")
     trans_occ = b.switch("FLOAT", G["See Through"], b.m("GREATER_THAN", alpha, 0.9), 1.0, "see-through fringe always casts (game: proxy)")
-    b.put(aovo.inputs["Value"], b.switch("FLOAT", G["Transparent"], 1.0, trans_occ, "opaque occluder"))
+    occ = b.switch("FLOAT", G["Transparent"], 1.0, trans_occ, "opaque occluder")
+    b.put(aovo.inputs["Value"], b.switch("FLOAT", G["Face"], occ, 0.0, "face, brows, lashes and eyes never cast (game: only the hair proxy casts)"))
     tr = b.new("ShaderNodeBsdfTransparent")
     blend = b.new("ShaderNodeMixShader", "Alpha blend: dst*(1-a) + col*a")
     b.put(blend.inputs[0], alpha)
@@ -1387,7 +1579,7 @@ def weapon_matcap():
     ruv = b.v("MULTIPLY_ADD", muv, b.xyz(G["Refract Depth"], G["Refract Depth"], 0.0),
               b.v("MULTIPLY_ADD", b.new("ShaderNodeUVMap", uv_map="UV0").outputs["UV"], G["Refract Scale"], G["Refract Offset"]), label="Refract UV")
     muv = b.switch("VECTOR", G["Refract"], muv, ruv, "Refract")
-    muv = b.v("ADD", muv, b.v("SCALE", G["UV Speed"], scale=b.new("GeometryNodeInputSceneTime").outputs["Seconds"]))
+    muv = b.v("ADD", muv, b.v("SCALE", fx_dir(b, G["UV Speed"]), scale=fx_time(b)))
     b.new_frame("Sample", rows=6, color=(0.22, 0.15, 0.2))
     mcc = b.evaluate(G["Map"], [("UV", "VECTOR", muv)], [("Color", "RGBA")], "MatCap")["Color"]
     mcc = b.v("MULTIPLY", mcc, G["Tint"])
@@ -1646,6 +1838,7 @@ specular()
 rim()
 combine()
 secondary_emission()
+screen_image()
 see_through()
 cast_shadow()
 outline_hull()

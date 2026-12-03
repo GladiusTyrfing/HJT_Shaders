@@ -1,0 +1,581 @@
+{
+ "agent": "RemielleOrigin",
+ "model": "Avatar_Female_Size02_RemielleOrigin",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Remielle_Weapon_01",
+   "tex": "Eff_Mask_1591",
+   "mask": "Eff_Mask_1587",
+   "color": [
+    0.3255,
+    0.3886,
+    1.0
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Remielle_Wings",
+   "tex": null,
+   "mask": "Eff_Mask_1589",
+   "color": [
+    0.0966,
+    0.0523,
+    0.5283
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Remielle_Origin_Body_2",
+   "tex": null,
+   "mask": "Eff_Mask_1590",
+   "color": [
+    0.4171,
+    0.4388,
+    1.2453
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_04",
+   "layer": "secondary",
+   "renderer": "Remielle_Weapon_01",
+   "tex": "Eff_Mask_1591",
+   "mask": "Eff_Mask_1587",
+   "color": [
+    0.6712,
+    0.0793,
+    0.0676
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_05",
+   "layer": "secondary",
+   "renderer": "Remielle_Wings",
+   "tex": "Eff_Mask_1589",
+   "mask": "Eff_Mask_1589",
+   "color": [
+    0.34,
+    0.0194,
+    0.0257
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_07",
+   "layer": "secondary",
+   "renderer": "Remielle_Weapon_01",
+   "tex": "Eff_Mask_1595",
+   "mask": "Eff_Mask_1587",
+   "color": [
+    0.4637,
+    0.3458,
+    0.6604
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_08",
+   "layer": "secondary",
+   "renderer": "Remielle_Wings",
+   "tex": "Eff_Mask_1592",
+   "mask": "Eff_Mask_1592",
+   "color": [
+    0.0,
+    0.302,
+    0.7882
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SecondaryEmission_10",
+   "layer": "secondary",
+   "renderer": "Remielle_Origin_Body_1",
+   "tex": "Eff_Mask_1594",
+   "mask": "Eff_Mask_1594",
+   "color": [
+    1.7176,
+    0.9213,
+    3.3103
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SpecialWeaponEmission_01",
+   "layer": "special",
+   "renderer": "Remielle_Weapon_01",
+   "tex": "Eff_Mask_1588",
+   "mask": null,
+   "color": [
+    50.5987,
+    35.8847,
+    217.3585
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SpecialWeaponEmission_02",
+   "layer": "special",
+   "renderer": "Remielle_Weapon_01",
+   "tex": "Eff_Mask_1588",
+   "mask": null,
+   "color": [
+    70.0169,
+    7.5962,
+    9.5715
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SpecialWeaponEmission_03",
+   "layer": "special",
+   "renderer": "Remielle_Weapon_01",
+   "tex": "Eff_Mask_1588",
+   "mask": null,
+   "color": [
+    31.6235,
+    61.7731,
+    95.8745
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SpecialWeaponEmission_04",
+   "layer": "special",
+   "renderer": "Remielle_Origin_Body_2",
+   "tex": "Eff_Mask_1593",
+   "mask": null,
+   "color": [
+    0.4594,
+    0.925,
+    1.0943
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size02_RemielleOrigin_MA_SignatureWeapon_SpecialWeaponEmission_05",
+   "layer": "special",
+   "renderer": "Remielle_Origin_Body_2",
+   "tex": "Eff_Mask_1596",
+   "mask": null,
+   "color": [
+    2.1185,
+    1.3199,
+    1.3199
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

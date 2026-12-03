@@ -1,0 +1,326 @@
+{
+ "agent": "Vivian",
+ "model": "Avatar_Female_Size02_Vivian",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_ScreenImage_05",
+   "layer": "screen",
+   "renderer": "Vivian_Weapon_01",
+   "tex": "Eff_Noise_114",
+   "mask": "Eff_Mask_1081",
+   "color": [
+    17.3176,
+    10.2902,
+    24.2196
+   ],
+   "alpha": 1.0,
+   "multiply": true,
+   "mask_uv2": false,
+   "tex_st": [
+    0.2,
+    0.2,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": false,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_ScreenImage_05",
+   "layer": "screen",
+   "renderer": "Vivian_Weapon_03",
+   "tex": "Eff_Noise_114",
+   "mask": "Eff_Mask_1081",
+   "color": [
+    17.3176,
+    10.2902,
+    24.2196
+   ],
+   "alpha": 1.0,
+   "multiply": true,
+   "mask_uv2": false,
+   "tex_st": [
+    0.2,
+    0.2,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": false,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_ScreenImage_05",
+   "layer": "screen",
+   "renderer": "Vivian_Body_2",
+   "tex": "Eff_Noise_114",
+   "mask": "Eff_Mask_1081",
+   "color": [
+    17.3176,
+    10.2902,
+    24.2196
+   ],
+   "alpha": 1.0,
+   "multiply": true,
+   "mask_uv2": false,
+   "tex_st": [
+    0.2,
+    0.2,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": false,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Vivian_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_1080",
+   "color": [
+    2.0902,
+    0.6847,
+    6.8832
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Vivian_IrisoftheShore_Weapon_03",
+   "tex": null,
+   "mask": "Eff_Mask_1074",
+   "color": [
+    1.2549,
+    0.4078,
+    5.9922
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_SecondaryEmission_04",
+   "layer": "secondary",
+   "renderer": "Vivian_IrisoftheShore_Body_2",
+   "tex": null,
+   "mask": "Eff_Mask_1083",
+   "color": [
+    1.7412,
+    0.549,
+    2.9961
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_SecondaryEmission_06",
+   "layer": "secondary",
+   "renderer": "Vivian_IrisoftheShore_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_1313",
+   "color": [
+    2.7608,
+    2.102,
+    5.9922
+   ],
+   "color2": null,
+   "two_colors": null,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Vivian_MA_SignatureWeapon_SecondaryEmission_07",
+   "layer": "secondary",
+   "renderer": "Vivian_IrisoftheShore_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_1314",
+   "color": [
+    2.7608,
+    2.102,
+    5.9922
+   ],
+   "color2": null,
+   "two_colors": null,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

@@ -1,0 +1,53 @@
+{
+ "agent": "Rina",
+ "model": "Avatar_Female_Size03_Rina",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_Rina_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Rina_Body_2",
+   "tex": "Eff_Mask_001_ZJ_33",
+   "mask": "Eff_Mask_001_ZJ_11",
+   "color": [
+    14.9564,
+    22.8657,
+    95.8745
+   ],
+   "color2": [
+    0.1608,
+    0.3725,
+    0.749
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    1.5,
+    0.0,
+    -0.45
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

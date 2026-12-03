@@ -2,15 +2,37 @@
   "entries": [
     {
       "id": "2026-12-01-2",
-      "title": "Update",
+      "title": "Version 1.1.0",
       "date": "2026-12-01",
+      "images": [
+        {"match": "A new look for the side panel", "file": "panel_header.webp"},
+        {"match": "A new look for the side panel", "file": "panel.webp"},
+        {"match": "Models are sorted into groups", "file": "models.webp"},
+        {"match": "Two see-through modes", "file": "see_through.webp"},
+        {"match": "Error log.", "file": "logs.webp"},
+        {"match": "Character Report under", "file": "logs.webp"},
+        {"match": "Signature W-Engine glow for 49 agents", "file": "wengine_glow.webp"},
+        {"match": "Before the game data downloads", "file": "download.webp"}
+      ],
       "fixed": [
-        "NPCs from newer exports no longer get flat dark skin, white hair, white eyes or white patches around the eyes. Their real textures are used now, and if a pre-coloured texture is missing the add-on colours the normal one instead.",
+        "Eyes now look like in the game. The eye colour was too dark and muddy before, and some eyes had the wrong colour (Orphie's yellow-green eyes looked olive, Evelyn's blue-violet eyes looked pink). Eyes also get the game's soft shading on the side away from the light. Press Rebuild on characters you already imported.",
+        "Eyelashes and eyebrows no longer cast the hair shadow onto the eyes, eyelids, nose and cheeks. Only the hair casts it now, like in the game. Press Rebuild on any one character to fix them all.",
+        "Glows and sparkles that belong to a model now show all the time, like in the game. For example the spirit bird on the Qingming Birdcage W-Engine, Ye Shunguang's white-hair form and Pyrois. Press Rebuild on characters you already imported.",
+        "NPCs from newer exports no longer get flat dark skin, white hair, white eyes or white patches around the eyes. Their real textures are used now.",
+        "Open Material Preview always opens on the current character's own material, instead of showing a 'Load settings' button left over from another character.",
         "Downloading the game data no longer stops with a 'checksum mismatch' error. If you saw it, press Download again."
       ],
       "new": [
-        "Error and crash log. If something in the add-on goes wrong, or Blender crashes while the add-on is working, the details are saved to a log. Press Copy Last Error in the Addon section and paste it when you ask for help. The log never includes your name, PC details or folder locations, and you can turn it off.",
-        "Character Report. One button in the Addon section saves everything about the character you're working on (parts, materials, textures, which textures each part needs and whether they were found, shader settings) and copies it, so you can paste it when something looks wrong."
+        "A new look for the side panel, split into clear parts: HJT Studio at the top (logo, Discord, GitHub, What's New and the update status), Character Setup in three steps (pick the game, pick the model, press Set up Model, or Apply Shader for a model already in your scene), the game's settings, and Utilities. Every section has its own icon, and the settings sit in tidy boxes.",
+        "Models are sorted into groups with a tab bar like the game's menus: Agents, Bangboo, NPC, Monsters, Weapons and Props, each with the game's icon and a count. The group is worked out from the model, and the arrow on each row moves a model to another group.",
+        "Two see-through modes for the fringe. Dithered works in the viewport and in renders, as before. Blend is for final renders (F12): the eyes, eyelashes and eyebrows show through the fringe like in the game, with clean edges and no grain from any angle, while the hair shadow and colour grade stay the same. Renders take a little longer with Blend. Press Rebuild on characters you already imported.",
+        "Signature W-Engine glow for 49 agents (before, only Trigger). Turn on W-Engine glow and the parts that light up in the game when an agent holds their own W-Engine glow the same way, with the game's own masks and colours. Characters imported before this update show a Rebuild button in that section.",
+        "Effect animation speed for characters and W-Engines with moving glows: Stop, Half, Game, Double, or any value on the slider. It changes instantly, and you can keyframe it to slow down, stop or speed up the effects during an animation.",
+        "Open Material Preview: an editor for a character's glows and sparkles. Change their direction, pattern size, brightness and colour (all can be keyframed). With Live view on, every change shows in the viewport right away; with it off, press Apply once when you are done.",
+        "Before the game data downloads, a window shows how big the download is and what is in it (textures, colour grading LUTs, character data and so on), with the size of each part. Press Download to start. Later updates show only the files that changed, and if nothing changed you are told the data is up to date.",
+        "Error log. If something goes wrong, or Blender crashes while the add-on is working, the details are saved. Press Copy Last Error under Utilities > Logs & reports and paste it when you ask for help. The log never includes your name, PC details or folder locations, and you can turn it off.",
+        "Character Report under Utilities > Logs & reports: saves and copies everything about the current character (parts, materials, which textures each part needs and whether they were found), so you can paste it when something looks wrong.",
+        "Copy button at the top of What's New, to copy these notes as plain text for Discord or anywhere else."
       ]
     }
   ]

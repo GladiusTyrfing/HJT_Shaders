@@ -1,0 +1,83 @@
+{
+ "agent": "XiaoZhao",
+ "model": "Avatar_Female_Size00_XiaoZhao",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size00_XiaoZhao_MA_SignatureWeapon_ScreenImage_01",
+   "layer": "screen",
+   "renderer": "XiaoZhao_Weapon",
+   "tex": null,
+   "mask": "Eff_Mask_001_MSH_28",
+   "color": [
+    6.2745,
+    10.9176,
+    23.9686
+   ],
+   "alpha": 1.0,
+   "multiply": false,
+   "mask_uv2": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": false,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size00_XiaoZhao_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "special",
+   "renderer": "XiaoZhao_Body_2",
+   "tex": "Eff_Mask_001_MSH_27",
+   "mask": null,
+   "color": [
+    7.9067,
+    1.1591,
+    0.8693
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

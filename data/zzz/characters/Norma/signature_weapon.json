@@ -1,0 +1,321 @@
+{
+ "agent": "Norma",
+ "model": "Avatar_Female_Size01_Norma",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "special",
+   "renderer": "Norma_Body_1",
+   "tex": "Eff_Mask_2050",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "special",
+   "renderer": "Norma_Body_3",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    2.6082,
+    1.8453,
+    1.5128
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "Norma_Body_2",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "Norma_Body_1",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "Norma_Maozi",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "Norma_Summon_Hat",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "Norma_Summon_Hat_Perform",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  },
+  {
+   "tag": "Avatar_Female_Size01_Norma_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "special",
+   "renderer": "Norma_Summon_Hat_SwitchOut",
+   "tex": "Eff_Mask_2051",
+   "mask": null,
+   "color": [
+    0.7608,
+    3.0909,
+    9.0824
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": null
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

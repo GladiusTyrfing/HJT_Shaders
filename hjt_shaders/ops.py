@@ -10,23 +10,64 @@ def _settings(context):
     return context.scene.hjt_shaders
 
 
+def net_ok():
+    from . import net
+    return net.online_allowed()
+
+
 def _missing_data(op, p):
     if gamedata.ready(p.ID):
         return False
-    if gamedata.sync(p.ID):
-        op.report({"INFO"}, "Downloading %s game data first. Press again when the download has finished" % p.NAME)
+    st = gamedata.status(p.ID)
+    if st.thread is not None and st.thread.is_alive():
+        op.report({"INFO"}, "%s game data is still downloading. Press again when it has finished" % p.NAME)
     else:
-        st = gamedata.status(p.ID)
-        op.report({"ERROR"}, st.error or "%s game data is still downloading" % p.NAME)
+        bpy.ops.hjt_shaders.data_sync("INVOKE_DEFAULT", game=p.ID)
+        op.report({"INFO"}, "%s needs its game data first. Press again when the download has finished" % p.NAME)
     return True
+
+
+_PLANS = {}
+
+
+def _mb(n):
+    return "%.1f MB" % (n / 1048576.0) if n >= 104858 else "%d KB" % max(1, round(n / 1024.0))
 
 
 class HJT_OT_data_sync(bpy.types.Operator):
     bl_idname = "hjt_shaders.data_sync"
     bl_label = "Download Game Data"
     bl_description = ("Download this game's data from GitHub (textures, LUTs, character data). "
-                      "Later runs only fetch files that changed")
+                      "Shows what will be downloaded and its size first. Later runs only fetch files that changed")
     game: bpy.props.StringProperty()
+
+    def invoke(self, context, event):
+        pid = self.game or _settings(context).game
+        if gamedata.dev(pid) or not net_ok():
+            return self.execute(context)
+        st = gamedata.status(pid)
+        if st.thread is not None and st.thread.is_alive():
+            self.report({"INFO"}, "The game data is already downloading")
+            return {"CANCELLED"}
+        try:
+            plan = gamedata.plan(pid)
+        except Exception as e:
+            logs.error("Could not read the game data list (%s)" % pid, e)
+            plan = None
+        if plan is not None and not plan["files"] and not plan["first"]:
+            self.report({"INFO"}, "Game data is up to date")
+            return {"FINISHED"}
+        _PLANS[pid] = plan
+        return context.window_manager.invoke_popup(self, width=420)
+
+    def draw(self, context):
+        pid = self.game or _settings(context).game
+        plan = _PLANS.get(pid)
+        p = core.get(pid)
+        name = p.NAME if p else pid
+        self.layout.label(text=("Download %s game data" if plan is None or plan["first"] else "Update %s game data") % name)
+        self.layout.separator(type="LINE")
+        _draw_plan(self.layout, pid, plan)
 
     def execute(self, context):
         pid = self.game or _settings(context).game
@@ -35,6 +76,60 @@ class HJT_OT_data_sync(bpy.types.Operator):
             if st.error:
                 self.report({"ERROR"}, st.error)
                 return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+def _draw_plan(lay, pid, plan):
+    col = lay.column(align=True)
+    if plan is None:
+        col.label(text="The textures, LUTs and character data the shaders need.", icon="IMPORT")
+        col.label(text="The size could not be read right now.")
+    else:
+        if plan["first"]:
+            col.label(text="Total: %s  (%d files)" % (_mb(plan["bytes"]), plan["files"]), icon="IMPORT")
+            col.label(text="Needed once. Later updates only fetch changed files.")
+        else:
+            col.label(text="Changed: %s  (%d files)" % (_mb(plan["bytes"]), plan["files"]), icon="FILE_REFRESH")
+        box = lay.box().column(align=True)
+        for label, n, size in plan["groups"]:
+            row = box.row()
+            row.label(text=label)
+            row.label(text="%s  (%d)" % (_mb(size), n))
+    row = lay.row()
+    row.scale_y = 1.4
+    go = row.operator("hjt_shaders.popup_close", text="Download", icon="IMPORT", depress=True)
+    go.game = pid
+    row.operator("hjt_shaders.popup_close", text="Cancel", icon="X")
+
+
+class HJT_OT_popup_close(bpy.types.Operator):
+    bl_idname = "hjt_shaders.popup_close"
+    bl_label = "Close"
+    bl_description = "Close this window"
+    bl_options = {"INTERNAL"}
+    game: bpy.props.StringProperty(options={"SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, props):
+        return "Start the download" if props.game else "Close without downloading"
+
+    def invoke(self, context, event):
+        win = context.window
+        x, y = event.mouse_x, event.mouse_y
+        win.cursor_warp(-10000, -10000)
+
+        def back():
+            try:
+                win.cursor_warp(x, y)
+            except Exception:
+                pass
+            return None
+        bpy.app.timers.register(back, first_interval=0.05)
+        return self.execute(context)
+
+    def execute(self, context):
+        if self.game:
+            bpy.ops.hjt_shaders.data_sync("EXEC_DEFAULT", game=self.game)
         return {"FINISHED"}
 
 
@@ -303,7 +398,7 @@ class HJT_OT_fbx_plus_install(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (HJT_OT_data_sync, HJT_OT_detect, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_char_visible, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
+classes = (HJT_OT_data_sync, HJT_OT_popup_close, HJT_OT_detect, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_char_visible, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
            HJT_OT_open_folder, HJT_OT_update_check, HJT_OT_update_install, HJT_OT_update_popup,
            HJT_OT_fbx_plus_install)
 

@@ -1,0 +1,185 @@
+{
+ "agent": "Pulchra",
+ "model": "Avatar_Female_Size03_Pulchra",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_Pulchra_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Pulchra_Body",
+   "tex": "Eff_Mask_988",
+   "mask": null,
+   "color": [
+    14.4906,
+    7.5586,
+    1.8455
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    3.0,
+    3.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Pulchra_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Pulchra_Body",
+   "tex": "Eff_Mask_986",
+   "mask": null,
+   "color": [
+    67.7935,
+    35.494,
+    8.8735
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    3.0,
+    3.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Pulchra_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Pulchra_Weapon_01",
+   "tex": "Eff_Mask_985",
+   "mask": null,
+   "color": [
+    19.4686,
+    5.2648,
+    2.6502
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Pulchra_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Pulchra_Weapon_02",
+   "tex": "Eff_Mask_985",
+   "mask": null,
+   "color": [
+    19.4686,
+    5.2648,
+    2.6502
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

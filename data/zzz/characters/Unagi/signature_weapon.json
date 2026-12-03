@@ -1,0 +1,79 @@
+{
+ "agent": "Unagi",
+ "model": "Avatar_Female_Size02_Unagi",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Unagi_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Unagi_Hair",
+   "tex": "Eff_Mask_097",
+   "mask": null,
+   "color": [
+    0.0,
+    0.0662,
+    0.408
+   ],
+   "color2": null,
+   "two_colors": null,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    2.0,
+    0.0,
+    -0.2
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [
+  {
+   "tag": "Avatar_Female_Size02_Unagi_MA_SignatureWeapon_SecondaryEmission_01",
+   "kind": "SecondaryEmission",
+   "renderers": [],
+   "properties": {
+    "_SecondaryEmission": true,
+    "_SecondaryEmissionUseUV2": false,
+    "_SecondaryEmissionMultiplyAlbedo": false,
+    "_SecondaryEmissionChannel": 0.0,
+    "_SecondaryEmissionMaskChannel": 0.0,
+    "_SecondaryEmissionTex": {
+     "tex": "Eff_Mask_100",
+     "tiling": [
+      1.0,
+      1.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_SecondaryEmissionColor": [
+     0.0,
+     2.7607844,
+     23.968628,
+     1.0
+    ]
+   }
+  }
+ ],
+ "attached_effects": []
+}

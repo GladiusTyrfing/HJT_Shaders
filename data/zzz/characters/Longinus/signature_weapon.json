@@ -1,0 +1,53 @@
+{
+ "agent": "Longinus",
+ "model": "Avatar_Female_Size02_Longinus",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Longinus_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Longinus_Hair",
+   "tex": "Eff_Mask_001_ZJ_06",
+   "mask": "Eff_Mask_001_ZJ_06",
+   "color": [
+    1.4952,
+    0.6992,
+    0.2257
+   ],
+   "color2": [
+    1.1607,
+    0.1638,
+    0.1033
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": true,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

@@ -1,0 +1,79 @@
+{
+ "agent": "Yanagi",
+ "model": "Avatar_Female_Size03_Yanagi",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_Yanagi_MA_SignatureWeapon_ScreenImage_01",
+   "layer": "screen",
+   "renderer": "Yanagi_Body_2",
+   "tex": null,
+   "mask": "Eff_Mask_001_ZJ_10",
+   "color": [
+    47.7713,
+    11.5051,
+    2.0009
+   ],
+   "alpha": 1.0,
+   "multiply": false,
+   "mask_uv2": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": true,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size03_Yanagi_MA_SignatureWeapon_ScreenImage_02",
+   "layer": "screen",
+   "renderer": "Yanagi_Body_2",
+   "tex": null,
+   "mask": "Eff_Mask_001_ZJ_10",
+   "color": [
+    0.0,
+    11.7483,
+    13.7664
+   ],
+   "alpha": 1.0,
+   "multiply": false,
+   "mask_uv2": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": true,
+   "blink": false
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

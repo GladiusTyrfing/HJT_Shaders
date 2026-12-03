@@ -1,0 +1,97 @@
+{
+ "agent": "SilverAnby",
+ "model": "Avatar_Female_Size02_SilverAnby",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_SilverAnby_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "SilverAnby_Body_1",
+   "tex": "Eff_Mask_032",
+   "mask": "Eff_Mask_030_LWJ_03",
+   "color": [
+    126.5072,
+    19.2079,
+    105.9746
+   ],
+   "color2": [
+    0.4325,
+    0.8379,
+    1.7208
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    2.0,
+    0.0,
+    -0.92
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_SilverAnby_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "SilverAnby_Body_2",
+   "tex": "Eff_Noise_018_LYX_04",
+   "mask": "Eff_Mask_030_LWJ_02",
+   "color": [
+    4.2371,
+    1.4863,
+    3.7491
+   ],
+   "color2": [
+    0.6036,
+    0.9009,
+    1.7208
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    3.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.05,
+    0.2
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

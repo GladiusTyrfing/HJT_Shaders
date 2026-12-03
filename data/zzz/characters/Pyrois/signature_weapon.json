@@ -1,0 +1,53 @@
+{
+ "agent": "Pyrois",
+ "model": "Avatar_Male_Size03_Pyrois",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Male_Size03_Pyrois_MA_SignatureWeapon_SpecialWeaponEmission_01",
+   "layer": "special",
+   "renderer": "Pyrois_Body_02",
+   "tex": null,
+   "mask": "Eff_Mask_2426",
+   "color": [
+    9.6,
+    9.6,
+    11.9843
+   ],
+   "color2": null,
+   "merge1": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "merge2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "merge3": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "speed": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

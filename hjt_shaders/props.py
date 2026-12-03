@@ -18,14 +18,38 @@ class HJT_Prefs(bpy.types.AddonPreferences):
                                                    "so problems are easier to report")
 
     def draw(self, context):
-        from . import dev_reload, icons
+        from . import dev_reload, icons, updater
         l = self.layout
-        icons.discord_button(l, text="Join the HJT Studio Discord: help, questions and updates")
-        l.prop(self, "auto_update_check")
-        l.prop(self, "use_fbx_plus")
-        l.prop(self, "write_logs")
+        box = l.box()
+        row = box.row()
+        logo = icons.get("hjt_logo")
+        if logo:
+            row.template_icon(icon_value=logo, scale=3.0)
+        col = row.column(align=True)
+        col.separator(factor=0.6)
+        col.label(text="HJT Shaders  v%s" % updater.current_version())
+        col.label(text="Game toon shaders for Blender by HJT Studio")
+        links = row.column(align=True)
+        links.scale_y = 1.2
+        links.separator(factor=0.6)
+        icons.discord_button(links, text="Discord Server")
+        icons.github_button(links, text="GitHub")
+        links.operator("hjt_shaders.whats_new", text="What's New", icon="INFO").show_all = True
+        grid = l.grid_flow(row_major=True, columns=2, even_columns=True, align=False)
+        groups = [("Updates", "", "FILE_REFRESH", ("auto_update_check",)),
+                  ("Import", "sec_import_opts", "IMPORT", ("use_fbx_plus",)),
+                  ("Logs", "sec_logs", "TEXT", ("write_logs",))]
         if dev_reload.DEV:
-            l.prop(self, "auto_reload")
+            groups.append(("Developer", "", "CONSOLE", ("auto_reload",)))
+        for title, name, fallback, props in groups:
+            b = grid.box()
+            ic = icons.get(name) if name else 0
+            if ic:
+                b.label(text=title, icon_value=ic)
+            else:
+                b.label(text=title, icon=fallback)
+            for p in props:
+                b.prop(self, p)
 
 
 class HJT_Settings(bpy.types.PropertyGroup):
@@ -37,6 +61,7 @@ class HJT_Settings(bpy.types.PropertyGroup):
     save_after: bpy.props.BoolProperty(name="Save after apply", default=True,
                                        description="Save the .blend after applying (only if it has a file path)")
     character: bpy.props.StringProperty(name="Character")
+    char_tab: bpy.props.StringProperty(name="Character Group")
 
 
 classes = (HJT_Prefs, HJT_Settings)

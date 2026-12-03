@@ -1,0 +1,224 @@
+{
+ "agent": "HugoVlad",
+ "model": "HugoVlad",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "HugoVlad_MA_SignatureWeapon_ScreenImage_01",
+   "layer": "screen",
+   "renderer": "HugoVlad_Weapon_1",
+   "tex": "Eff_Noise_033",
+   "mask": "Eff_Mask_535_LZL_16",
+   "color": [
+    11.4196,
+    12.549,
+    23.9686
+   ],
+   "alpha": 1.0,
+   "multiply": false,
+   "mask_uv2": false,
+   "tex_st": [
+    0.3,
+    0.3,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.2,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": false,
+   "blink": false
+  },
+  {
+   "tag": "HugoVlad_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "HugoVlad_Hair",
+   "tex": null,
+   "mask": "Eff_Mask_535_LZL_17",
+   "color": [
+    0.5846,
+    0.7881,
+    1.8443
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": true,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "HugoVlad_MA_SignatureWeapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "HugoVlad_Body_3",
+   "tex": "Eff_Noise_098",
+   "mask": "Eff_Mask_535_LZL_18",
+   "color": [
+    3.1686,
+    3.6392,
+    5.9922
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": true,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.05,
+    0.1
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [
+  {
+   "tag": "HugoVlad_MA_SignatureWeapon_AbnormalPropertyFreeze_04",
+   "kind": "AbnormalPropertyFreeze",
+   "renderers": [
+    "HugoVlad_Weapon_1"
+   ],
+   "properties": {
+    "_AbnormalPropertyFreeze": true,
+    "_MatCapTexFx": {
+     "tex": "Eff_Ice_011",
+     "tiling": [
+      1.0,
+      1.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_PropertyColor": [
+     1.8298632,
+     2.1712556,
+     2.6082377,
+     1.0
+    ],
+    "_PropertyTexUVSpeed": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "_OverrideRimGlowTexFX": {
+     "tex": "Eff_Noise_099",
+     "tiling": [
+      1.0,
+      1.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_PropertyMaskChannel": 0.0,
+    "_PropertyMaskUVSpeed": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "_OverrideOutlineTex": {
+     "tex": "Eff_Noise_060",
+     "tiling": [
+      10.0,
+      10.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_PropertyMask2Channel": 0.0,
+    "_FresnelWidth": 0.003,
+    "_MatCapBumpMapFx": {
+     "tex": "Eff_Normal_010",
+     "tiling": [
+      4.0,
+      6.0
+     ],
+     "offset": [
+      0.0,
+      0.0
+     ]
+    },
+    "_DetailColor": [
+     5.647059,
+     7.4666667,
+     11.984314,
+     1.0
+    ],
+    "_FresnelColor": [
+     6.8676424,
+     9.526515,
+     16.929537,
+     0.0
+    ],
+    "_FresnelMaskWidth": 5.0,
+    "_PropertyTexUVFlipSpeed": 1.0,
+    "_FresnelFlashing": 0.3,
+    "_PropertyMaskUVFlipSpeed": 1.5
+   }
+  }
+ ],
+ "attached_effects": []
+}

@@ -6,7 +6,7 @@
 
 <p align="center">
   Game-accurate toon shaders for Blender, rebuilt from the games' own shader code.<br>
-  Pick a game, pick a model folder, press Apply.
+  Pick a game, pick a model, press Set up Model.
 </p>
 
 <p align="center">
@@ -24,10 +24,12 @@
 - [Models and website](#models-and-website)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [The panel at a glance](#the-panel-at-a-glance)
 - [Zenless Zone Zero](#zenless-zone-zero)
   - [Playable agents](#playable-agents)
   - [Shader features](#shader-features)
   - [W-Engines](#w-engines)
+  - [Effects](#effects)
   - [Bangboo](#bangboo)
   - [NPCs and creatures](#npcs-and-creatures)
   - [Post processing](#post-processing)
@@ -74,7 +76,7 @@ Profiles are added over time, and each one downloads only the data it needs.
   <a href="https://hjtstudio.com/"><img src="https://img.shields.io/badge/hjtstudio.com-Download%20models-e8384f?style=for-the-badge" alt="hjtstudio.com: download models"></a>
 </p>
 
-Need a model to use with the shaders? Download models from the **[HJT Studio website](https://hjtstudio.com/)**, then point HJT_Shaders' *Model folder* at the downloaded folder and press **Import + Apply Shader**.
+Need a model to use with the shaders? Download models from the **[HJT Studio website](https://hjtstudio.com/)**, then pick the downloaded folder in step **2 Model** of *Character Setup* and press **Set up Model**.
 
 The website is also the home of HJT Studio's other projects and news.
 
@@ -93,21 +95,37 @@ The website is also the home of HJT Studio's other projects and news.
 1. Download `hjt_shaders-<version>.zip` from the [latest release](https://github.com/GladiusTyrfing/HJT_Shaders/releases/latest).
 2. In Blender: `Edit > Preferences > Get Extensions`, open the menu at the top right and choose **Install from Disk**, then pick the zip.
 3. Open the 3D viewport sidebar (`N`) and select the **HJT_Shaders** tab.
-4. If HJT FBX+ is not installed yet, a message asks for it. Press **Install HJT FBX+**: the latest release is downloaded from its GitHub page and installed.
-5. Choose a game and press **Download** next to *Game data not downloaded*. The data (LUTs, matcaps, reflection panoramas, tonemap LUTs and per-character data) is fetched from this repository and checked file by file.
+4. If HJT FBX+ is not installed yet, the add-on asks for it. Press **Install HJT FBX+**: the latest release is downloaded from its GitHub page and installed.
+5. In **Character Setup**, tap your game, then press **Download Game Data**. This is needed only once. The data (LUTs, matcaps, reflection panoramas, tonemap LUTs, effect textures and per-agent data) is fetched from this repository and checked file by file.
 
 ---
 
 ## Quick start
 
-1. **Game**: pick the game in the panel.
-2. **Model folder**: pick the folder of an exported model (the FBX and its textures).
-3. Press **Import + Apply Shader**. The model is imported with HJT FBX+. For a model that is already in the scene, select it and press **Apply to Selected**.
-4. The character appears in the **Characters** list. Use the eye button to show it, and the refresh button to rebuild it.
-5. The **Agent** section shows who it is: the add-on recognises every playable agent and their outfits from the model name, and loads that agent's extra game data.
-5. Rotate the sun with **Light > Rotation**. Everything else is a toggle or a slider in the panel.
+*Character Setup* walks you through it in three steps:
 
-Nothing in the panel recompiles the shader: rotating the light, switching features and moving sliders update instantly.
+1. **Game**: tap your game.
+2. **Model**: pick the folder of an exported model (the FBX, its `materials` and its `textures`). The magnifier button next to it picks the game for you.
+3. **Shader**: press **Set up Model**. The model is imported with HJT FBX+ and gets the game's shader, outlines and effects. For a model that is already in your scene, select it and press **Apply Shader** (under *Set up Model*) instead.
+
+The model then appears in the **Models** list under *Settings*. Use the eye button to show it and the refresh button to rebuild it. Rotate the sun with **Light > Rotation**; everything else is a toggle or a slider.
+
+Nothing in the panel recompiles the shader: rotating the light, switching features, changing effect speed and moving sliders update instantly.
+
+---
+
+## The panel at a glance
+
+| Part | What it does |
+| :-- | :-- |
+| **HJT Studio** | Discord, GitHub and **What's New** buttons, the add-on version, and one line showing whether you are up to date |
+| **Character Setup** | The three steps above: game, model, set up model |
+| **Settings** | The game's own settings: the **Models** list, shader features, W-Engine glow, effects, light, hair shadow, grading, bloom and tonemap |
+| **Utilities** | **Rebuild** and **Force Rebuild** for every model, import options, **Logs & reports** and **Help & community** |
+
+The **Models** list has a tab per group (**Agents**, **Bangboo**, **NPC**, **Monsters**, **Weapons**, **Props**) with a count on each tab. The add-on works out the group from the model itself; the small arrow on each row moves a model to another group.
+
+After an update, the **What's New** window shows what changed. It can be opened again any time from the HJT Studio part, and its **Copy** button copies the notes as plain text to paste anywhere.
 
 ---
 
@@ -128,7 +146,7 @@ The ZZZ profile rebuilds the game's character, weapon and scene shaders node for
   </tr>
 </table>
 
-The add-on ships a list of every playable agent and outfit. Imported models are recognised from their names, and agents with extra game data (signature W-Engine glow, forms) get it automatically.
+The add-on ships a list of every playable agent and outfit. Imported models are recognised from their names and sorted into the **Agents** group, and agents with extra game data (signature W-Engine glow, forms) get it automatically.
 
 ### Shader features
 
@@ -142,9 +160,23 @@ The add-on ships a list of every playable agent and outfit. Imported models are 
 #### Face
 
 - **Face SDF shadows**: the game's face shadow map, driven by the sun direction relative to the head, so the nose and cheek shadows move like in the game.
-- **Hair shadow on face**: the screen-space shadow the fringe casts on the forehead, with an X/Y/Z offset per character.
-- **See-through fringe**: eyes and brows show through the hair like in the game, with strength, front and up limits.
-- **Eyes** and **nose line** as separate game passes, including the eye shadow under the upper lid.
+- **Hair shadow on face**: the screen-space shadow the fringe casts on the forehead, with an X/Y/Z offset per character. Only the hair casts it, like in the game; the face, eyebrows and eyelashes never do.
+- **Eyes** and **nose line** as separate game passes, including the eye shadow under the upper lid. Eye colours come from the game's per-eye colour palette, read exactly as the game reads it.
+
+#### See-through fringe
+
+<table>
+  <tr>
+    <td align="center"><img src="assets/renders/See_Through_Dithered.webp" width="300"><br><sub>Dithered</sub></td>
+    <td align="center"><img src="assets/renders/See_Through_Blend.webp" width="300"><br><sub>Blend (F12 renders)</sub></td>
+  </tr>
+</table>
+
+The eyes, eyelashes and eyebrows show through the fringe like in the game, with the game's own see-through strength per hair pixel. Pick the mode in the **See-through fringe** section:
+
+- **Dithered**: works in the viewport and in renders. The hair turns see-through with a fine dither pattern that settles while the view stands still.
+- **Blend**: for final renders (F12). The eyes, lashes and brows blend through the fringe with clean edges and no grain, correct from any angle, while the hair shadow and colour grade stay untouched. The viewport keeps the dithered look.
+- **Strength**, **Front Min** and **Up Limit** set how strong the effect is and from which angles it shows.
 
 #### Highlights and metallics
 
@@ -195,7 +227,15 @@ The add-on ships a list of every playable agent and outfit. Imported models are 
   </tr>
 </table>
 
-- Agents glow when they hold their own signature W-Engine. The add-on recreates that secondary emission layer from the game data, with strength and colour controls.
+- Agents glow when they hold their own signature W-Engine. The add-on recreates this for **49 agents** from the game's own masks, colours and settings. The data is picked by agent name, so the exported model does not need to contain it.
+- All three kinds of signature effect the game uses are included: the glow itself, a second weapon glow, and the screen-style pattern some agents get on their hair or clothes.
+- Turn it on in the **W-Engine glow (signature)** section, with strength and colour controls. Models imported with an older version show a **Rebuild** button there to add it.
+
+### Effects
+
+- **Built-in glows and sparkles** that are part of a model (for example the spirit bird in the Qingming Birdcage W-Engine, Ye Shunguang's white-hair form and Pyrois) show all the time, like in the game.
+- **Effect animation speed**: characters and W-Engines with moving glows get a speed control: **Stop**, **Half**, **Game** or **Double**, or any value on the slider. It changes instantly without recompiling, and it can be keyframed so effects slow down, stop or speed up during an animation, easing smoothly between keys.
+- **Material Preview**: the **Open Material Preview** button opens an editor for a character's glows and sparkles. Change the direction they move in, the pattern size, the brightness and the colour, all keyframeable. Each material's own effect settings can be edited too: with *Live view* on every change shows in the viewport straight away; with it off, change freely and press **Apply** once, so Blender recompiles only once.
 
 ### Bangboo
 
@@ -393,6 +433,7 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 - Feature toggles are **Switch** nodes: a feature that is off is removed from the compiled shader and costs nothing.
 - Rotating the sun, toggling features and moving sliders **never recompile** shaders. Values reach the shader through object, scene and light data instead of being written into every material.
 - All characters share the same shader groups, so adding more characters does not add more shaders to compile.
+- The **Blend** see-through mode draws the faces a second time during F12 renders, so those renders take a little longer. The viewport is not affected.
 
 ---
 
@@ -400,6 +441,7 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 
 - **Beta and test models**: models taken from beta or test builds of a game can be missing data the shader relies on, for example the UV1 channel that holds the smoothed outline normals. The add-on fills in what it can (missing outline normals are rebuilt from the mesh), but such models can still show uneven outlines or other small differences from the game.
 - **Exports without vertex colours or extra UV channels** show the same kind of differences. Export models with all UV channels and vertex colours.
+- **NPC packs with missing files**: crowd NPCs share body, face, eye and hair textures. If an export leaves those out of a folder, or has no `materials` folder, parts turn white, grey or pink. Each NPC folder must hold every texture its own material files name. The **Character Report** (*Utilities > Logs & reports*) lists every texture a model needs and marks the ones missing from its folder.
 
 Found something else? Report it on [Discord](https://discord.gg/J4p9EmasYF) with a screenshot and the model name.
 
@@ -407,8 +449,8 @@ Found something else? Report it on [Discord](https://discord.gg/J4p9EmasYF) with
 
 ## Updating
 
-- **Add-on**: HJT_Shaders updates itself from this repository. It checks once a day when Blender starts (switch this off in the add-on preferences), or press **Check for Updates** in the panel's *Addon* section. When an update is shown, press **Update**: only the changed files are downloaded, checked and installed, and the add-on reloads. Your scenes keep working.
-- **Game data**: press the refresh button next to *Game data ready* in the panel. Only changed files are downloaded.
+- **Add-on**: HJT_Shaders updates itself from this repository. It checks when Blender starts and every hour while it is open, and a popup tells you when an update is ready. The line in the **HJT Studio** part of the panel shows the status; its refresh button checks right away, and the button next to it turns automatic checks on or off. When an update is ready, press **Install the new update**: only the changed files are downloaded, checked and installed, and the add-on reloads. **What's New** then shows what changed. Your scenes keep working.
+- **Game data**: press the refresh button next to *Game data ready* in *Character Setup*. Only changed files are downloaded.
 
 ---
 
@@ -422,10 +464,14 @@ Everything happens on the [HJT Studio Discord](https://discord.gg/J4p9EmasYF): q
 
 **Reporting a bug?** Include these and it gets fixed much faster:
 
-- Blender version and HJT_Shaders version (shown in the panel's *Addon* section)
+- Blender version and HJT_Shaders version (shown under the logo in the **HJT Studio** part of the panel)
 - The game and the model (character, weapon or prop)
 - What you did, what you expected and what you saw
-- A screenshot or render, and any error message from the Info bar or *Window > Toggle System Console*
+- A screenshot or render
+- If something went wrong: press **Copy Last Error** under *Utilities > Logs & reports* and paste it
+- If a model looks wrong: press **Character Report** in the same place and paste it. It lists the model's parts, materials, textures and shader settings, and marks any texture missing from the model folder
+
+The error log never includes your name, PC details or folder locations, and it can be turned off in the add-on's preferences.
 
 ---
 

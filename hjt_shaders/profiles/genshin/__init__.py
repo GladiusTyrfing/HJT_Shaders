@@ -17,14 +17,13 @@ BUILD = os.path.join(HERE, "build")
 SHADER_GROUP = "GI Character"
 LIGHT_NAME = "GI_Light"
 GROUP_PREFIX = "GI "
-SWITCHES = ("Shadow Ramp", "Specular", "Metal", "Emission", "Use Normal Map", "Rim")
+SWITCHES = ("Shadow Ramp", "Specular", "Metal", "Emission", "Use Normal Map")
 LIGHT_DEFAULTS = {"gi_color_tone": 0.681, "gi_brightness": 1.0, "gi_main_light_ratio": 0.3, "gi_shadow_weight": 0.612,
                "gi_env_intensity": 0.4, "gi_shadow_floor": 0.2, "gi_shadow_filter": 0.006, "gi_shadow_enable": 1.0,
                "gi_cloud_shadow": 1.0}
 SCENE_PROPS = {"gi_ambient": (0.1315, 0.2746, 0.5109), "gi_see_through_strength": 1.0, "gi_outline_scale": 1.0,
                "gi_outline_correction": 1.43, "gi_outline_tan": 0.4142, "gi_outline_ortho": 0.0,
-               "gi_outline_ortho_h": 1.0, "gi_outline_on": 1.0, "gi_rim_front": (1.11833, 1.09754, 1.06948),
-               "gi_rim_back": (1.11833, 1.09754, 1.06948), "gi_rim_strength": 1.0}
+               "gi_outline_ortho_h": 1.0, "gi_outline_on": 1.0}
 LIGHT_COLOR = (0.71705, 0.76859, 0.866)
 
 
@@ -85,6 +84,7 @@ def ensure_shared(force=False):
     if force or SHADER_GROUP not in bpy.data.node_groups:
         out["groups"] = run("build_groups.py")
     out["light"] = run("setup_light.py")
+    out["rim"] = run("build_rim.py")
     return out
 
 
@@ -161,6 +161,7 @@ def build_character(col):
         wire_expression(fo)
         out["expression"] = fo.get("gi_exp", 0)
     out["outline"] = run("build_outline.py", **ctx)
+    out["layout"] = run("layout_materials.py", **ctx)
     return out
 
 
@@ -739,15 +740,12 @@ def draw(layout, context):
 
 SHOW_OP = "hjt_shaders.gi_show"
 REBUILD_OP = "hjt_shaders.gi_rebuild_char"
-LIGHT_PROPS = (("gi_color_tone", "Colour Tone (1 warm, 0 cool)", "data"), ("gi_brightness", "Character Brightness", "data"),
-               ("gi_main_light_ratio", "Light Colour Ratio", "data"), ("gi_env_intensity", "Ambient Intensity", "data"),
+LIGHT_PROPS = (("gi_color_tone", "Colour Tone (1 warm, 0 cool)", "object"), ("gi_brightness", "Character Brightness", "object"),
+               ("gi_main_light_ratio", "Light Colour Ratio", "object"), ("gi_env_intensity", "Ambient Intensity", "object"),
                ("gi_ambient", "Ambient", "scene"))
 LIGHT_GROUPS = (("shadow", "Scene shadow", "SHADING_RENDERED", (
-    ("gi_shadow_weight", "Scene Shadow Weight", "data"), ("gi_shadow_floor", "Scene Shadow Floor", "data"),
-    ("gi_cloud_shadow", "Cloud Shadow", "data"))),
-                ("rim", "Rim light", "LIGHT_HEMI", (
-    ("gi_rim_front", "Front colour (lit side)", "scene"), ("gi_rim_back", "Back colour (shadow side)", "scene"),
-    ("gi_rim_strength", "Strength (1 = game)", "scene"))))
+    ("gi_shadow_weight", "Scene Shadow Weight", "object"), ("gi_shadow_floor", "Scene Shadow Floor", "object"),
+    ("gi_cloud_shadow", "Cloud Shadow", "object"))),)
 
 
 def active(context):
@@ -807,6 +805,23 @@ def _draw_see_through(body, context):
                 col.prop(n.inputs[s], "default_value", text=label)
 
 
+def _draw_rim(body, context):
+    t = getattr(context.scene, "compositing_node_group", None)
+    n = t.nodes.get("GI Rim Screen") if t is not None and t.name == "GI Compositor" else None
+    if n is None:
+        body.label(text="Rim needs the Genshin compositor: press Rebuild All", icon="INFO")
+        return
+    col = body.column(align=True)
+    col.prop(n.inputs["On"], "default_value", text="On (1) / off (0)", slider=True)
+    col.prop(n.inputs["Strength"], "default_value", text="Strength (1 = game)")
+    col.prop(n.inputs["Front Color"], "default_value", text="Lit side")
+    col.prop(n.inputs["Back Color"], "default_value", text="Shadow side")
+    if "Transparent Background" in n.inputs:
+        body.prop(n.inputs["Transparent Background"], "default_value", text="Transparent background (0 world, 1 alpha)",
+                  slider=True)
+    body.label(text="Screen-space, like the game: works with the viewport compositor", icon="INFO")
+
+
 def _draw_expression(body, context):
     fo, fm = exp_face(_active(context))
     if not fo:
@@ -843,6 +858,7 @@ def ui_sections(context):
         out.append(("outfits", "Outfits", "MOD_CLOTH", False, _draw_outfits))
     out += [("features", "Shader features", "NODE_MATERIAL", False, _draw_features),
             "light",
+            ("rim", "Rim light", "LIGHT_HEMI", True, _draw_rim),
             "emission",
             ("expression", "Expression (flipbook eyes)", "MONKEY", True, _draw_expression),
             ("see_through", "See-through fringe", "HIDE_OFF", True, _draw_see_through)]

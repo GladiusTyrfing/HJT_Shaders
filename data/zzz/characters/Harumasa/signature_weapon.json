@@ -1,0 +1,53 @@
+{
+ "agent": "Harumasa",
+ "model": "Avatar_Male_Size01_Harumasa",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Male_Size01_Harumasa_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Harumasa_Hair",
+   "tex": "Eff_Mask_032_YC_01",
+   "mask": "Eff_Mask_001_ZJ_24",
+   "color": [
+    17.1242,
+    39.9564,
+    77.8743
+   ],
+   "color2": [
+    0.0,
+    2.8818,
+    34.5817
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    2.0,
+    0.0,
+    -5.7
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

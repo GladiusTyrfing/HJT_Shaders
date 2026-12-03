@@ -1,0 +1,141 @@
+{
+ "agent": "BanYue",
+ "model": "Avatar_Male_Size03_BanYue",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Male_Size03_BanYue_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "BanYue_Body_2",
+   "tex": "Eff_Noise_086",
+   "mask": "Eff_Mask_535_LZL_25",
+   "color": [
+    5.9922,
+    0.502,
+    0.0
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": true,
+   "tex_st": [
+    3.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    -0.05,
+    -0.2
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Male_Size03_BanYue_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "BanYue_Body_3",
+   "tex": "Eff_Noise_105_LB_01",
+   "mask": "Eff_Mask_535_LZL_27",
+   "color": [
+    95.8745,
+    8.0314,
+    0.0
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": true,
+   "tex_st": [
+    15.0,
+    2.0,
+    0.0,
+    -0.32
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ],
+   "tex_speed": [
+    -0.05,
+    0.2
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 2
+  },
+  {
+   "tag": "Avatar_Male_Size03_BanYue_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "BanYue_Body_2",
+   "tex": "Eff_Noise_105_LB_01",
+   "mask": "Eff_Mask_535_LZL_27",
+   "color": [
+    95.8745,
+    8.0314,
+    0.0
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": true,
+   "tex_st": [
+    15.0,
+    2.0,
+    0.0,
+    -0.32
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ],
+   "tex_speed": [
+    -0.05,
+    0.2
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 2
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

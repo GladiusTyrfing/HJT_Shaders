@@ -3,8 +3,29 @@ import bpy
 IN, OUT = "INPUT", "OUTPUT"
 F, C, V, S, I, BO, BU, CL = ("NodeSocketFloat", "NodeSocketColor", "NodeSocketVector", "NodeSocketShader",
                              "NodeSocketInt", "NodeSocketBool", "NodeSocketBundle", "NodeSocketClosure")
-SOCK = {"RGBA": C, "FLOAT": F, "VECTOR": V, "INT": I}
+SOCK = {"RGBA": C, "FLOAT": F, "VECTOR": V, "INT": I, "BOOLEAN": BO}
 WHITE = (1.0, 1.0, 1.0, 1.0)
+CUR = [None]
+FRAME_TITLES = {
+    "Per light": "Per Light", "Game globals from light": "Light Globals", "Scene shadow": "Scene Shadow",
+    "Light bundle": "Light Bundle", "Material ID from lightmap": "Material ID", "Bundles": "Bundles",
+    "Shadow test and ramp U": "Shadow Test", "Ramp rows": "Ramp Rows", "Toon colour": "Toon Colour",
+    "No-ramp path": "No Ramp", "Dim light": "Dim Light", "theta": "Light Angle",
+    "U flipped on one light side": "Face Flip", "Face map": "Face Map", "Blinn-Phong toon": "Blinn Phong",
+    "SpecMulti * SpecColor *": "Specular Colour", "Matcap UV": "Matcap UV", "Metal colour": "Metal Colour",
+    "Second highlight": "Second Highlight", "G-buffer 'Albedo'": "Lit Colour", "G-buffer 'U'": "Shadow Colour",
+    "Deferred character pass": "Deferred Pass", "Brightness limit": "Brightness Limit",
+    "Pixel in head space": "Head Space", "Eye region": "Eye Region", "Game hair-shadow pass": "Shadow Shift",
+    "Hair map": "Hair Map", "0 Game values": "Params", "1 Vertex colour": "Vertex Colour",
+    "1b Normal map": "Normal Map", "1c HAIR_MAP": "Hair Map", "2 Head axes": "Head Axes", "3 Surface": "Surface",
+    "4 Light": "Light", "5 Diffuse ramp / Face": "Toon Bands", "5b Eye Uber": "Eye Uber", "6 Specular": "Specular",
+    "7b Per-pixel metal blend": "Metal Blend", "7c Expression flipbook on UV1": "Expression",
+    "7c Expression flipbook on": "Expression", "8 Combine": "Combine", "9 Light Accumulation": "Lighting",
+    "9a See-through stencil": "AOV", "9b Custom emission": "Custom Emission",
+    "10 Outline shell drawn by this same material": "Outline Shell", "10 Outline shell drawn by": "Outline Shell",
+    "Unlit part": "Unlit", "Head axes": "Head Frame", "Game globals from light props": "Light Globals",
+    "Material ID from lightmap alpha": "Material ID", "SpecMulti * SpecColor * lightmap.R * lerp": "Specular Colour",
+}
 BLACK = (0.0, 0.0, 0.0, 1.0)
 
 PER_ID = [("Color", "RGBA", (1.0, 1.0, 1.0)), ("Shininess", "FLOAT", 10.0), ("Spec Multi", "FLOAT", 0.1),
@@ -46,7 +67,7 @@ EYE = [("Eye Disc Center", "VECTOR", (0.5, 0.5, 0.0)), ("Eye Disc Radius", "FLOA
        ("Caustic Light Influence", "FLOAT", 0.698), ("Caustic Front Back", "FLOAT", 0.087),
        ("Caustic Back Light Min", "FLOAT", 0.35), ("Caustic Binary", "FLOAT", 0.0), ("Caustic Threshold", "FLOAT", 0.5)]
 for _k in (1, 2, 3):
-    EYE += [("L%d On" % _k, "FLOAT", 0.0), ("L%d Tint" % _k, "RGBA", (1.0, 1.0, 1.0)), ("L%d Intensity" % _k, "FLOAT", 1.0),
+    EYE += [("L%d On" % _k, "BOOLEAN", False), ("L%d Tint" % _k, "RGBA", (1.0, 1.0, 1.0)), ("L%d Intensity" % _k, "FLOAT", 1.0),
             ("L%d Blend" % _k, "FLOAT", 0.0), ("L%d Parallax" % _k, "FLOAT", 0.1),
             ("L%d Scroll" % _k, "VECTOR", (0.0, 0.0, 0.0)), ("L%d Scale" % _k, "VECTOR", (1.0, 1.0, 0.0)),
             ("L%d Pivot" % _k, "VECTOR", (0.5, 0.5, 0.0)), ("L%d Rot Speed" % _k, "FLOAT", 0.0),
@@ -54,6 +75,9 @@ for _k in (1, 2, 3):
             ("L%d Sine Speed" % _k, "FLOAT", 0.0), ("L%d Sine Amp" % _k, "FLOAT", 0.0),
             ("L%d Use Ramp" % _k, "FLOAT", 0.0), ("L%d Ramp Strength" % _k, "FLOAT", 1.0),
             ("L%d Ramp Blend" % _k, "FLOAT", 0.0)]
+RING = [("Tint", "RGBA"), ("Intensity", "FLOAT"), ("Blend", "FLOAT"), ("Parallax", "FLOAT"), ("Scroll", "VECTOR"),
+        ("Scale", "VECTOR"), ("Pivot", "VECTOR"), ("Rot Speed", "FLOAT"), ("Rot Offset", "FLOAT"), ("Sine Dir", "VECTOR"),
+        ("Sine Speed", "FLOAT"), ("Sine Amp", "FLOAT"), ("Use Ramp", "FLOAT"), ("Ramp Strength", "FLOAT"), ("Ramp Blend", "FLOAT")]
 EYE += [("Matcap Intensity", "FLOAT", 0.0), ("Matcap Blend", "FLOAT", 0.0), ("Matcap Spherical Lerp", "FLOAT", 0.3),
         ("Matcap Invert UV", "VECTOR", (0.0, 0.0, 0.0)), ("Matcap Threshold", "FLOAT", 0.5),
         ("Matcap Smoothness", "FLOAT", 0.5), ("Matcap Use Binary", "FLOAT", 0.0), ("Matcap Tint", "RGBA", (1.0, 1.0, 1.0)),
@@ -86,21 +110,31 @@ def start(name):
     b = B(g, 0, 0)
     b.rowh = 230
     b.colw = 260
+    CUR[0] = b
     gi = g.nodes.new("NodeGroupInput")
     go = g.nodes.new("NodeGroupOutput")
     set_loc(gi, -400, 0)
     return g, gi, go, b
 
 
-def finish(g, go, b):
+def finish_tree(g, go, b):
     b.end_frame()
-    set_loc(go, b.next_x + 100, 0)
+    gone = {n.as_pointer() for n in g.nodes if n.bl_idname == "NodeSeparateBundle"}
+    for sec in b.sections:
+        sec["nodes"] = [n for n in sec["nodes"] if n.as_pointer() not in gone]
     split_unbundles(g)
-    tidy_group_inputs(g)
+    auto_bundle(g, b)
+    organize(g, b, go)
+    for s in go.inputs:
+        s.hide = not s.is_linked and s.name == ""
+
+
+def finish(g, go, b):
+    finish_tree(g, go, b)
 
 
 def link(g, a, sockname, go):
-    g.links.new(a, go.inputs[sockname])
+    CUR[0].link(a, go.inputs[sockname])
 
 
 def ramp_eval(b, clos, u, v, label):
@@ -205,15 +239,9 @@ def surface_group():
     metal = b.m("GREATER_THAN", lr, 0.9, label="metal where R > 0.9")
     face = b.m("GREATER_THAN", lr, 0.5, label="face map region R > 0.5")
     picked = []
-    b.end_frame()
-    col_x = b.next_x + 260
-    for i, (n, t) in enumerate(IDP):
-        b.new_frame("ID value: %s" % n, rows=1, color=(0.15, 0.2, 0.25), colw=260)
-        b.fx = col_x
-        b.fy = b.y0 - 50 - i * 300
+    b.new_frame("ID Values", rows=6, color=(0.15, 0.2, 0.25), colw=260)
+    for n, t in IDP:
         picked.append((n, t, b.index_switch(t, index, [P["%s %d" % (n, k)] for k in range(1, 6)], n)))
-    b.end_frame()
-    b.next_x = col_x + 520
     IP = {n: s for n, t, s in picked}
     b.new_frame("Albedo: blush (alpha use 3), x _Color(ID); emission (alpha use 2)", rows=8, color=(0.2, 0.2, 0.2))
     use = P["Main Tex Alpha Use"]
@@ -232,8 +260,8 @@ def surface_group():
                      ("Metal Mask", "FLOAT", metal), ("Face Region", "FLOAT", face), ("Ramp Width", "FLOAT", width),
                      ("Normal", "VECTOR", G["Normal"]), ("View", "VECTOR", view), ("Emission", "RGBA", em),
                      ("Emission Alpha", "FLOAT", ea)], "Surface")
-    link(g, surf, "Surface", go)
-    link(g, b.bundle(picked, "ID Params"), "ID Params", go)
+    b.link(surf, go.inputs["Surface"])
+    b.link(b.bundle(picked, "ID Params"), go.inputs["ID Params"])
     finish(g, go, b)
 
 
@@ -401,7 +429,7 @@ def specular_group():
                 color=(0.25, 0.25, 0.12))
     c = b.v("SCALE", IP["Spec Color"], scale=b.m("MULTIPLY", IP["Spec Multi"], SU["Spec Mask"]))
     c = b.v("MULTIPLY", c, b.mixc(IP["Spec Opacity"], WHITE, SU["Albedo"]))
-    link(g, b.v("SCALE", c, scale=b.m("MULTIPLY", on, LI["Brightness"])), "Specular", go)
+    b.link(b.v("SCALE", c, scale=b.m("MULTIPLY", on, LI["Brightness"])), go.inputs["Specular"])
     finish(g, go, b)
 
 
@@ -460,7 +488,7 @@ def metal_group():
     c = b.v("SCALE", c, scale=b.m("MULTIPLY", ao, LI["Brightness"]))
     link(g, b.bundle([("Toon", "RGBA", toon), ("Shadow Color", "RGBA", sc), ("In Shadow", "FLOAT", G["In Shadow"])]),
          "Shade", go)
-    link(g, c, "Metal Spec", go)
+    b.link(c, go.inputs["Metal Spec"])
     finish(g, go, b)
 
 
@@ -503,45 +531,77 @@ def combine_group():
     over = b.m("GREATER_THAN", mx, 1.0)
     target = b.mixf(ea, b.m("MINIMUM", mx, 1.1), mx)
     scale = b.mixf(over, 1.0, b.m("DIVIDE", target, b.m("MAXIMUM", mx, 1e-4)))
-    link(g, b.v("SCALE", col, scale=scale), "Diffuse Light", go)
+    b.link(b.v("SCALE", col, scale=scale), go.inputs["Diffuse Light"])
     finish(g, go, b)
 
 
-def exp_layer(b, G, u, v, left, lay, right_idx, left_idx):
-    b.new_frame("%s: side (UV1.x < .5 = left), index (left index when set), mirror, flip" % lay, rows=6,
-                color=(0.25, 0.2, 0.15))
-    mir = b.m("GREATER_THAN", G["%s Mirror" % lay], 0.0)
+EXP_ITEMS = [("Mirror", "FLOAT", 1.0), ("Left Flip", "FLOAT", 0.0), ("Right Flip", "FLOAT", 0.0),
+             ("Left Offset X", "FLOAT", -0.142), ("Left Offset Y", "FLOAT", -0.02), ("Right Offset X", "FLOAT", -0.142),
+             ("Right Offset Y", "FLOAT", -0.02), ("Left Scale", "VECTOR", (4.0, 4.0, 0.0)),
+             ("Right Scale", "VECTOR", (4.0, 4.0, 0.0)), ("Left Angle", "FLOAT", 0.0), ("Right Angle", "FLOAT", 0.0),
+             ("Left Speed", "FLOAT", 0.0), ("Right Speed", "FLOAT", 0.0)]
+
+
+def expression_layer_group():
+    g, gi, go, b = start("GI Expression Layer")
+    sock(g, "UV1", IN, V)
+    sock(g, "Atlas", IN, CL)
+    sock(g, "Rows", IN, F, 8.0)
+    sock(g, "Index", IN, F, 0.0)
+    sock(g, "Left Index", IN, F, 0.0)
+    for n, t, d in EXP_ITEMS:
+        sock(g, n, IN, SOCK[t], d)
+    sock(g, "Color", OUT, C)
+    sock(g, "Alpha", OUT, F)
+    G = gi.outputs
+    b.new_frame("Pick Cell", rows=6, color=(0.25, 0.2, 0.15))
+    u, v, _ = b.sepxyz(G["UV1"])
+    left = b.m("LESS_THAN", u, 0.5, label="left side")
+    mir = b.m("GREATER_THAN", G["Mirror"], 0.0)
     use_l = b.m("MULTIPLY", left, b.m("SUBTRACT", 1.0, mir), label="left values")
-    has_l = b.m("GREATER_THAN", left_idx, 0.5)
-    idx = b.m("SUBTRACT", b.mixf(b.m("MULTIPLY", left, has_l), right_idx, left_idx), 1.0, label="cell index")
-    flip = b.mixf(left, G["%s Right Flip" % lay], G["%s Left Flip" % lay])
-    flip = b.mixf(mir, flip, G["%s Right Flip" % lay], "horizontal flip")
-    b.new_frame("%s: atlas cell col = i %% rows, row = rows - 1 - i / rows" % lay, rows=6, color=(0.15, 0.2, 0.25))
-    rows = G["Exp Atlas Rows"]
+    has_l = b.m("GREATER_THAN", G["Left Index"], 0.5)
+    idx = b.m("SUBTRACT", b.mixf(b.m("MULTIPLY", left, has_l), G["Index"], G["Left Index"]), 1.0, label="cell index")
+    flip = b.mixf(left, G["Right Flip"], G["Left Flip"])
+    flip = b.mixf(mir, flip, G["Right Flip"], "horizontal flip")
+    b.new_frame("Atlas Cell", rows=6, color=(0.15, 0.2, 0.25))
+    rows = G["Rows"]
     col = b.m("FLOORED_MODULO", b.m("FLOOR", idx), rows)
     row = b.m("SUBTRACT", b.m("SUBTRACT", rows, 1.0), b.m("FLOOR", b.m("DIVIDE", b.m("FLOOR", idx), rows)))
     cell = b.v("SCALE", b.xyz(col, row, 0.0), scale=b.m("DIVIDE", 1.0, rows))
-    b.new_frame("%s: p = uv - .5 (|x| mirrored) + offset (left x negated), rotate (angle + time speed), scale, "
-                "flip" % lay, rows=8, color=(0.2, 0.2, 0.15), colw=260)
+    b.new_frame("Cell UV", rows=8, color=(0.2, 0.2, 0.15), colw=260)
     px = b.mixf(mir, b.m("SUBTRACT", u, 0.5), b.m("ABSOLUTE", b.m("SUBTRACT", u, 0.5)))
     py = b.m("SUBTRACT", v, 0.5)
-    px = b.m("ADD", px, b.mixf(use_l, G["%s Right Offset X" % lay], b.m("MULTIPLY", G["%s Left Offset X" % lay], -1.0)))
-    py = b.m("ADD", py, b.mixf(use_l, G["%s Right Offset Y" % lay], G["%s Left Offset Y" % lay]))
+    px = b.m("ADD", px, b.mixf(use_l, G["Right Offset X"], b.m("MULTIPLY", G["Left Offset X"], -1.0)))
+    py = b.m("ADD", py, b.mixf(use_l, G["Right Offset Y"], G["Left Offset Y"]))
     tm = b.attr("gi_time", "VIEW_LAYER")
-    ang = b.m("MULTIPLY_ADD", tm.outputs["Factor"], b.mixf(use_l, G["%s Right Speed" % lay], G["%s Left Speed" % lay]),
-              b.mixf(use_l, G["%s Right Angle" % lay], G["%s Left Angle" % lay]))
+    ang = b.m("MULTIPLY_ADD", tm.outputs["Factor"], b.mixf(use_l, G["Right Speed"], G["Left Speed"]),
+              b.mixf(use_l, G["Right Angle"], G["Left Angle"]))
     sn = b.m("SINE", ang)
     cn = b.m("COSINE", ang)
     rx = b.m("SUBTRACT", b.m("MULTIPLY", cn, px), b.m("MULTIPLY", sn, py))
     ry = b.m("ADD", b.m("MULTIPLY", sn, px), b.m("MULTIPLY", cn, py))
-    sx, sy, _ = b.sepxyz(b.mixv(use_l, G["%s Right Scale" % lay], G["%s Left Scale" % lay]))
+    sx, sy, _ = b.sepxyz(b.mixv(use_l, G["Right Scale"], G["Left Scale"]))
     rx = b.m("MULTIPLY", rx, sx)
     ry = b.m("MULTIPLY", ry, sy)
     rx = b.mixf(b.m("GREATER_THAN", flip, 0.5), rx, b.m("MULTIPLY", rx, -1.0))
     auv = b.v("ADD", b.v("SCALE", b.xyz(b.sat(b.m("ADD", rx, 0.5)), b.sat(b.m("ADD", ry, 0.5)), 0.0),
                          scale=b.m("DIVIDE", 1.0, rows)), cell)
-    smp = b.evaluate(G["Atlas"], [("UV", "VECTOR", auv)], [("Color", "RGBA"), ("Alpha", "FLOAT")], lay + " atlas")
-    return smp["Color"], smp["Alpha"]
+    smp = b.evaluate(G["Atlas"], [("UV", "VECTOR", auv)], [("Color", "RGBA"), ("Alpha", "FLOAT")], "atlas")
+    b.link(smp["Color"], go.inputs["Color"])
+    b.link(smp["Alpha"], go.inputs["Alpha"])
+    finish(g, go, b)
+
+
+def exp_layer(b, G, lay, idx, left_idx):
+    n = b.group("GI Expression Layer", lay)
+    b.link(G["UV1"], n.inputs["UV1"])
+    b.link(G["Atlas"], n.inputs["Atlas"])
+    b.link(G["Exp Atlas Rows"], n.inputs["Rows"])
+    b.link(idx, n.inputs["Index"])
+    b.link(left_idx, n.inputs["Left Index"])
+    for name, t, d in EXP_ITEMS:
+        b.link(G["%s %s" % (lay, name)], n.inputs[name])
+    return n.outputs["Color"], n.outputs["Alpha"]
 
 
 def expression_group():
@@ -557,31 +617,28 @@ def expression_group():
     sock(g, "Shadow", OUT, C)
     sock(g, "Alpha", OUT, F)
     G = gi.outputs
-    b.new_frame("Runtime picks (Face_Eye object props, no recompile): gi_exp / gi_exp_left / gi_exp_add / "
-                "gi_exp_add_left = cell + 1, 0 = off / same as right", rows=4, color=(0.2, 0.15, 0.12))
+    b.new_frame("Runtime Picks", rows=4, color=(0.2, 0.15, 0.12))
     ri = b.attr("gi_exp", "OBJECT").outputs["Factor"]
     li = b.attr("gi_exp_left", "OBJECT").outputs["Factor"]
     add_i = b.attr("gi_exp_add", "OBJECT").outputs["Factor"]
     ali = b.attr("gi_exp_add_left", "OBJECT").outputs["Factor"]
+    b.new_frame("Layers", rows=2, color=(0.25, 0.2, 0.15))
+    col, a = exp_layer(b, G, "Exp", ri, li)
+    acol, aa = exp_layer(b, G, "Exp Add", add_i, ali)
+    b.new_frame("Addition Layer", rows=6, color=(0.22, 0.15, 0.2), colw=260)
     u, v, _ = b.sepxyz(G["UV1"])
-    left = b.m("LESS_THAN", u, 0.5)
-    col, a = exp_layer(b, G, u, v, left, "Exp", ri, li)
-    acol, aa = exp_layer(b, G, u, v, left, "Exp Add", add_i, ali)
-    b.new_frame("Addition layer over the main cell by its alpha (alpha stays the main cell's); seam |u-.5| < .01 "
-                "masked; off when gi_exp = 0", rows=6, color=(0.22, 0.15, 0.2), colw=260)
     aon = b.m("MULTIPLY", aa, b.m("GREATER_THAN", add_i, 0.5))
     col = b.mixc(aon, col, acol, "addition over main")
     a = b.m("MULTIPLY", a, b.m("GREATER_THAN", b.m("ABSOLUTE", b.m("SUBTRACT", u, 0.5)), 0.0099))
     a = b.m("MULTIPLY", a, b.m("GREATER_THAN", ri, 0.5), label="alpha")
-    b.new_frame("Flipbook light (game): shaded = lerp(c, c x shadow mult, strength); "
-                "lit = lerp(shaded, c, sat((N.L - threshold) / softness))", rows=7, color=(0.25, 0.2, 0.15), colw=260)
+    b.new_frame("Flipbook Light", rows=7, color=(0.25, 0.2, 0.15), colw=260)
     sh = b.mixc(G["Exp Shadow Strength"], col, b.v("MULTIPLY", col, G["Shadow Mult"]), "shaded")
     ndl = b.v("DOT_PRODUCT", G["Normal"], G["Light Dir"])
     k = b.sat(b.m("DIVIDE", b.m("SUBTRACT", ndl, G["Exp Shadow Threshold"]),
                   b.m("MAXIMUM", G["Exp Shadow Softness"], 1e-4)))
-    link(g, b.mixc(k, sh, col, "lit"), "Lit", go)
-    link(g, sh, "Shadow", go)
-    link(g, a, "Alpha", go)
+    b.link(b.mixc(k, sh, col, "lit"), go.inputs["Lit"])
+    b.link(sh, go.inputs["Shadow"])
+    b.link(a, go.inputs["Alpha"])
     finish(g, go, b)
 
 
@@ -593,8 +650,7 @@ def see_through_group():
         sock(g, n, IN, SOCK[t], d)
     sock(g, "Alpha", OUT, F)
     G = gi.outputs
-    b.new_frame("Head axes (object props: drivers from the head empty)", rows=7,
-                color=(0.2, 0.15, 0.12))
+    b.new_frame("Head Frame", rows=7, color=(0.2, 0.15, 0.12))
     hf = b.attr("gi_head_fwd", "OBJECT").outputs["Vector"]
     hr = b.attr("gi_head_right", "OBJECT").outputs["Vector"]
     hu = b.attr("gi_head_up", "OBJECT").outputs["Vector"]
@@ -603,65 +659,90 @@ def see_through_group():
     inc = geo.outputs["Incoming"]
     lo = b.attr("gi_eye_lo", "OBJECT").outputs["Vector"]
     size = b.attr("gi_eye_size", "OBJECT").outputs["Vector"]
-    los, lou, _ = b.sepxyz(lo, "mask rect min (right, up)")
+    los, lou, plane = b.sepxyz(lo, "mask rect min (right, up), eye plane depth")
     sx, sy, _ = b.sepxyz(size, "mask rect size")
     dmin, drange, _ = b.sepxyz(b.attr("gi_eye_depth", "OBJECT").outputs["Vector"], "baked depth (min, range)")
-    b.new_frame("5.3 Raycast along the view ray: exact surface point behind the hair pixel (blended hair is not in "
-                "the depth buffer, so every hair layer is skipped, like the game's stencil)", rows=6,
-                color=(0.15, 0.2, 0.25))
-    rc = b.new("ShaderNodeRaycast", "Raycast behind the hair")
-    b.put(rc.inputs["Position"], geo.outputs["Position"])
-    b.put(rc.inputs["Direction"], b.v("SCALE", inc, scale=-1.0))
-    b.put(rc.inputs["Length"], 0.2)
-    rel = b.v("SUBTRACT", rc.outputs["Hit Position"], hp, label="hit - head")
-    u = b.m("DIVIDE", b.m("SUBTRACT", b.v("DOT_PRODUCT", rel, hr), los), sx)
-    w = b.m("DIVIDE", b.m("SUBTRACT", b.v("DOT_PRODUCT", rel, hu), lou), sy)
-    f = b.v("DOT_PRODUCT", rel, hf)
-    b.new_frame("Classify the hit with the baked layers: solid (R = visible sclera/pupil, G = depth) or floating "
-                "(A = brow/lid art, B = depth); the hit must lie on that layer (1.5 mm)", rows=8,
-                color=(0.22, 0.15, 0.2))
-    mk = b.evaluate(G["Mask"], [("UV", "VECTOR", b.xyz(u, w, 0.0))], [("Color", "RGBA"), ("Alpha", "FLOAT")],
-                    "eye layers")
-    mr, mg, mb = b.sep(mk["Color"], "layers")
-    on_solid = b.m("LESS_THAN", b.m("ABSOLUTE", b.m("SUBTRACT", f, b.m("MULTIPLY_ADD", mg, drange, dmin))), 0.0015)
-    on_float = b.m("LESS_THAN", b.m("ABSOLUTE", b.m("SUBTRACT", f, b.m("MULTIPLY_ADD", mb, drange, dmin))), 0.0015)
-    hit_solid = b.m("MULTIPLY", b.m("GREATER_THAN", mr, 0.5), on_solid)
-    hit_float = b.m("MULTIPLY", b.m("GREATER_THAN", mk["Alpha"], 0.5), on_float)
-    cover = b.m("MULTIPLY", rc.outputs["Is Hit"], b.m("MAXIMUM", hit_solid, hit_float), label="hair over eyes")
-    b.new_frame("Angle limit (_UseHairAlphaLimitation): a = sat(dot(up, V) * vert.x - vert.y), "
-                "b = sat(|dot(up x fwd, V)| * hori.x - hori.y), t = dot(fwd, V) > 0 ? lerp(a, 1, b) : 1",
-                rows=8, color=(0.2, 0.22, 0.12))
-    vx, vy, vz = b.sepxyz(G["Hair Trans Remap Vert"])
-    hx, hy, hz = b.sepxyz(G["Hair Trans Remap Hori"])
-    a = b.sat(b.m("MULTIPLY_ADD", b.v("DOT_PRODUCT", hu, inc), vx, b.m("MULTIPLY", vy, -1.0)))
-    side = b.v("CROSS_PRODUCT", hu, hf)
-    bb = b.sat(b.m("MULTIPLY_ADD", b.m("ABSOLUTE", b.v("DOT_PRODUCT", side, inc)), hx, b.m("MULTIPLY", hy, -1.0)))
-    tt = b.mixf(b.m("GREATER_THAN", b.v("DOT_PRODUCT", hf, inc), 0.0), 1.0, b.mixf(bb, a, 1.0))
-    tt = b.m("MULTIPLY", tt, b.m("GREATER_THAN", G["Use Hair Alpha Limitation"], 0.5))
-    b.new_frame("Alpha = lerp(1, lerp(_HairTransparentValue, 1, t), hair over eyes)", rows=3,
-                color=(0.2, 0.2, 0.2))
-    al = b.mixf(tt, G["Hair Transparent Value"], 1.0)
-    al = b.mixf(b.m("GREATER_THAN", G["Use Hair Alpha Mask"], 0.5), al, b.mixf(G["Alpha Mask"], 1.0, al),
-                "_UseHairAlphaMask: lerp(1, alpha, hair normal map B)")
-    b.new_frame("Strength (scene gi_see_through_strength: 0 off, 1 game, 2 double): a = sat(1 - (1 - a) * s)",
-                rows=3, color=(0.2, 0.2, 0.2))
+    b.new_frame("View Ray", rows=7, color=(0.15, 0.2, 0.25))
+    rel = b.v("SUBTRACT", geo.outputs["Position"], hp, label="hair - head")
+    dirv = b.v("SCALE", inc, scale=-1.0)
+    s0, u0, f0 = b.v("DOT_PRODUCT", rel, hr), b.v("DOT_PRODUCT", rel, hu), b.v("DOT_PRODUCT", rel, hf)
+    ds, du, df = b.v("DOT_PRODUCT", dirv, hr), b.v("DOT_PRODUCT", dirv, hu), b.v("DOT_PRODUCT", dirv, hf)
+    facing = b.m("LESS_THAN", df, -0.15, label="into the face")
+    dfs = b.m("MINIMUM", df, -0.15)
+    fbot, ftop, _ = b.sepxyz(b.attr("gi_eye_band", "OBJECT").outputs["Vector"], "eye depth band")
+    t0 = b.m("MAXIMUM", b.m("DIVIDE", b.m("SUBTRACT", ftop, f0), dfs), 0.0, label="t band front")
+    t1 = b.m("DIVIDE", b.m("SUBTRACT", fbot, f0), dfs, label="t band back")
+    b.new_frame("Sheet Lookup", rows=7, color=(0.22, 0.15, 0.2))
+    ci, co = b.closure([("T", "FLOAT")], [("Below", "FLOAT"), ("Zone", "FLOAT")], "Look")
+    t = ci.outputs["T"]
+    uu = b.m("DIVIDE", b.m("SUBTRACT", b.m("MULTIPLY_ADD", ds, t, s0), los), sx)
+    ww = b.m("DIVIDE", b.m("SUBTRACT", b.m("MULTIPLY_ADD", du, t, u0), lou), sy)
+    mk = b.evaluate(G["Mask"], [("UV", "VECTOR", b.xyz(uu, ww, 0.0))], [("Color", "RGBA"), ("Alpha", "FLOAT")],
+                    "Eye map")
+    _, mg, mb = b.sep(mk["Color"])
+    b.put(co.inputs["Below"], b.m("LESS_THAN", b.m("MULTIPLY_ADD", df, t, f0), b.m("MULTIPLY_ADD", mb, drange, dmin)))
+    b.put(co.inputs["Zone"], mg)
+    look = co.outputs[0]
+
+    def call(tv, label):
+        return b.evaluate(look, [("T", "FLOAT", tv)], [("Below", "FLOAT"), ("Zone", "FLOAT")], label)
+
+    b.new_frame("March", rows=7, color=(0.25, 0.15, 0.12))
+    steps = 12
+    ri, ro = b.repeat([("Found", "FLOAT", 0.0), ("Lo", "FLOAT", t0), ("Hi", "FLOAT", t1), ("Prev", "FLOAT", t0)],
+                      steps, "March")
+    ti = b.m("MULTIPLY_ADD", b.m("SUBTRACT", t1, t0),
+             b.m("DIVIDE", b.m("ADD", ri.outputs["Iteration"], 1.0), float(steps)), t0, label="t")
+    first = b.m("MULTIPLY", call(ti, "Look")["Below"], b.m("SUBTRACT", 1.0, ri.outputs["Found"]))
+    b.put(ro.inputs["Lo"], b.mixf(first, ri.outputs["Lo"], ri.outputs["Prev"]))
+    b.put(ro.inputs["Hi"], b.mixf(first, ri.outputs["Hi"], ti))
+    b.put(ro.inputs["Found"], b.m("MAXIMUM", ri.outputs["Found"], first))
+    b.put(ro.inputs["Prev"], ti)
+    b.new_frame("Bisect", rows=7, color=(0.25, 0.15, 0.12))
+    bi, bo = b.repeat([("Lo", "FLOAT", ro.outputs["Lo"]), ("Hi", "FLOAT", ro.outputs["Hi"])], 4, "Bisect")
+    mid = b.m("MULTIPLY", b.m("ADD", bi.outputs["Lo"], bi.outputs["Hi"]), 0.5, label="mid")
+    below = call(mid, "Look")["Below"]
+    b.put(bo.inputs["Hi"], b.mixf(below, bi.outputs["Hi"], mid))
+    b.put(bo.inputs["Lo"], b.mixf(below, mid, bi.outputs["Lo"]))
+    b.new_frame("Eye Zone", rows=7, color=(0.22, 0.15, 0.2))
+    zone = b.m("GREATER_THAN", call(bo.outputs["Hi"], "Look")["Zone"], 0.5)
+    ahead = b.m("GREATER_THAN", t1, 0.0005, label="eyes behind hair")
+    cover = b.m("MULTIPLY", b.m("MULTIPLY", facing, ahead), b.m("MULTIPLY", ro.outputs["Found"], zone),
+                label="hair over eyes")
+    b.new_frame("Alpha", rows=4, color=(0.2, 0.2, 0.2))
     s = b.attr("gi_see_through_strength", "VIEW_LAYER").outputs["Fac"]
-    ga = b.mixf(cover, 1.0, al)
-    link(g, b.sat(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("SUBTRACT", 1.0, ga), s))), "Alpha", go)
+    on = b.m("MULTIPLY", cover, b.m("GREATER_THAN", s, 0.0))
+    b.link(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", on, 0.5)), go.inputs["Alpha"])
     finish(g, go, b)
 
 
-def eye_uber_group():
-    g, gi, go, b = start("GI Eye Uber")
-    for n in EYE_TEX:
+EYEB = [("T", "VECTOR"), ("B", "VECTOR"), ("N", "VECTOR"), ("VX", "FLOAT"), ("VY", "FLOAT"), ("VZ", "FLOAT"),
+        ("U", "FLOAT"), ("W", "FLOAT"), ("UV", "VECTOR"), ("DU", "FLOAT"), ("DW", "FLOAT"), ("R", "FLOAT"),
+        ("Mask", "FLOAT")]
+EYE_IRIS = [n for n, t, d in EYE if n.startswith(("Eye Disc", "Eye Parallax", "Eye Depth", "Eye Iris", "Eye Mask",
+                                                  "Caustic"))]
+EYE_RING = [n for n, t, d in EYE if n[:1] == "L" and n[1:2].isdigit()]
+EYE_FIN = [n for n, t, d in EYE if n.startswith(("Matcap", "Highlight", "Eye Shadow Tint"))]
+
+
+def wire(b, node, G):
+    names = {o.name for o in G}
+    for s in node.inputs:
+        if s.name in names and not s.is_linked:
+            b.link(G[s.name], s)
+
+
+def eye_iris_group():
+    g, gi, go, b = start("GI Eye Iris")
+    for n in ("Eye Main", "Eye Mask Matcap"):
         sock(g, n, IN, CL)
-    sock(g, "Vertex Color", IN, C, (0.0, 0.0, 0.0))
     sock(g, "Light Dir", IN, V, (0.0, 0.0, 1.0))
     for n, t, d in EYE:
-        sock(g, n, IN, SOCK[t], d)
+        if n in EYE_IRIS:
+            sock(g, n, IN, SOCK[t], d)
+    sock(g, "Eye", OUT, BU)
     sock(g, "Color", OUT, C)
-    sock(g, "Shadow Color", OUT, C)
-    sock(g, "Alpha", OUT, F)
+    sock(g, "Base", OUT, C)
     G = gi.outputs
 
     def tex(name, uv, tag):
@@ -672,8 +753,7 @@ def eye_uber_group():
         x, y, _ = b.sepxyz(v)
         return x, y
 
-    b.new_frame("Tangent frame from UV0 (T = U, B = V), view V and normal N; uv relative to the disc centre",
-                rows=8, color=(0.2, 0.15, 0.12))
+    b.new_frame("Tangent Frame", rows=8, color=(0.2, 0.15, 0.12))
     geo = b.new("ShaderNodeNewGeometry")
     tg = b.new("ShaderNodeTangent", "UV0 tangent", direction_type="UV_MAP", uv_map="UV0")
     N = geo.outputs["Normal"]
@@ -694,31 +774,28 @@ def eye_uber_group():
         x = b.m("MINIMUM", b.m("DIVIDE", b.m("ADD", b.m("MULTIPLY", du, du), b.m("MULTIPLY", dw, dw)), r2), 1.0)
         return b.m("SUBTRACT", 1.0, b.m("POWER", b.m("MAXIMUM", x, 1e-6), p))
 
-    b.new_frame("Iris parallax into the bowl h = min(r^2/R^2, 1)^(DepthPower/2): uv' = uv - V.xy / V.z * scale * "
-                "(1 - h(uv')), 4 fixed-point steps (game: 4-16 step POM)", rows=10, color=(0.15, 0.2, 0.25))
+    b.new_frame("Iris Parallax", rows=8, color=(0.15, 0.2, 0.25))
     ox = b.m("DIVIDE", b.m("MULTIPLY", vx, sc), vz)
     oy = b.m("DIVIDE", b.m("MULTIPLY", vy, sc), vz)
-    pu, pw = u0, w0
-    for i in range(4):
-        d = depth(pu, pw)
-        pu = b.m("SUBTRACT", u0, b.m("MULTIPLY", ox, d))
-        pw = b.m("SUBTRACT", w0, b.m("MULTIPLY", oy, d))
+    ri, ro = b.repeat([("U", "FLOAT", u0), ("W", "FLOAT", w0)], 4, "POM")
+    d = depth(ri.outputs["U"], ri.outputs["W"])
+    b.put(ro.inputs["U"], b.m("SUBTRACT", u0, b.m("MULTIPLY", ox, d)))
+    b.put(ro.inputs["W"], b.m("SUBTRACT", w0, b.m("MULTIPLY", oy, d)))
+    pu, pw = ro.outputs["U"], ro.outputs["W"]
     icx, icy = vxy(G["Eye Iris Center"])
     isx, isy = vxy(G["Eye Iris Scale"])
     puv = b.xyz(b.m("MULTIPLY_ADD", b.m("SUBTRACT", pu, cx), isx, icx), b.m("MULTIPLY_ADD", b.m("SUBTRACT", pw, cy), isy, icy), 0.0)
-    pc, pa = tex("Eye Main", puv, "iris (parallax)")
-    bc, ba = tex("Eye Main", uvn.outputs["UV"], "base (uv)")
-    b.new_frame("Disc mask m = (1 - smoothstep(feathered radius)) * remap(mask texture alpha)", rows=6,
-                color=(0.22, 0.15, 0.2))
+    pc, pa = tex("Eye Main", puv, "iris")
+    bc, ba = tex("Eye Main", uvn.outputs["UV"], "base")
+    b.new_frame("Disc Mask", rows=6, color=(0.22, 0.15, 0.2))
     du, dw = b.m("SUBTRACT", u0, cx), b.m("SUBTRACT", w0, cy)
     rr = b.m("ADD", b.m("MULTIPLY", du, du), b.m("MULTIPLY", dw, dw))
     inner = b.m("MULTIPLY", r2, b.m("SUBTRACT", 1.0, G["Eye Disc Feather"]))
     s = b.sat(b.m("DIVIDE", b.m("SUBTRACT", rr, inner), b.m("MAXIMUM", b.m("SUBTRACT", r2, inner), 1e-6)))
     mc_col, mc_a = tex("Eye Mask Matcap", uvn.outputs["UV"], "mask")
     rmx, rmy = vxy(G["Eye Mask Remap"])
-    m = b.m("MULTIPLY", b.m("SUBTRACT", 1.0, b.smooth01(s)), b.sat(b.mixf(mc_a, rmx, rmy)), label="disc mask m")
-    b.new_frame("Caustic: light in the UV plane vs direction from the caustic centre, front/back transition, "
-                "x _CausticColor x _MainTex.a; added to the refracted iris", rows=12, color=(0.25, 0.25, 0.12))
+    m = b.m("MULTIPLY", b.m("SUBTRACT", 1.0, b.smooth01(s)), b.sat(b.mixf(mc_a, rmx, rmy)), label="disc mask")
+    b.new_frame("Caustic", rows=12, color=(0.25, 0.25, 0.12))
     L = b.v("NORMALIZE", b.v("ADD", G["Light Dir"], G["Caustic Light Offset"]))
     lx, ly, ln = b.v("DOT_PRODUCT", L, T), b.v("DOT_PRODUCT", L, Bt), b.v("DOT_PRODUCT", L, N)
     ccx, ccy = vxy(G["Caustic Center"])
@@ -741,55 +818,127 @@ def eye_uber_group():
     b.put(ccol.inputs[7], b.xyz(caus, caus, caus))
     ccol = ccol.outputs[2]
     col = b.mixc(G["Caustic Refracted"], pc, b.v("ADD", pc, ccol))
-    tm = b.attr("gi_time", "VIEW_LAYER").outputs["Fac"]
+    b.new_frame("Eye Bundle", rows=4, color=(0.2, 0.2, 0.2))
+    b.link(b.bundle([("T", "VECTOR", T), ("B", "VECTOR", Bt), ("N", "VECTOR", N), ("VX", "FLOAT", vx),
+                     ("VY", "FLOAT", vy), ("VZ", "FLOAT", vz), ("U", "FLOAT", u0), ("W", "FLOAT", w0),
+                     ("UV", "VECTOR", uvn.outputs["UV"]), ("DU", "FLOAT", du), ("DW", "FLOAT", dw), ("R", "FLOAT", R),
+                     ("Mask", "FLOAT", m)], "Eye"), go.inputs["Eye"])
+    b.link(col, go.inputs["Color"])
+    b.link(bc, go.inputs["Base"])
+    finish(g, go, b)
+
+
+def eye_rings_group():
+    g, gi, go, b = start("GI Eye Rings")
+    sock(g, "Color", IN, C, (0.0, 0.0, 0.0))
+    sock(g, "Eye", IN, BU)
     for k in (1, 2, 3):
-        b.new_frame("Ring layer %d (_ParallaxLayer%dTex): view parallax, scroll, rotate about pivot (speed x time + "
-                    "offset deg), scale, sine motion; tint, ramp, intensity; blend 0 lerp 1 add 2 mul-add 3 overlay "
-                    "4 multiply" % (k, k), rows=14, color=(0.2, 0.22, 0.12))
-        P = lambda n: G["L%d %s" % (k, n)]
-        pk = b.m("MULTIPLY", b.m("MULTIPLY", m, P("Parallax")), -1.0)
-        sxk, syk = vxy(P("Scroll"))
-        pvx, pvy = vxy(P("Pivot"))
-        lu = b.m("SUBTRACT", b.m("ADD", b.m("MULTIPLY_ADD", b.m("DIVIDE", vx, vz), pk, u0), sxk), pvx)
-        lw = b.m("SUBTRACT", b.m("ADD", b.m("MULTIPLY_ADD", b.m("DIVIDE", vy, vz), pk, w0), syk), pvy)
-        ang = b.m("SUBTRACT", b.m("MULTIPLY", tm, P("Rot Speed")), b.m("RADIANS", P("Rot Offset")))
-        sa, ca = b.m("SINE", ang), b.m("COSINE", ang)
-        ru = b.m("ADD", b.m("SUBTRACT", b.m("MULTIPLY", lu, ca), b.m("MULTIPLY", sa, lw)), pvx)
-        rw = b.m("ADD", b.m("ADD", b.m("MULTIPLY", lw, ca), b.m("MULTIPLY", sa, lu)), pvy)
-        kx, ky = vxy(P("Scale"))
-        sdx, sdy = vxy(b.v("NORMALIZE", P("Sine Dir")))
-        sn = b.m("MULTIPLY", b.m("SINE", b.m("MULTIPLY", tm, P("Sine Speed"))), P("Sine Amp"))
-        fu = b.m("MULTIPLY_ADD", sdx, sn, b.m("ADD", b.m("DIVIDE", b.m("SUBTRACT", ru, 0.5), b.m("MAXIMUM", kx, 1e-5)), 0.5))
-        fv = b.m("MULTIPLY_ADD", sdy, sn, b.m("ADD", b.m("DIVIDE", b.m("SUBTRACT", rw, 0.5), b.m("MAXIMUM", ky, 1e-5)), 0.5))
-        lc, la = tex("Eye Layer %d" % k, b.xyz(fu, fv, 0.0), "layer %d" % k)
-        lt = b.new("ShaderNodeMix", "tint", data_type="RGBA", blend_type="MULTIPLY", clamp_factor=True)
-        b.put(lt.inputs[0], 1.0)
-        b.put(lt.inputs[6], lc)
-        b.put(lt.inputs[7], P("Tint"))
-        lt = lt.outputs[2]
-        rs = P("Ramp Strength")
-        rb = P("Ramp Blend")
-        ramp_add = b.v("ADD", lt, b.xyz(rs, rs, rs))
-        ramp_mul = b.mixc(rs, lt, lt)
-        ramp_rep = b.mixc(rs, lt, WHITE)
-        rl = b.index_switch("RGBA", b.m("MINIMUM", b.m("ROUND", rb), 2.0), [ramp_add, ramp_mul, ramp_rep], "ramp blend")
-        lt = b.mixc(b.m("GREATER_THAN", P("Use Ramp"), 0.5), lt, rl)
-        I = P("Intensity")
-        li = b.v("SCALE", lt, scale=I)
-        a = b.m("MULTIPLY", b.m("MULTIPLY", m, b.sat(b.m("MULTIPLY", la, I))), b.m("GREATER_THAN", P("On"), 0.5))
-        m_lerp = b.mixc(a, col, li)
-        m_add = b.v("ADD", col, b.v("SCALE", li, scale=a))
-        m_mul = b.v("ADD", col, b.v("SCALE", b.v("MULTIPLY", col, li), scale=a))
-        ov = b.new("ShaderNodeMix", "overlay (game: in sRGB)", data_type="RGBA", blend_type="OVERLAY", clamp_factor=True)
-        b.put(ov.inputs[0], 1.0)
-        b.put(ov.inputs[6], b.powc(col, 1 / 2.2))
-        b.put(ov.inputs[7], b.powc(li, 1 / 2.2))
-        m_ov = b.mixc(a, col, b.powc(ov.outputs[2], 2.2))
-        m_mult = b.mixc(a, col, b.v("MULTIPLY", col, li))
-        col = b.index_switch("RGBA", b.m("MINIMUM", b.m("ROUND", P("Blend")), 4.0),
-                             [m_lerp, m_add, m_mul, m_ov, m_mult], "layer %d blend" % k)
-    b.new_frame("Eye matcap (_EyeMaskWithMatcap rgb at the view-space spherical normal) x tint x intensity; "
-                "out = col + lerp(mc, col * mc, blend)", rows=10, color=(0.25, 0.2, 0.15))
+        sock(g, "Eye Layer %d" % k, IN, CL)
+    for n, t, d in EYE:
+        if n in EYE_RING:
+            sock(g, n, IN, SOCK[t], d)
+    sock(g, "Color", OUT, C)
+    G = gi.outputs
+
+    def vxy(v):
+        x, y, _ = b.sepxyz(v)
+        return x, y
+
+    b.new_frame("Eye Values", rows=6, color=(0.2, 0.15, 0.12))
+    E = b.unbundle(G["Eye"], EYEB, "Eye")
+    vx, vy, vz, u0, w0, m = E["VX"], E["VY"], E["VZ"], E["U"], E["W"], E["Mask"]
+    col = G["Color"]
+    tm = b.attr("gi_time", "VIEW_LAYER").outputs["Fac"]
+    b.new_frame("Ring Layer", rows=14, color=(0.2, 0.22, 0.12))
+    ci, co = b.closure([("Color", "RGBA"), ("Params", "BUNDLE"), ("Map", "CLOSURE")], [("Color", "RGBA")], "Ring Layer")
+    P = b.unbundle(ci.outputs["Params"], [(n, t) for n, t in RING], "Layer values")
+    cin = ci.outputs["Color"]
+    pk = b.m("MULTIPLY", b.m("MULTIPLY", m, P["Parallax"]), -1.0)
+    sxk, syk = vxy(P["Scroll"])
+    pvx, pvy = vxy(P["Pivot"])
+    lu = b.m("SUBTRACT", b.m("ADD", b.m("MULTIPLY_ADD", b.m("DIVIDE", vx, vz), pk, u0), sxk), pvx)
+    lw = b.m("SUBTRACT", b.m("ADD", b.m("MULTIPLY_ADD", b.m("DIVIDE", vy, vz), pk, w0), syk), pvy)
+    ang = b.m("SUBTRACT", b.m("MULTIPLY", tm, P["Rot Speed"]), b.m("RADIANS", P["Rot Offset"]))
+    sa, ca = b.m("SINE", ang), b.m("COSINE", ang)
+    ru = b.m("ADD", b.m("SUBTRACT", b.m("MULTIPLY", lu, ca), b.m("MULTIPLY", sa, lw)), pvx)
+    rw = b.m("ADD", b.m("ADD", b.m("MULTIPLY", lw, ca), b.m("MULTIPLY", sa, lu)), pvy)
+    kx, ky = vxy(P["Scale"])
+    sdx, sdy = vxy(b.v("NORMALIZE", P["Sine Dir"]))
+    sn = b.m("MULTIPLY", b.m("SINE", b.m("MULTIPLY", tm, P["Sine Speed"])), P["Sine Amp"])
+    fu = b.m("MULTIPLY_ADD", sdx, sn, b.m("ADD", b.m("DIVIDE", b.m("SUBTRACT", ru, 0.5), b.m("MAXIMUM", kx, 1e-5)), 0.5))
+    fv = b.m("MULTIPLY_ADD", sdy, sn, b.m("ADD", b.m("DIVIDE", b.m("SUBTRACT", rw, 0.5), b.m("MAXIMUM", ky, 1e-5)), 0.5))
+    b.new_frame("Ring Sample", rows=8, color=(0.2, 0.22, 0.12))
+    lsm = b.evaluate(ci.outputs["Map"], [("UV", "VECTOR", b.xyz(fu, fv, 0.0))], [("Color", "RGBA"), ("Alpha", "FLOAT")],
+                     "layer map")
+    lc, la = lsm["Color"], lsm["Alpha"]
+    lt = b.new("ShaderNodeMix", "tint", data_type="RGBA", blend_type="MULTIPLY", clamp_factor=True)
+    b.put(lt.inputs[0], 1.0)
+    b.put(lt.inputs[6], lc)
+    b.put(lt.inputs[7], P["Tint"])
+    lt = lt.outputs[2]
+    b.new_frame("Ring Ramp", rows=8, color=(0.2, 0.22, 0.12))
+    rs = P["Ramp Strength"]
+    ramp_add = b.v("ADD", lt, b.xyz(rs, rs, rs))
+    ramp_mul = b.mixc(rs, lt, lt)
+    ramp_rep = b.mixc(rs, lt, WHITE)
+    rl = b.index_switch("RGBA", b.m("MINIMUM", b.m("ROUND", P["Ramp Blend"]), 2.0), [ramp_add, ramp_mul, ramp_rep],
+                        "ramp blend")
+    lt = b.mixc(b.m("GREATER_THAN", P["Use Ramp"], 0.5), lt, rl)
+    b.new_frame("Ring Blend", rows=8, color=(0.2, 0.22, 0.12))
+    I = P["Intensity"]
+    li = b.v("SCALE", lt, scale=I)
+    a = b.m("MULTIPLY", m, b.sat(b.m("MULTIPLY", la, I)))
+    m_lerp = b.mixc(a, cin, li)
+    m_add = b.v("ADD", cin, b.v("SCALE", li, scale=a))
+    m_mul = b.v("ADD", cin, b.v("SCALE", b.v("MULTIPLY", cin, li), scale=a))
+    ov = b.new("ShaderNodeMix", "overlay (sRGB)", data_type="RGBA", blend_type="OVERLAY", clamp_factor=True)
+    b.put(ov.inputs[0], 1.0)
+    b.put(ov.inputs[6], b.powc(cin, 1 / 2.2))
+    b.put(ov.inputs[7], b.powc(li, 1 / 2.2))
+    m_ov = b.mixc(a, cin, b.powc(ov.outputs[2], 2.2))
+    m_mult = b.mixc(a, cin, b.v("MULTIPLY", cin, li))
+    b.put(co.inputs["Color"], b.index_switch("RGBA", b.m("MINIMUM", b.m("ROUND", P["Blend"]), 4.0),
+                                             [m_lerp, m_add, m_mul, m_ov, m_mult], "layer blend"))
+    ring = co.outputs[0]
+    b.new_frame("Ring Layers 1-3", rows=9, color=(0.2, 0.22, 0.12))
+    for k in (1, 2, 3):
+        bun = b.bundle([(n, t, G["L%d %s" % (k, n)]) for n, t in RING], "Layer %d" % k)
+        ev = b.evaluate(ring, [("Color", "RGBA", col), ("Params", "BUNDLE", bun),
+                               ("Map", "CLOSURE", G["Eye Layer %d" % k])], [("Color", "RGBA")], "Layer %d" % k)
+        col = b.switch("RGBA", G["L%d On" % k], col, ev["Color"], "Layer %d" % k)
+    b.link(col, go.inputs["Color"])
+    finish(g, go, b)
+
+
+def eye_finish_group():
+    g, gi, go, b = start("GI Eye Finish")
+    sock(g, "Color", IN, C, (0.0, 0.0, 0.0))
+    sock(g, "Base", IN, C, (0.0, 0.0, 0.0))
+    sock(g, "Eye", IN, BU)
+    for n in ("Eye Mask Matcap", "Eye Highlight SDF", "Eye Highlight Ramp"):
+        sock(g, n, IN, CL)
+    sock(g, "Vertex Color", IN, C, (0.0, 0.0, 0.0))
+    for n, t, d in EYE:
+        if n in EYE_FIN:
+            sock(g, n, IN, SOCK[t], d)
+    sock(g, "Color", OUT, C)
+    sock(g, "Shadow Color", OUT, C)
+    sock(g, "Alpha", OUT, F)
+    G = gi.outputs
+
+    def tex(name, uv, tag):
+        r = b.evaluate(G[name], [("UV", "VECTOR", uv)], [("Color", "RGBA"), ("Alpha", "FLOAT")], tag)
+        return r["Color"], r["Alpha"]
+
+    def vxy(v):
+        x, y, _ = b.sepxyz(v)
+        return x, y
+
+    b.new_frame("Eye Values", rows=6, color=(0.2, 0.15, 0.12))
+    E = b.unbundle(G["Eye"], EYEB, "Eye")
+    T, Bt, N, du, dw, R, m, uv0 = E["T"], E["B"], E["N"], E["DU"], E["DW"], E["R"], E["Mask"], E["UV"]
+    col, bc = G["Color"], G["Base"]
+    b.new_frame("Eye Matcap", rows=10, color=(0.25, 0.2, 0.15))
     fx, fy, _ = b.sepxyz(G["Matcap Invert UV"])
     sxm = b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("GREATER_THAN", fx, 0.5), 2.0))
     sym = b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("GREATER_THAN", fy, 0.5), 2.0))
@@ -819,9 +968,8 @@ def eye_uber_group():
     mcv = b.v("SCALE", b.mixc(G["Matcap Use Binary"], mt, b.xyz(bn, bn, bn)), scale=G["Matcap Intensity"])
     col = b.v("ADD", col, b.mixc(G["Matcap Blend"], mcv, b.v("MULTIPLY", col, mcv)))
     eye = b.mixc(m, bc, col, "base outside the disc")
-    b.new_frame("Highlight quads (vertex colour R > 0.5): SDF map (invert) - centre > 0, ramp, colour x intensity; "
-                "the rest of those quads is cut", rows=8, color=(0.2, 0.2, 0.2))
-    hs, _ = tex("Eye Highlight SDF", uvn.outputs["UV"], "highlight SDF")
+    b.new_frame("Highlight Quads", rows=8, color=(0.2, 0.2, 0.2))
+    hs, _ = tex("Eye Highlight SDF", uv0, "highlight SDF")
     hv = b.sep(hs)[0]
     hv = b.mixf(G["Highlight Invert"], hv, b.m("SUBTRACT", 1.0, hv))
     hv = b.m("SUBTRACT", hv, b.sat(G["Highlight Center"]))
@@ -840,9 +988,41 @@ def eye_uber_group():
     b.put(st.inputs[0], 1.0)
     b.put(st.inputs[6], out)
     b.put(st.inputs[7], G["Eye Shadow Tint"])
-    link(g, out, "Color", go)
-    link(g, st.outputs[2], "Shadow Color", go)
-    link(g, alpha, "Alpha", go)
+    b.link(out, go.inputs["Color"])
+    b.link(st.outputs[2], go.inputs["Shadow Color"])
+    b.link(alpha, go.inputs["Alpha"])
+    finish(g, go, b)
+
+
+def eye_uber_group():
+    g, gi, go, b = start("GI Eye Uber")
+    for n in EYE_TEX:
+        sock(g, n, IN, CL)
+    sock(g, "Vertex Color", IN, C, (0.0, 0.0, 0.0))
+    sock(g, "Light Dir", IN, V, (0.0, 0.0, 1.0))
+    for n, t, d in EYE:
+        sock(g, n, IN, SOCK[t], d)
+    sock(g, "Color", OUT, C)
+    sock(g, "Shadow Color", OUT, C)
+    sock(g, "Alpha", OUT, F)
+    G = gi.outputs
+    b.new_frame("Iris", rows=2, color=(0.15, 0.2, 0.25))
+    iris = b.group("GI Eye Iris")
+    wire(b, iris, G)
+    b.new_frame("Rings", rows=2, color=(0.2, 0.22, 0.12))
+    rings = b.group("GI Eye Rings")
+    b.link(iris.outputs["Color"], rings.inputs["Color"])
+    b.link(iris.outputs["Eye"], rings.inputs["Eye"])
+    wire(b, rings, G)
+    b.new_frame("Finish", rows=2, color=(0.25, 0.2, 0.15))
+    fin = b.group("GI Eye Finish")
+    b.link(rings.outputs["Color"], fin.inputs["Color"])
+    b.link(iris.outputs["Base"], fin.inputs["Base"])
+    b.link(iris.outputs["Eye"], fin.inputs["Eye"])
+    wire(b, fin, G)
+    b.link(fin.outputs["Color"], go.inputs["Color"])
+    b.link(fin.outputs["Shadow Color"], go.inputs["Shadow Color"])
+    b.link(fin.outputs["Alpha"], go.inputs["Alpha"])
     finish(g, go, b)
 
 
@@ -891,7 +1071,7 @@ def hair_shadow_group():
                                                              0.0))], [("Color", "RGBA")], "hair map")["Color"]
     cov = b.sep(hm, "hair")[0]
     shadow = b.m("MULTIPLY", em, b.m("GREATER_THAN", cov, 0.5))
-    link(g, b.m("SUBTRACT", 1.0, shadow), "Lit", go)
+    b.link(b.m("SUBTRACT", 1.0, shadow), go.inputs["Lit"])
     finish(g, go, b)
 
 
@@ -911,7 +1091,7 @@ def character_group():
     ps = g.interface.new_panel("Features")
     for n, d in (("Shadow Ramp", True), ("Metal", False), ("Specular", True), ("Face", False), ("New SDF", False),
                  ("Emission", True), ("Use Normal Map", False), ("Expression", False), ("Alpha Clip", False),
-                 ("Hair Map", False), ("Use Eye Mask", False), ("See Through", False), ("Hair Shadow", False), ("Self Shadow", True), ("Alpha Blend", False), ("Eye Uber", False), ("Rim", True)):
+                 ("Hair Map", False), ("Use Eye Mask", False), ("See Through", False), ("Hair Shadow", False), ("Self Shadow", True), ("Alpha Blend", False), ("Eye Uber", False)):
         sock(g, n, IN, BO, d, ps)
     sock(g, "Face Flip", IN, F, 0.0, ps)
     pce = g.interface.new_panel("Custom emission (yours, added on top of the game's)", default_closed=True)
@@ -923,6 +1103,7 @@ def character_group():
     pst = g.interface.new_panel("Hair See Through (eyes)", default_closed=True)
     for n, t, d in SEE:
         sock(g, n, IN, SOCK[t], d, pst)
+    sock(g, "Stencil Source", IN, F, 0.0, pst, 0.0, 2.0)
     phs = g.interface.new_panel("Hair Shadow (eyes)", default_closed=True)
     for n, t, d in HSH:
         sock(g, n, IN, SOCK[t], d, phs)
@@ -943,7 +1124,12 @@ def character_group():
         pk = g.interface.new_panel("Material ID %d" % k, default_closed=True)
         for n, t, d in PER_ID:
             sock(g, "%s %d" % (n, k), IN, SOCK[t], d, pk)
+    pol = g.interface.new_panel("Outline shell on this material (see-through hair)", default_closed=True)
+    sock(g, "Outline Shell", IN, BO, False, pol)
+    for n, t, d in OUTLINE:
+        sock(g, "Shell " + n, IN, SOCK[t], d, pol)
     sock(g, "Shader", OUT, S)
+    sock(g, "Displacement", OUT, V)
     G = gi.outputs
     b.new_frame("0 Game values -> one Params bundle", rows=1, color=(0.25, 0.2, 0.15), colw=300)
     PB = b.bundle([(n, t, G[n]) for n, t in PARAMS], "Params")
@@ -986,7 +1172,7 @@ def character_group():
                 colw=300)
     hsg = b.group("GI Hair Shadow", Eye__Mask=G["See Through Mask"], Hair__Map=G["Hair Cover Map"])
     for n, t, d in HSH:
-        g.links.new(G[n], hsg.inputs[n])
+        b.link(G[n], hsg.inputs[n])
     hs = b.switch("FLOAT", G["Hair Shadow"], 1.0, hsg.outputs["Lit"],
                   "Hair Shadow (new models: hair outline shadow on the eye region)")
     exp_on = b.m("GREATER_THAN", b.attr("gi_exp", "OBJECT").outputs["Factor"], 0.5, label="flipbook expression on")
@@ -1006,9 +1192,9 @@ def character_group():
     ldir = b.unbundle(LI, [("Dir", "VECTOR")], "light dir")["Dir"]
     eg = b.group("GI Eye Uber", Vertex__Color=vcs, Light__Dir=ldir)
     for n in EYE_TEX:
-        g.links.new(G[n], eg.inputs[n])
+        b.link(G[n], eg.inputs[n])
     for n, t, d in EYE:
-        g.links.new(G[n], eg.inputs[n])
+        b.link(G[n], eg.inputs[n])
     eshade = b.bundle([("Toon", "RGBA", eg.outputs["Color"]), ("Shadow Color", "RGBA", eg.outputs["Shadow Color"]),
                        ("In Shadow", "FLOAT", 0.0)], "eye shade")
     shade = b.switch("BUNDLE", G["Eye Uber"], shade, eshade, "Eye Uber")
@@ -1038,7 +1224,7 @@ def character_group():
     ex = b.group("GI Expression", UV1=uv1.outputs["UV"], Atlas=G["Expression Atlas"], Normal=geo.outputs["Normal"],
                  Light__Dir=li["Dir"], Shadow__Mult=smul)
     for n, t, d in EXPR:
-        g.links.new(G[n], ex.inputs[n])
+        b.link(G[n], ex.inputs[n])
     ea = b.switch("FLOAT", G["Expression"], 0.0, ex.outputs["Alpha"], "Expression")
     sx = b.unbundle(shade, SHADE, "shade (expression)")
     shade = b.bundle([("Toon", "RGBA", b.mixc(ea, sx["Toon"], ex.outputs["Lit"], "flipbook lit")),
@@ -1052,9 +1238,7 @@ def character_group():
     b.new_frame("9 Light Accumulation (sum over lights); alpha clip (alpha use 1)", rows=5, color=(0.2, 0.22, 0.12),
                 colw=300)
     acc = b.new("ShaderNodeLightAccumulation")
-    rim = b.group("GI Rim", Color=cb.outputs["Diffuse Light"], Normal=normal, Light=LI)
-    rimc = b.switch("RGBA", G["Rim"], BLACK, rim.outputs["Rim"], "Rim (game deferred character pass: screen-space depth rim)")
-    g.links.new(b.v("ADD", cb.outputs["Diffuse Light"], rimc), acc.inputs["Diffuse Light"])
+    b.link(cb.outputs["Diffuse Light"], acc.inputs["Diffuse Light"])
     b.put(acc.inputs["Diffuse Color"], WHITE)
     b.put(acc.inputs["Glossy Color"], WHITE)
     keep = b.switch("FLOAT", G["Alpha Clip"], 1.0, b.m("GREATER_THAN", G["Main Alpha"], G["Main Tex Alpha Cutoff"]),
@@ -1065,7 +1249,7 @@ def character_group():
     keep = b.m("MULTIPLY", keep, eye_keep)
     stg = b.group("GI See Through", Mask=G["See Through Mask"], Alpha__Mask=nb)
     for n, t, d in SEE:
-        g.links.new(G[n], stg.inputs[n])
+        b.link(G[n], stg.inputs[n])
     st = b.switch("FLOAT", G["See Through"], 1.0, stg.outputs["Alpha"],
                   "See Through (new models: hair over the eye region blended, game stencil 165 pass)")
     keep = b.m("MULTIPLY", keep, st)
@@ -1073,22 +1257,49 @@ def character_group():
                   "Alpha Blend (Character_Uber_Transparent: alpha = _MainTex.a * _TransparentAlpha, Blended)")
     keep = b.m("MULTIPLY", keep, ab)
     keep = b.m("MULTIPLY", keep, eye_alpha)
+    b.new_frame("9a See-through stencil (game stencil 165) as the AOV gi_see_through: Stencil Source 1 = whole mesh "
+                "(pupil, brow), 2 = where _EyeMask R >= .5 (Face_Eye); read by the compositor", rows=4,
+                color=(0.15, 0.2, 0.25), colw=300)
+    src = G["Stencil Source"]
+    sval = b.m("MULTIPLY", b.m("GREATER_THAN", src, 0.5),
+               b.mixf(b.m("GREATER_THAN", src, 1.5), 1.0, b.m("GREATER_THAN", em_r, 0.4999)), label="stencil 165")
+    aov = b.new("ShaderNodeOutputAOV", "AOV gi_see_through")
+    aov.aov_name = "gi_see_through"
+    b.put(aov.inputs["Value"], sval)
     b.new_frame("9b Custom emission (yours): map * colour * strength * mask, added after the lights", rows=3,
                 color=(0.25, 0.15, 0.2), colw=300)
     cem = b.v("SCALE", b.v("MULTIPLY", G["Custom Emission Map"], G["Custom Emission Color"]),
               scale=b.m("MULTIPLY", G["Custom Emission Strength"], G["Custom Emission Mask"]), label="custom emission")
     cem = b.switch("RGBA", G["Custom Emission"], (0.0, 0.0, 0.0, 1.0), cem, "Custom Emission")
     cen = b.new("ShaderNodeEmission")
-    g.links.new(cem, cen.inputs["Color"])
+    b.link(cem, cen.inputs["Color"])
     lit_sh = b.new("ShaderNodeAddShader")
-    g.links.new(acc.outputs[0], lit_sh.inputs[0])
-    g.links.new(cen.outputs[0], lit_sh.inputs[1])
+    b.link(acc.outputs[0], lit_sh.inputs[0])
+    b.link(cen.outputs[0], lit_sh.inputs[1])
     tr = b.new("ShaderNodeBsdfTransparent")
     mix = b.new("ShaderNodeMixShader")
     b.put(mix.inputs[0], keep)
-    g.links.new(tr.outputs[0], mix.inputs[1])
-    g.links.new(lit_sh.outputs[0], mix.inputs[2])
-    g.links.new(mix.outputs[0], go.inputs["Shader"])
+    b.link(tr.outputs[0], mix.inputs[1])
+    b.link(lit_sh.outputs[0], mix.inputs[2])
+    b.new_frame("10 Outline shell drawn by this same material (see-through hair): one Blended material with overlap "
+                "off draws only its front-most surface, so the strand hides the shell behind it like the game's depth "
+                "test; shell faces carry gi_outline_normal", rows=6, color=(0.15, 0.2, 0.25), colw=300)
+    og = b.group("GI Outline", "GI Outline (shell faces)")
+    b.link(G["Main Tex"], og.inputs["Main Tex"])
+    b.link(G["LightMap Alpha"], og.inputs["LightMap Alpha"])
+    for n, t, d in OUTLINE:
+        b.link(G["Shell " + n], og.inputs[n])
+    an = b.attr("gi_outline_normal", "GEOMETRY", "gi_outline_normal (shell faces only)")
+    shell = b.m("GREATER_THAN", b.v("LENGTH", an.outputs["Vector"]), 0.5, label="shell face")
+    smix = b.new("ShaderNodeMixShader")
+    b.put(smix.inputs[0], shell)
+    b.link(mix.outputs[0], smix.inputs[1])
+    b.link(og.outputs["Shader"], smix.inputs[2])
+    sh_out = b.switch("SHADER", G["Outline Shell"], mix.outputs[0], smix.outputs[0], "Outline Shell")
+    disp = b.switch("VECTOR", G["Outline Shell"], (0.0, 0.0, 0.0), b.v("SCALE", og.outputs["Displacement"], scale=shell),
+                    "Outline Shell displacement")
+    b.link(sh_out, go.inputs["Shader"])
+    b.link(disp, go.inputs["Displacement"])
     finish(g, go, b)
 
 
@@ -1109,107 +1320,39 @@ def srgb_byte(b, lin, label=None):
     return b.mixf(b.m("GREATER_THAN", lin, 0.0031308), lo, hi, label=label)
 
 
-def rim_group():
-    g, gi, go, b = start("GI Rim")
-    sock(g, "Color", IN, C, (0.5, 0.5, 0.5))
-    sock(g, "Normal", IN, V)
-    sock(g, "Light", IN, BU)
-    sock(g, "Rim", OUT, C)
-    G = gi.outputs
-    LI = b.unbundle(G["Light"], [("Dir", "VECTOR"), ("Shadow", "FLOAT")], "light")
-    b.new_frame("Camera (world): position, forward, right; view ray and depth of this pixel", rows=7,
-                color=(0.15, 0.2, 0.25))
-    geo = b.new("ShaderNodeNewGeometry")
-    p = geo.outputs["Position"]
-    cp = b.new("ShaderNodeVectorTransform", "Camera position", vector_type="POINT", convert_from="CAMERA",
-               convert_to="WORLD")
-    b.put(cp.inputs["Vector"], (0.0, 0.0, 0.0))
-    fw = b.new("ShaderNodeVectorTransform", "Camera forward", vector_type="VECTOR", convert_from="CAMERA",
-               convert_to="WORLD")
-    b.put(fw.inputs["Vector"], (0.0, 0.0, 1.0))
-    rt = b.new("ShaderNodeVectorTransform", "Camera right", vector_type="VECTOR", convert_from="CAMERA",
-               convert_to="WORLD")
-    b.put(rt.inputs["Vector"], (1.0, 0.0, 0.0))
-    f = b.v("NORMALIZE", fw.outputs[0])
-    r = b.v("NORMALIZE", rt.outputs[0])
-    orth = b.attr("gi_outline_ortho", label="ortho view").outputs["Factor"]
-    tanv = b.attr("gi_outline_tan", label="tan(fov/2)").outputs["Factor"]
-    oh = b.attr("gi_outline_ortho_h", label="ortho half height").outputs["Factor"]
-    cam = b.new("ShaderNodeCameraData")
-    d = b.mixf(orth, cam.outputs["View Z Depth"], b.m("DIVIDE", oh, 0.41421), label="eye depth (ortho: as 45 deg)")
-    th = b.mixf(orth, b.m("MULTIPLY", d, tanv), oh, label="half view height at this depth")
-    b.new_frame("Game: depth sampled again at uv.x + 3 x .00782 x (H / W) x side / (depth + 3); in world units "
-                "w = .0469 x half height / (depth + 3), side = the way the normal faces on screen", rows=7,
-                color=(0.25, 0.2, 0.12), colw=260)
-    w = b.m("DIVIDE", b.m("MULTIPLY", th, 0.04693), b.m("ADD", d, 3.0), label="offset (m)")
-    side = b.m("SIGN", b.v("DOT_PRODUCT", G["Normal"], r))
-    q = b.v("ADD", p, b.v("SCALE", r, scale=b.m("MULTIPLY", w, side)), label="offset point")
-    ray = b.mixv(orth, b.v("NORMALIZE", b.v("SUBTRACT", q, cp.outputs[0])), f, label="view ray through it")
-    b.new_frame("Depth there: EEVEE's screen-space Raycast is not precise to the cm (it returned jumps all over the "
-                "hair), but it does tell whether any surface is near. Captured game masks: the strong rim is where "
-                "the offset pixel sees background. So: no hit within 0.5 m behind the offset point = background",
-                rows=8, color=(0.15, 0.2, 0.25), colw=260)
-    front = b.m("MINIMUM", 0.3, b.m("MULTIPLY", d, 0.5), label="start in front")
-    rc = b.new("ShaderNodeRaycast", "Raycast through the offset pixel (from in front, away from the camera)")
-    b.put(rc.inputs["Position"], b.v("SUBTRACT", q, b.v("SCALE", ray, scale=front)))
-    b.put(rc.inputs["Direction"], ray)
-    b.put(rc.inputs["Length"], b.m("ADD", front, 0.5))
-    jump = b.mixf(rc.outputs["Is Hit"], 6000.0, 0.0, "nothing there: background (far), else no jump")
-    b.new_frame("rim = smoothstep(sat((pow(max(jump / far 6000, 1e-6), .015) - .82) x 12.5))", rows=5,
-                color=(0.25, 0.2, 0.12), colw=260)
-    x = b.m("POWER", b.m("MAXIMUM", b.m("DIVIDE", jump, 6000.0), 1e-6), 0.015)
-    s = b.smooth01(b.sat(b.m("MULTIPLY", b.m("SUBTRACT", x, 0.82), 12.5)))
-    b.new_frame("Colour: rim x sat(c x 5 + .3) x (front x sat(N.L) + back x sat(-N.L)) x (.5 in scene shadow) x "
-                "(horizontal L.V x .5 + .5) x strength", rows=9, color=(0.25, 0.25, 0.12), colw=260)
-    nl = b.v("DOT_PRODUCT", G["Normal"], LI["Dir"])
-    fr = b.attr("gi_rim_front", label="front rim colour (game global)").outputs["Color"]
-    bk = b.attr("gi_rim_back", label="back rim colour (game global)").outputs["Color"]
-    rc2 = b.v("ADD", b.v("SCALE", fr, scale=b.sat(nl)), b.v("SCALE", bk, scale=b.sat(b.m("MULTIPLY", nl, -1.0))))
-    cmul = b.v("MULTIPLY_ADD", G["Color"], (5.0, 5.0, 5.0), (0.3, 0.3, 0.3))
-    cr, cg, cb = b.sepxyz(cmul)
-    cmul = b.xyz(b.sat(cr), b.sat(cg), b.sat(cb))
-    lx, ly, _ = b.sepxyz(LI["Dir"])
-    vx, vy, _ = b.sepxyz(ray)
-    hv = b.m("MULTIPLY_ADD", b.m("ADD", b.m("MULTIPLY", lx, vx), b.m("MULTIPLY", ly, vy)), 0.5, 0.5, label="L.V horizontal")
-    sh = b.mixf(b.m("LESS_THAN", LI["Shadow"], 0.5), 1.0, 0.5, "in scene shadow: half")
-    k = b.m("MULTIPLY", b.m("MULTIPLY", s, hv), b.m("MULTIPLY", sh, b.attr("gi_rim_strength", label="rim strength").outputs["Factor"]))
-    link(g, b.v("SCALE", b.v("MULTIPLY", cmul, rc2), scale=k), "Rim", go)
-    finish(g, go, b)
+OUTLINE_HULL = ("Outline Width", "Max Outline Z Offset", "Outline Offset Block B", "Outline Width Adjust Zs",
+                "Outline Width Adjust Scales", "Use Face Map Width")
 
 
-def outline_group():
-    g, gi, go, b = start("GI Outline")
-    sock(g, "Main Tex", IN, C, (0.8, 0.8, 0.8))
-    sock(g, "LightMap Alpha", IN, F, 0.0)
+def outline_hull_group():
+    g, gi, go, b = start("GI Outline Hull")
     sock(g, "Face Map", IN, CL)
     for n, t, d in OUTLINE:
-        sock(g, n, IN, SOCK[t], d)
-    sock(g, "Shader", OUT, S)
+        if n in OUTLINE_HULL:
+            sock(g, n, IN, SOCK[t], d)
     sock(g, "Displacement", OUT, V)
+    sock(g, "Normal", OUT, V)
     G = gi.outputs
-    b.new_frame("Outline normal: smoothed vertex normal from the hull modifier (game: TANGENT holds it), object -> world",
-                rows=4, color=(0.15, 0.2, 0.25))
+    b.new_frame("Outline Normal", rows=4, color=(0.15, 0.2, 0.25))
     an = b.attr("gi_outline_normal", "GEOMETRY", "gi_outline_normal (GI Outline modifier)")
     nt = b.new("ShaderNodeVectorTransform", "object -> world", vector_type="NORMAL", convert_from="OBJECT",
                convert_to="WORLD")
     b.put(nt.inputs["Vector"], an.outputs["Vector"])
     n = b.v("NORMALIZE", nt.outputs[0])
-    b.new_frame("Screen-plane direction: the normal's view-space xy, normalised", rows=5, color=(0.15, 0.2, 0.25))
+    b.new_frame("Screen Direction", rows=5, color=(0.15, 0.2, 0.25))
     fw = b.new("ShaderNodeVectorTransform", "Camera forward (world)", vector_type="VECTOR", convert_from="CAMERA",
                convert_to="WORLD")
     b.put(fw.inputs["Vector"], (0.0, 0.0, 1.0))
     f = b.v("NORMALIZE", fw.outputs[0])
     d2 = b.v("NORMALIZE", b.v("SUBTRACT", n, b.v("SCALE", f, scale=b.v("DOT_PRODUCT", n, f))))
-    b.new_frame("Game depth: view depth x 2.414 / proj[1][1] (= depth x tan(fov/2) x 2.414, i.e. rescaled to 45 deg); "
-                "ortho: half height x 2.414", rows=6, color=(0.25, 0.2, 0.12))
+    b.new_frame("Game Depth", rows=6, color=(0.25, 0.2, 0.12))
     cam = b.new("ShaderNodeCameraData")
     tanv = b.attr("gi_outline_tan", label="tan(fov/2) (addon viewport sync)").outputs["Factor"]
     dp = b.m("MULTIPLY", b.m("MULTIPLY", cam.outputs["View Z Depth"], tanv), 2.414, label="perspective depth")
     orth = b.attr("gi_outline_ortho", label="ortho view").outputs["Factor"]
     do = b.m("MULTIPLY", b.attr("gi_outline_ortho_h", label="ortho half height (m)").outputs["Factor"], 2.414)
     d = b.mixf(orth, dp, do, label="depth")
-    b.new_frame("Width: two segments of _OutlineWidthAdjustZs / Scales (below Zs.y: x..y, else y..z), "
-                "lerp by sat((d - z0) / max(z1 - z0, .001))", rows=8, color=(0.25, 0.2, 0.12), colw=260)
+    b.new_frame("Width Scale", rows=8, color=(0.25, 0.2, 0.12), colw=260)
     zx, zy, zz = b.sepxyz(G["Outline Width Adjust Zs"])
     sx, sy, sz = b.sepxyz(G["Outline Width Adjust Scales"])
     lo = b.m("LESS_THAN", d, zy)
@@ -1219,8 +1362,7 @@ def outline_group():
     s1 = b.mixf(lo, sz, sy)
     t = b.sat(b.m("DIVIDE", b.m("SUBTRACT", d, z0), b.m("MAXIMUM", b.m("SUBTRACT", z1, z0), 0.001)))
     sc = b.mixf(t, s0, s1, label="width scale")
-    b.new_frame("Vertex colour (sRGB bytes): A = width, B = push; face map B = face width (old face map faces)",
-                rows=6, color=(0.22, 0.15, 0.2))
+    b.new_frame("Vertex Colour", rows=6, color=(0.22, 0.15, 0.2))
     vc = b.new("ShaderNodeVertexColor", "Vertex colour Col", layer_name="Col")
     _, _, cb = b.sep(vc.outputs["Color"])
     va = vc.outputs["Alpha"]
@@ -1230,8 +1372,7 @@ def outline_group():
                     "Face map (width mask)")
     fmb = b.sep(fm["Color"], "face map B")[2]
     fmask = b.mixf(G["Use Face Map Width"], 1.0, fmb, "face map width")
-    b.new_frame("w = scale x _OutlineWidth x _OutlineCorrectionWidth x vc.a x 0.414 x addon scale; push = view ray x "
-                "_MaxOutlineZOffset x .01 x (B < .5 block ? vc.b - .5 : 1)", rows=9, color=(0.25, 0.15, 0.12), colw=260)
+    b.new_frame("Offset", rows=9, color=(0.25, 0.15, 0.12), colw=260)
     corr = b.attr("gi_outline_correction", label="_OutlineCorrectionWidth (game 1.43)").outputs["Factor"]
     usr = b.attr("gi_outline_scale", label="addon outline width (1 = game)").outputs["Factor"]
     w = b.m("MULTIPLY", b.m("MULTIPLY", sc, G["Outline Width"]), b.m("MULTIPLY", corr, usr))
@@ -1249,10 +1390,27 @@ def outline_group():
     b.put(vd.inputs["Vector"], off)
     b.put(vd.inputs["Midlevel"], 0.0)
     b.put(vd.inputs["Scale"], 1.0)
-    g.links.new(vd.outputs[0], go.inputs["Displacement"])
-    b.new_frame("Colour per material ID (lightmap A, only IDs with _UseMaterialN): lerp(_OutlineColorN x _ColorN, "
-                ".2 x albedo, _OutLineIntensityN); no IDs on: _OutlineColor (or vertex colour)", rows=9,
-                color=(0.25, 0.2, 0.15), colw=260)
+    b.link(vd.outputs[0], go.inputs["Displacement"])
+    b.link(n, go.inputs["Normal"])
+    finish(g, go, b)
+
+
+def outline_color_group():
+    g, gi, go, b = start("GI Outline Color")
+    sock(g, "Main Tex", IN, C, (0.8, 0.8, 0.8))
+    sock(g, "LightMap Alpha", IN, F, 0.0)
+    sock(g, "Normal", IN, V)
+    sock(g, "Hide Back Surface", IN, BO, False)
+    for n_, t, d in OUTLINE:
+        if n_ not in OUTLINE_HULL:
+            sock(g, n_, IN, SOCK[t], d)
+    sock(g, "Shader", OUT, S)
+    G = gi.outputs
+    b.new_frame("Inputs", rows=3, color=(0.2, 0.2, 0.2))
+    vc = b.new("ShaderNodeVertexColor", "Vertex colour Col", layer_name="Col")
+    geo = b.new("ShaderNodeNewGeometry")
+    n = G["Normal"]
+    b.new_frame("Colour per ID", rows=9, color=(0.25, 0.2, 0.15), colw=260)
     P = {"Use Material %d" % k2: G["Use Material %d" % k2] for k2 in range(2, 6)}
     ids = material_id(b, G["LightMap Alpha"], P)
     idx = b.m("SUBTRACT", ids, 1.0, label="index 0..4")
@@ -1265,8 +1423,7 @@ def outline_group():
     base = b.mixc(anyid, plain, oc, "IDs on")
     inten = b.mixf(anyid, G["Outline Intensity 1"], it)
     col = b.mixc(inten, base, b.v("SCALE", G["Main Tex"], scale=0.2), "lerp to .2 albedo")
-    b.new_frame("Deferred character pass (same colour in lit and shadow targets): c x lerp(1, light, ratio) + "
-                "c x ambient x env, per light", rows=7, color=(0.2, 0.22, 0.12), colw=260)
+    b.new_frame("Deferred Pass", rows=7, color=(0.2, 0.22, 0.12), colw=260)
     inf = b.new("ShaderNodeLightInfo")
     ratio = light_attr(b, "gi_main_light_ratio", 0.3)
     tint = b.mixc(ratio, WHITE, inf.outputs["Color"], "lerp(1, light colour, ratio)")
@@ -1274,10 +1431,41 @@ def outline_group():
     amb = b.attr("gi_ambient", "VIEW_LAYER")
     lit = b.v("ADD", b.v("MULTIPLY", col, tint), b.v("SCALE", b.v("MULTIPLY", col, amb.outputs["Color"]), scale=env))
     acc = b.new("ShaderNodeLightAccumulation")
-    g.links.new(lit, acc.inputs["Diffuse Light"])
+    b.link(lit, acc.inputs["Diffuse Light"])
     b.put(acc.inputs["Diffuse Color"], WHITE)
     b.put(acc.inputs["Glossy Color"], WHITE)
-    g.links.new(acc.outputs[0], go.inputs["Shader"])
+    b.new_frame("Hide Back Surface", rows=6, color=(0.22, 0.15, 0.2), colw=260)
+    nv = b.v("DOT_PRODUCT", n, geo.outputs["Incoming"], label="N.V (smoothed outline normal)")
+    keep = b.switch("FLOAT", G["Hide Back Surface"], 1.0, b.m("GREATER_THAN", nv, -0.4), "Hide Back Surface")
+    tr = b.new("ShaderNodeBsdfTransparent")
+    mx = b.new("ShaderNodeMixShader")
+    b.put(mx.inputs[0], keep)
+    b.link(tr.outputs[0], mx.inputs[1])
+    b.link(acc.outputs[0], mx.inputs[2])
+    b.link(mx.outputs[0], go.inputs["Shader"])
+    finish(g, go, b)
+
+
+def outline_group():
+    g, gi, go, b = start("GI Outline")
+    sock(g, "Main Tex", IN, C, (0.8, 0.8, 0.8))
+    sock(g, "LightMap Alpha", IN, F, 0.0)
+    sock(g, "Face Map", IN, CL)
+    sock(g, "Hide Back Surface", IN, BO, False)
+    for n, t, d in OUTLINE:
+        sock(g, n, IN, SOCK[t], d)
+    sock(g, "Shader", OUT, S)
+    sock(g, "Displacement", OUT, V)
+    G = gi.outputs
+    b.new_frame("Hull", rows=2, color=(0.15, 0.2, 0.25))
+    hull = b.group("GI Outline Hull")
+    wire(b, hull, G)
+    b.new_frame("Colour", rows=2, color=(0.25, 0.2, 0.15))
+    col = b.group("GI Outline Color")
+    b.link(hull.outputs["Normal"], col.inputs["Normal"])
+    wire(b, col, G)
+    b.link(hull.outputs["Displacement"], go.inputs["Displacement"])
+    b.link(col.outputs["Shader"], go.inputs["Shader"])
     finish(g, go, b)
 
 
@@ -1300,13 +1488,13 @@ def unlit_group():
               scale=b.m("MULTIPLY", G["Custom Emission Strength"], G["Custom Emission Mask"]), label="custom emission")
     cem = b.switch("RGBA", G["Custom Emission"], (0.0, 0.0, 0.0, 1.0), cem, "Custom Emission")
     em = b.new("ShaderNodeEmission")
-    g.links.new(b.v("ADD", G["Color"], cem), em.inputs["Color"])
+    b.link(b.v("ADD", G["Color"], cem), em.inputs["Color"])
     tr = b.new("ShaderNodeBsdfTransparent")
     mix = b.new("ShaderNodeMixShader")
     b.put(mix.inputs[0], b.switch("FLOAT", G["Transparent"], 1.0, G["Alpha"], "Transparent"))
-    g.links.new(tr.outputs[0], mix.inputs[1])
-    g.links.new(em.outputs[0], mix.inputs[2])
-    g.links.new(mix.outputs[0], go.inputs["Shader"])
+    b.link(tr.outputs[0], mix.inputs[1])
+    b.link(em.outputs[0], mix.inputs[2])
+    b.link(mix.outputs[0], go.inputs["Shader"])
     finish(g, go, b)
 
 
@@ -1320,11 +1508,16 @@ face_group()
 specular_group()
 metal_group()
 combine_group()
+expression_layer_group()
 expression_group()
 see_through_group()
 hair_shadow_group()
+eye_iris_group()
+eye_rings_group()
+eye_finish_group()
 eye_uber_group()
-rim_group()
-character_group()
+outline_hull_group()
+outline_color_group()
 outline_group()
+character_group()
 result = {g.name: len(g.nodes) for g in bpy.data.node_groups if g.name.startswith("GI ")}

@@ -7,9 +7,10 @@ KEYS = ("zzz_outline_tan", "zzz_outline_ortho", "zzz_outline_ortho_h")
 
 def from_projection(p, persp):
     k = abs(p[1][1]) or 1.0
+    aspect = k / (abs(p[0][0]) or 1.0)
     if persp:
-        return {"zzz_outline_tan": 1.0 / k, "zzz_outline_ortho": 0.0}
-    return {"zzz_outline_ortho": 1.0, "zzz_outline_ortho_h": 1.0 / k}
+        return {"zzz_outline_tan": 1.0 / k, "zzz_outline_ortho": 0.0, "zzz_view_aspect": aspect}
+    return {"zzz_outline_ortho": 1.0, "zzz_outline_ortho_h": 1.0 / k, "zzz_view_aspect": aspect}
 
 
 def viewport_values():
@@ -146,11 +147,133 @@ def _tick():
     return INTERVAL
 
 
+def _speed_curve(root):
+    ad = root.animation_data
+    if not ad or not ad.action:
+        return None
+    try:
+        from bpy_extras import anim_utils
+        cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+    except Exception:
+        return None
+    return next((f for f in (cb.fcurves if cb else ()) if f.data_path == "hjt_fx.speed"), None)
+
+
+def _integral(fc, f):
+    sign = 1.0 if f >= 0 else -1.0
+    a = abs(f)
+    n = int(a)
+    s = lambda x: max(0.0, fc.evaluate(sign * x))
+    total = sum((s(i) + s(i + 1)) * 0.5 for i in range(n))
+    total += (a - n) * (s(n) + s(a)) * 0.5
+    return sign * total
+
+
+def fx_clock(scene):
+    fps = scene.render.fps / (scene.render.fps_base or 1.0)
+    f = scene.frame_current + scene.frame_subframe
+    for col in bpy.data.collections:
+        root = bpy.data.objects.get(col.get("zzz_fx_root", "")) if col.get("zzz_fx_root") else None
+        if not root or not root.get("zzz_fx_wired"):
+            continue
+        fc = _speed_curve(root)
+        off = (_integral(fc, f) - f * max(0.0, fc.evaluate(f))) / fps if fc else 0.0
+        for o in col.all_objects:
+            if o.type == "MESH" and abs(float(o.get("zzz_fx_time_offset", 0.0)) - off) > 1e-6:
+                o["zzz_fx_time_offset"] = off
+                o.update_tag()
+
+
+@persistent
+def _frame_pre(scene, *args):
+    try:
+        fx_clock(scene)
+    except Exception:
+        pass
+
+
+PASS = "ZZZ See Through Pass"
+FACE_VL = "ZZZ See Through"
+KEEP = ("ZZZ Lighting",)
+
+
+def _stencil_mat(m):
+    if not m or not m.node_tree:
+        return False
+    return any(n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard"
+               and "See Through Stencil" in n.inputs and n.inputs["See Through Stencil"].default_value
+               for n in m.node_tree.nodes)
+
+
+def exact_layer(scene):
+    fvl = scene.view_layers.get(FACE_VL)
+    if fvl is None:
+        return 0
+    on = int(scene.get("zzz_st_mode", 0)) == 1
+    if fvl.use != on:
+        fvl.use = on
+    if not on:
+        return 0
+    pc = bpy.data.collections.get(PASS)
+    if pc is None:
+        pc = bpy.data.collections.new(PASS)
+    if pc.name not in scene.collection.children:
+        scene.collection.children.link(pc)
+    cache = {}
+    want = set()
+    for o in scene.objects:
+        if o.type != "MESH" or o.get("zzz_outline_of") or o.hide_render:
+            continue
+        for m in o.data.materials:
+            if m and m.name not in cache:
+                cache[m.name] = _stencil_mat(m)
+            if m and cache[m.name]:
+                want.add(o)
+                break
+    for o in list(pc.objects):
+        if o not in want:
+            pc.objects.unlink(o)
+    for o in want:
+        if o.name not in pc.objects:
+            pc.objects.link(o)
+    for lc in fvl.layer_collection.children:
+        ex = lc.collection.name not in (PASS,) + KEEP
+        if lc.exclude != ex:
+            lc.exclude = ex
+    for vl in scene.view_layers:
+        if vl == fvl:
+            continue
+        for lc in vl.layer_collection.children:
+            if lc.collection.name == PASS and not lc.exclude:
+                lc.exclude = True
+    return len(want)
+
+
+def _exact_flag(scene, value):
+    for vl in scene.view_layers:
+        if float(vl.get("zzz_st_exact", 0.0)) != value:
+            vl["zzz_st_exact"] = value
+
+
 @persistent
 def _render_pre(scene, *args):
+    try:
+        if int(scene.get("zzz_st_mode", 0)) == 1:
+            exact_layer(scene)
+            _exact_flag(scene, 1.0)
+    except Exception:
+        pass
     if not scene.camera or "zzz_outline_tan" not in scene.keys():
         return
     write(scene, camera_values(scene))
+
+
+@persistent
+def _render_done(scene, *args):
+    try:
+        _exact_flag(scene, 0.0)
+    except Exception:
+        pass
 
 
 def register_extra():
@@ -158,11 +281,18 @@ def register_extra():
         bpy.app.timers.register(_tick, first_interval=INTERVAL, persistent=True)
     if _render_pre not in bpy.app.handlers.render_pre:
         bpy.app.handlers.render_pre.append(_render_pre)
+    if _frame_pre not in bpy.app.handlers.frame_change_pre:
+        bpy.app.handlers.frame_change_pre.append(_frame_pre)
+    for lst in (bpy.app.handlers.render_complete, bpy.app.handlers.render_cancel):
+        if _render_done not in lst:
+            lst.append(_render_done)
 
 
 def unregister_extra():
     if bpy.app.timers.is_registered(_tick):
         bpy.app.timers.unregister(_tick)
-    for h in list(bpy.app.handlers.render_pre):
-        if getattr(h, "__name__", "") == "_render_pre" and getattr(h, "__module__", "").endswith("view_sync"):
-            bpy.app.handlers.render_pre.remove(h)
+    for lst, name in ((bpy.app.handlers.render_pre, "_render_pre"), (bpy.app.handlers.frame_change_pre, "_frame_pre"),
+                      (bpy.app.handlers.render_complete, "_render_done"), (bpy.app.handlers.render_cancel, "_render_done")):
+        for h in list(lst):
+            if getattr(h, "__name__", "") == name and getattr(h, "__module__", "").endswith("view_sync"):
+                lst.remove(h)

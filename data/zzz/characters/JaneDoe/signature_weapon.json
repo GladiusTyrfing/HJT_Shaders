@@ -1,0 +1,53 @@
+{
+ "agent": "JaneDoe",
+ "model": "Avatar_Female_Size03_JaneDoe",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_JaneDoe_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "JaneDoe_Hair",
+   "tex": "Eff_Mask_120",
+   "mask": "Eff_Mask_001_ZJ_44",
+   "color": [
+    5.6569,
+    2.2509,
+    1.5697
+   ],
+   "color2": [
+    0.8585,
+    0.2835,
+    0.6405
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    -0.02
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

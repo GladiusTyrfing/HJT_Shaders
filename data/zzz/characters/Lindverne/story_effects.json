@@ -1,0 +1,15 @@
+{
+ "agent": "Lindverne",
+ "source": "Runtime Material Track clips in story Effect_Timelines",
+ "slots_decoded": false,
+ "effects": [
+  {
+   "timeline": "TL_C34_08B_Effect_Timeline",
+   "scene": "3.4 story scene",
+   "renderer": "Lindverne_Body",
+   "mask": "Eff_Mask_2830_WC_01",
+   "noise": "Eff_Noise_236_LYF_01",
+   "applied_as": "mask R + scrolling noise"
+  }
+ ]
+}

@@ -6,7 +6,7 @@ import re
 
 AGENT = globals().get("AGENT", "Ellen")
 FORCE = bool(globals().get("FORCE", False))
-BUILD_KEY = globals().get("BUILD_KEY", "") + "g2"
+BUILD_KEY = globals().get("BUILD_KEY", "") + "g3"
 ROOT = MODEL_DIR
 MATS = os.path.join(ROOT, "Materials")
 pngs = {}
@@ -72,44 +72,198 @@ def dye_colors(sp, cid):
     return out
 
 
+MAT_OBJS = {}
+for _o in bpy.data.collections[AGENT].all_objects if AGENT in bpy.data.collections else ():
+    if _o.type == "MESH":
+        for _m in _o.data.materials:
+            if _m:
+                MAT_OBJS.setdefault(_m.name, set()).add(_o.name.lower())
+
+
 def signature_for(name):
-    base = mat_base(name)
-    return next((o for o in SIG_DATA.get("material_overrides", []) if o.get("renderer") and o["renderer"] in base), None)
+    names = [mat_base(name).lower()] + sorted(MAT_OBJS.get(name, ()))
+    out = {}
+    for o in SIG_DATA.get("material_overrides", []):
+        r = (o.get("renderer") or "").lower()
+        if r and any(r in n for n in names):
+            out.setdefault(o.get("layer", "secondary"), o)
+    return out
 
 
-def build_glow(t, g, b, ov):
-    timg = load_image(ov["tex"], "sRGB") if ov.get("tex") else None
-    mimg = load_image(ov["mask"], "Non-Color") if ov.get("mask") else None
-    b.new_frame("W-Engine Glow", rows=3, color=(0.25, 0.2, 0.12), colw=320)
-    ci, cc = b.closure([("Tex UV", "VECTOR"), ("Mask UV", "VECTOR")], [("Tex", "RGBA"), ("Mask", "RGBA")], "W-Engine glow")
-    cc.inputs["Tex"].default_value = (1.0, 1.0, 1.0, 1.0)
-    cc.inputs["Mask"].default_value = (1.0, 1.0, 1.0, 1.0)
-    for img, uv, out, label in ((timg, "Tex UV", "Tex", "Glow texture"), (mimg, "Mask UV", "Mask", "Glow mask")):
+def _col4(c, d):
+    c = c if c is not None else d
+    if isinstance(c, dict):
+        c = (c.get("r", 1.0), c.get("g", 1.0), c.get("b", 1.0))
+    return (float(c[0]), float(c[1]), float(c[2]), 1.0)
+
+
+def _vec4(v, d):
+    if isinstance(v, dict):
+        v = (v.get("r", v.get("x", 0.0)), v.get("g", v.get("y", 0.0)), v.get("b", v.get("z", 0.0)), v.get("a", v.get("w", 0.0)))
+    v = list(v) if v is not None else list(d)
+    return [float(x) for x in (v + [0.0] * 4)[:4]]
+
+
+def _maps(t, b, label, slots):
+    ins = [(uv, "VECTOR") for uv, _, _, _ in slots]
+    outs = []
+    for _, out, _, alpha in slots:
+        outs.append((out, "RGBA"))
+        if alpha:
+            outs.append((out + " Alpha", "FLOAT"))
+    ci, cc = b.closure(ins, outs, label)
+    for uv, out, (img, default), alpha in slots:
+        cc.inputs[out].default_value = default
+        if alpha:
+            cc.inputs[out + " Alpha"].default_value = default[3]
         if img:
-            n = b.new("ShaderNodeTexImage", label, image=img, interpolation="Linear", extension="REPEAT")
+            n = b.new("ShaderNodeTexImage", label + " " + out.lower(), image=img, interpolation="Linear", extension="REPEAT")
             t.links.new(ci.outputs[uv], n.inputs[0])
             t.links.new(n.outputs["Color"], cc.inputs[out])
-    t.links.new(cc.outputs[0], g.inputs["Glow Maps"])
-    c = ov.get("color", (1.0, 1.0, 1.0))
-    g.inputs["Glow Color"].default_value = (c[0], c[1], c[2], 1.0)
-    c = ov.get("color2", (0.0, 0.0, 0.0))
-    g.inputs["Glow Color 2"].default_value = (c[0], c[1], c[2], 1.0)
-    for sock_name, key in (("Glow Two Colors", "two_colors"), ("Glow Tex RGB", "tex_rgb"), ("Glow UV2", "uv2"),
-                           ("Glow Mask Follows Tex UV", "mask_follows_tex_uv"), ("Glow Multiply Albedo", "multiply_albedo")):
-        if key in ov:
-            g.inputs[sock_name].default_value = bool(ov[key])
+            if alpha:
+                t.links.new(n.outputs["Alpha"], cc.inputs[out + " Alpha"])
+    return cc.outputs[0]
+
+
+def _st(g, pre, st):
+    if st:
+        g.inputs[pre + " Scale"].default_value = (st[0], st[1], 0.0)
+        g.inputs[pre + " Offset"].default_value = (st[2], st[3], 0.0)
+
+
+def _glow_secondary(t, g, b, ov, fl, co):
+    white = (1.0, 1.0, 1.0, 1.0)
+    timg = load_image(ov["tex"], "sRGB") if ov.get("tex") else None
+    mimg = load_image(ov["mask"], "sRGB") if ov.get("mask") else None
+    t.links.new(_maps(t, b, "W-Engine glow", [("Tex UV", "Tex", (timg, white), False), ("Mask UV", "Mask", (mimg, white), False)]),
+                g.inputs["Glow Maps"])
+    g.inputs["Glow Color"].default_value = _col4(ov.get("color"), (1.0, 1.0, 1.0))
+    g.inputs["Glow Color 2"].default_value = _col4(ov.get("color2"), co.get("_MatCapColorTintFx") or (1.0, 1.0, 1.0))
+    two = ov.get("two_colors")
+    g.inputs["Glow Two Colors"].default_value = bool(two if two is not None else fl.get("_MatCapUSpeedFx", 0.0) > 0.5)
+    follow = ov.get("mask_follows_tex_uv")
+    g.inputs["Glow Mask Follows Tex UV"].default_value = bool(follow if follow is not None else fl.get("_MatCapBumpScaleFx", 1.0) > 0.5)
+    g.inputs["Glow Mask UV2"].default_value = not bool(ov.get("uv2"))
+    g.inputs["Glow Tex RGB"].default_value = bool(ov.get("tex_rgb"))
+    g.inputs["Glow UV2"].default_value = bool(ov.get("uv2"))
+    g.inputs["Glow Multiply Albedo"].default_value = bool(ov.get("multiply_albedo"))
     g.inputs["Glow Mask Channel"].default_value = int(ov.get("mask_channel", 0))
-    for pre, key in (("Glow Tex", "tex_st"), ("Glow Mask", "mask_st")):
-        st = ov.get(key)
-        if st:
-            g.inputs[pre + " Scale"].default_value = (st[0], st[1], 0.0)
-            g.inputs[pre + " Offset"].default_value = (st[2], st[3], 0.0)
+    g.inputs["Glow Blend Mode"].default_value = int(ov.get("blend_mode", 0 if ov.get("additive", True) else 2))
+    _st(g, "Glow Tex", ov.get("tex_st"))
+    _st(g, "Glow Mask", ov.get("mask_st"))
     for sock_name, key in (("Glow Tex Speed", "tex_speed"), ("Glow Mask Speed", "mask_speed")):
         sp = ov.get(key)
         if sp:
             g.inputs[sock_name].default_value = (sp[0], sp[1], 0.0)
-    g.inputs["W-Engine Glow"].default_value = bool(bpy.data.collections[AGENT].get("zzz_wengine_on", 0))
     return bool(mimg)
+
+
+def _glow_special(t, g, b, ov, fl, co):
+    white = (1.0, 1.0, 1.0, 1.0)
+    timg = load_image(ov["tex"], "sRGB") if ov.get("tex") else None
+    mimg = load_image(ov["mask"], "sRGB") if ov.get("mask") else None
+    t.links.new(_maps(t, b, "W-Engine glow B", [("Tex UV", "Tex", (timg, white), False), ("Mask UV", "Mask", (mimg, white), False)]),
+                g.inputs["Glow B Maps"])
+    m1 = _vec4(ov.get("merge1"), _vec4(co.get("_SpecialWeaponMergeParam01"), (0.0, 0.0, 1.0, 0.0)))
+    m2 = _vec4(ov.get("merge2"), _vec4(co.get("_SpecialWeaponMergeParam02"), (0.0, 0.0, 0.0, 0.0)))
+    sp = _vec4(ov.get("speed"), _vec4(co.get("_SpecialWeaponEmissionTexSpeed"), (0.0, 0.0, 0.0, 0.0)))
+    g.inputs["Glow B"].default_value = True
+    g.inputs["Glow B Color"].default_value = _col4(ov.get("color"), (1.0, 1.0, 1.0))
+    g.inputs["Glow B Color 2"].default_value = _col4(ov.get("color2"), co.get("_SpecialWeaponEmissionColor2") or (1.0, 1.0, 1.0))
+    g.inputs["Glow B UV2"].default_value = m1[0] > 0.5
+    g.inputs["Glow B Tex RGB"].default_value = m1[1] >= 0.5
+    g.inputs["Glow B Multiply Albedo"].default_value = m1[2] > 0.5
+    g.inputs["Glow B Mask Channel"].default_value = int(round(m1[3]))
+    g.inputs["Glow B Mask UV2"].default_value = m2[0] > 0.5
+    g.inputs["Glow B Two Colors"].default_value = m2[1] > 0.5
+    g.inputs["Glow B Blend Mode"].default_value = int(round(m2[3]))
+    _st(g, "Glow B Tex", ov.get("tex_st"))
+    _st(g, "Glow B Mask", ov.get("mask_st"))
+    g.inputs["Glow B Tex Speed"].default_value = (sp[0], sp[1], 0.0)
+    g.inputs["Glow B Mask Speed"].default_value = (sp[2], sp[3], 0.0)
+    return bool(mimg or timg)
+
+
+def _glow_screen(t, g, b, ov, fl, co):
+    timg = load_image(ov["tex"], "sRGB") if ov.get("tex") else None
+    mimg = load_image(ov["mask"], "sRGB") if ov.get("mask") else None
+    t.links.new(_maps(t, b, "W-Engine screen", [("Tex UV", "Tex", (timg, (0.5, 0.5, 0.5, 0.5)), True),
+                                                ("Mask UV", "Mask", (mimg, (1.0, 1.0, 1.0, 1.0)), False)]),
+                g.inputs["Screen Maps"])
+    g.inputs["Screen Image"].default_value = True
+    g.inputs["Screen Color"].default_value = _col4(ov.get("color"), (1.0, 1.0, 1.0))
+    g.inputs["Screen Color Alpha"].default_value = float(ov.get("alpha", 1.0))
+    mul = ov.get("multiply")
+    g.inputs["Screen Multiply"].default_value = bool(mul if mul is not None else fl.get("_MultiplySrcColor", 0.0) > 0.5)
+    muv = ov.get("mask_uv2")
+    g.inputs["Screen Mask UV2"].default_value = bool(muv if muv is not None else fl.get("_ScreenMaskUV", 0.0) > 0.5)
+    _st(g, "Screen Tex", ov.get("tex_st"))
+    _st(g, "Screen Mask", ov.get("mask_st"))
+    mv = _vec4(ov.get("uv_move"), _vec4(co.get("_ScreenImageUvMove"), (0.0, 0.0, 0.0, 0.0)))
+    g.inputs["Screen UV Move"].default_value = (mv[0], mv[1], 0.0)
+    ss = ov.get("screen_scale")
+    g.inputs["Screen Scale"].default_value = bool(ss if ss is not None else fl.get("_ScreenScale", 0.0) > 0.5)
+    bl = ov.get("blink")
+    g.inputs["Screen Blink"].default_value = bool(bl if bl is not None else fl.get("_Blink", 0.0) > 0.5)
+    g.inputs["Screen Blink Frequency"].default_value = float(ov.get("blink_frequency", fl.get("_BlinkFrequency", 1.0)))
+    bo = _vec4(ov.get("blink_opacity"), _vec4(co.get("_BlinkOpacity"), (0.0, 1.0, 0.0, 0.0)))
+    g.inputs["Screen Blink Min"].default_value = bo[0]
+    g.inputs["Screen Blink Max"].default_value = bo[1]
+    return True
+
+
+def _tex(tx, slot):
+    ent = tx.get(slot) or {}
+    t = ent.get("m_Texture") or {}
+    if t.get("IsNull") or not t.get("Name"):
+        return None, [1.0, 1.0, 0.0, 0.0]
+    s = ent.get("m_Scale") or {}
+    o = ent.get("m_Offset") or {}
+    return t["Name"], [float(s.get("X", 1.0)), float(s.get("Y", 1.0)), float(o.get("X", 0.0)), float(o.get("Y", 0.0))]
+
+
+def material_layers(fl, co, tx):
+    out = {}
+    if fl.get("_SecondaryEmission", 0.0) >= 0.5:
+        t, tst = _tex(tx, "_SecondaryEmissionTex")
+        m, mst = _tex(tx, "_SecondaryEmissionMaskTex")
+        sp = _vec4(co.get("_SecondaryEmissionTexSpeed"), (0.0, 0.0, 0.0, 0.0))
+        out["secondary"] = {"tex": t, "mask": m, "tex_st": tst, "mask_st": mst, "always": True,
+                            "color": _col4(co.get("_SecondaryEmissionColor"), (1.0, 1.0, 1.0))[:3],
+                            "tex_rgb": fl.get("_SecondaryEmissionChannel", 0.0) >= 0.5,
+                            "mask_channel": int(fl.get("_SecondaryEmissionMaskChannel", 0.0)),
+                            "uv2": fl.get("_SecondaryEmissionUseUV2", 0.0) > 0.5,
+                            "multiply_albedo": fl.get("_MultiplyAlbedo", 1.0) > 0.5,
+                            "blend_mode": int(round(fl.get("_MatCapFX", 0.0))), "tex_speed": sp[:2], "mask_speed": sp[2:]}
+    if fl.get("_SpecialWeaponEmission", 0.0) >= 0.5:
+        t, tst = _tex(tx, "_SpecialWeaponEmissionTex")
+        m, mst = _tex(tx, "_SpecialWeaponEmissionMaskTex")
+        out["special"] = {"tex": t, "mask": m, "tex_st": tst, "mask_st": mst, "always": True,
+                          "color": _col4(co.get("_SpecialWeaponEmissionColor"), (1.0, 1.0, 1.0))[:3]}
+    if fl.get("_ScreenImage", 0.0) >= 0.5:
+        t, tst = _tex(tx, "_ScreenTex")
+        m, mst = _tex(tx, "_ScreenMask")
+        c = co.get("_ScreenColor") or {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0}
+        out["screen"] = {"tex": t, "mask": m, "tex_st": tst, "mask_st": mst, "always": True,
+                         "color": _col4(c, (1.0, 1.0, 1.0))[:3], "alpha": float(c.get("a", 1.0)) if isinstance(c, dict) else 1.0}
+    return out
+
+
+GLOW_LAYERS = (("secondary", "W-Engine Glow", _glow_secondary, "Glow Always"),
+               ("special", "W-Engine Glow B", _glow_special, "Glow B Always"),
+               ("screen", "W-Engine Screen Image", _glow_screen, "Screen Always"))
+
+
+def build_glow(t, g, b, ovs, fl, co):
+    for key, frame, fn, always in GLOW_LAYERS:
+        ov = ovs.get(key)
+        if not ov:
+            continue
+        b.new_frame(frame if not ov.get("always") else frame.replace("W-Engine", "Material"), rows=3, color=(0.25, 0.2, 0.12), colw=320)
+        fn(t, g, b, ov, fl, co)
+        g.inputs[always].default_value = bool(ov.get("always"))
+    g.inputs["W-Engine Glow"].default_value = bool(bpy.data.collections[AGENT].get("zzz_wengine_on", 0))
+    return True
 
 PER = {"Shallow Color": "_ShallowColor", "Shadow Color": "_ShadowColor", "Albedo Smoothness": "_AlbedoSmoothness",
        "Specular Color": "_SpecularColor", "Toon Specular": "_ToonSpecular", "Specular Range": "_SpecularRange",
@@ -322,12 +476,13 @@ def build(mat, js):
             g.inputs["Nose Line"].default_value = True
             g.inputs["Nose Line Hori"].default_value = fl.get("_NoseLineHoriDisp", 0.92)
             g.inputs["Nose Line LookDown"].default_value = fl.get("_NoseLineLkDnDisp", 0.62)
+    g.inputs["See Through Stencil"].default_value = face_part(mat.name) == "brows"
     if is_eye:
         g.inputs["Eye"].default_value = True
         if "Albedo" in imgs:
             t.links.new(imgs["Albedo"].outputs["Alpha"], g.inputs["Albedo Alpha"])
         ent = tx.get("_EyeColorMap")
-        img = load_image(ent["m_Texture"]["Name"], "sRGB") if ent and not ent["m_Texture"]["IsNull"] else None
+        img = load_image(ent["m_Texture"]["Name"], "Non-Color") if ent and not ent["m_Texture"]["IsNull"] else None
         if img:
             b.new_frame("Eye Palette", rows=3, color=(0.22, 0.15, 0.2), colw=320)
             ci, cc = b.closure([("UV", "VECTOR")], [("Color", "RGBA"), ("Alpha", "FLOAT")], "Eye palette")
@@ -387,10 +542,13 @@ def build(mat, js):
         g.inputs["MatCap"].default_value = True
     elif fl.get("_MatCap", 0.0) > 0.5:
         g.inputs["MatCap"].default_value = True
-    ov = signature_for(mat.name)
-    if ov:
-        build_glow(t, g, b, ov)
-        mat["zzz_wengine"] = ov.get("tag", "")
+    sig = signature_for(mat.name)
+    base = material_layers(fl, co, tx)
+    ovs = dict(base, **sig)
+    if ovs:
+        build_glow(t, g, b, ovs, fl, co)
+    if sig:
+        mat["zzz_wengine"] = ",".join(sorted(sig))
     elif "zzz_wengine" in mat.keys():
         del mat["zzz_wengine"]
     restore_custom(t, g, custom, b)

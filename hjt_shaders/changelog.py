@@ -53,12 +53,58 @@ def unseen():
     return ents[:3]
 
 
-def _lines(layout, text, icon):
-    parts = textwrap.wrap(text, WRAP) or [""]
+IMAGES = os.path.join(HERE, "whatsnew")
+WRAP_IMG = 50
+_PC = {"pc": None}
+
+
+def _image(name):
+    path = os.path.join(IMAGES, name)
+    if not name or not os.path.isfile(path):
+        return 0
+    if _PC["pc"] is None:
+        import bpy.utils.previews
+        _PC["pc"] = bpy.utils.previews.new()
+    pc = _PC["pc"]
+    if name not in pc:
+        pc.load(name, path, "IMAGE")
+    return pc[name].icon_id
+
+
+def _images_for(e, text):
+    low = text.lower()
+    out = []
+    for it in e.get("images", []):
+        if isinstance(it, dict) and it.get("match") and it["match"].lower() in low:
+            ic = _image(it.get("file", ""))
+            if ic:
+                out.append(ic)
+    return out
+
+
+def _lines(layout, text, icon, wrap=WRAP):
+    parts = textwrap.wrap(text, wrap) or [""]
     col = layout.column(align=True)
     col.label(text=parts[0], icon=icon)
     for p in parts[1:]:
         col.label(text=p, icon="BLANK1")
+
+
+def _item(layout, e, text, icon):
+    imgs = _images_for(e, text)
+    if not imgs:
+        _lines(layout, text, icon)
+        return
+    if len(imgs) == 1:
+        sp = layout.split(factor=0.66)
+        _lines(sp, text, icon, WRAP_IMG)
+        sp.template_icon(icon_value=imgs[0], scale=8.0)
+        return
+    _lines(layout, text, icon)
+    row = layout.row()
+    row.label(text="", icon="BLANK1")
+    for ic in imgs:
+        row.template_icon(icon_value=ic, scale=8.0)
 
 
 def draw_entry(layout, e):
@@ -68,11 +114,41 @@ def draw_entry(layout, e):
     if e.get("fixed"):
         box.label(text="Fixed")
         for t in e["fixed"]:
-            _lines(box, t, "CHECKMARK")
+            _item(box, e, t, "CHECKMARK")
     if e.get("new"):
         box.label(text="New")
         for t in e["new"]:
-            _lines(box, t, "ADD")
+            _item(box, e, t, "ADD")
+
+
+def as_text(ents):
+    out = []
+    for e in ents:
+        title = e.get("title") or e.get("id", "")
+        out.append(("HJT_Shaders %s %s" % (title, e.get("date", ""))).strip())
+        for key, head in (("fixed", "Fixed"), ("new", "New")):
+            if e.get(key):
+                out.append("")
+                out.append(head)
+                out.extend("- " + t for t in e[key])
+        out.append("")
+    return "\n".join(out).strip() + "\n"
+
+
+class HJT_OT_copy_whats_new(bpy.types.Operator):
+    bl_idname = "hjt_shaders.copy_whats_new"
+    bl_label = "Copy What's New"
+    bl_description = "Copy these release notes as plain text, ready to paste anywhere"
+    show_all: bpy.props.BoolProperty(default=True, options={"SKIP_SAVE"})
+
+    def execute(self, context):
+        ents = entries() if self.show_all else unseen()
+        if not ents:
+            self.report({"WARNING"}, "No release notes to copy")
+            return {"CANCELLED"}
+        context.window_manager.clipboard = as_text(ents[:6])
+        self.report({"INFO"}, "Release notes copied")
+        return {"FINISHED"}
 
 
 def new_lines(remote):
@@ -85,7 +161,7 @@ def new_lines(remote):
         fixed = [t for t in e.get("fixed", []) if t not in old.get("fixed", [])]
         new = [t for t in e.get("new", []) if t not in old.get("new", [])]
         if fixed or new:
-            out.append(dict(e, fixed=fixed, new=new))
+            out.append(dict(e, fixed=fixed, new=new, images=e.get("images", [])))
     return out[:3]
 
 
@@ -104,7 +180,9 @@ class HJT_OT_whats_new(bpy.types.Operator):
         if not ents:
             layout.label(text="No release notes yet", icon="INFO")
             return
-        layout.label(text="HJT_Shaders: what's new", icon="INFO")
+        row = layout.row()
+        row.label(text="HJT_Shaders: what's new", icon="INFO")
+        row.operator("hjt_shaders.copy_whats_new", text="Copy", icon="COPYDOWN").show_all = self.show_all
         for e in ents[:6]:
             draw_entry(layout, e)
 
@@ -135,6 +213,7 @@ def _startup():
 
 
 def register():
+    bpy.utils.register_class(HJT_OT_copy_whats_new)
     bpy.utils.register_class(HJT_OT_whats_new)
     bpy.app.timers.register(_startup, first_interval=2.5)
 
@@ -143,3 +222,8 @@ def unregister():
     if bpy.app.timers.is_registered(_startup):
         bpy.app.timers.unregister(_startup)
     bpy.utils.unregister_class(HJT_OT_whats_new)
+    bpy.utils.unregister_class(HJT_OT_copy_whats_new)
+    if _PC["pc"] is not None:
+        import bpy.utils.previews
+        bpy.utils.previews.remove(_PC["pc"])
+        _PC["pc"] = None

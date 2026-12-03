@@ -1,14 +1,32 @@
 import bpy
 
-from . import core
+from . import core, icons
 
 CE = "Custom Emission"
 
 
-def section(layout, pid, sid, title, icon="NONE", closed=False):
+def section(layout, pid, sid, title, icon="NONE", closed=False, info="", card=False):
     head, body = layout.panel("gs_%s_%s" % (pid, sid), default_closed=closed)
-    head.label(text=title, icon=icon)
-    return body
+    ic = icons.get("sec_" + sid)
+    if ic:
+        head.label(text=title, icon_value=ic)
+    else:
+        head.label(text=title, icon=icon)
+    if info:
+        r = head.row()
+        r.alignment = "RIGHT"
+        r.enabled = False
+        r.label(text=info)
+    if body is None or not card:
+        return body
+    return body.box().column()
+
+
+def split_props(layout):
+    col = layout.column()
+    col.use_property_split = True
+    col.use_property_decorate = False
+    return col
 
 
 def material_node(m):
@@ -24,22 +42,130 @@ def ce_image(n):
     return None
 
 
+KINDS = (("agent", "Agents", "OUTLINER_OB_ARMATURE"), ("bangboo", "Bangboo", "GHOST_ENABLED"),
+         ("npc", "NPC", "USER"), ("monster", "Monsters", "MONKEY"), ("weapon", "Weapons", "MOD_SCREW"),
+         ("prop", "Props", "OBJECT_DATA"), ("other", "Other", "QUESTION"))
+
+
+def _char_rows(layout, cs, act, p):
+    col = layout.box().column(align=True)
+    for c in cs:
+        on = c == act
+        row = col.row(align=True)
+        vis = core.char_visible(c.name)
+        q = row.row(align=True)
+        q.emboss = "NONE"
+        q.operator("hjt_shaders.char_visible", text="", icon="HIDE_OFF" if vis else "HIDE_ON").name = c.name
+        n = row.row(align=True)
+        if not on:
+            n.emboss = "NONE"
+        op = n.operator(p.SHOW_OP, text=c.name, depress=on, icon="LAYER_ACTIVE" if on else "LAYER_USED")
+        op.name = c.name
+        q = row.row(align=True)
+        q.emboss = "NONE"
+        if not c.get("gs_model_dir"):
+            q.label(text="", icon="ERROR")
+        q.operator(p.REBUILD_OP, text="", icon="FILE_REFRESH").name = c.name
+        if hasattr(p, "char_kind"):
+            q.context_pointer_set("hjt_char", c)
+            q.menu("HJT_MT_char_kind", text="", icon="DOWNARROW_HLT")
+    if any(not c.get("gs_model_dir") for c in cs):
+        r = layout.row()
+        r.scale_y = 0.85
+        r.label(text="Marked: no model folder stored, Apply its folder once", icon="ERROR")
+
+
+def kind_icon(kid, fallback):
+    ic = icons.get("kind_" + kid)
+    return {"icon_value": ic} if ic else {"icon": fallback}
+
+
 def draw_characters(body, context, p):
     cs = p.characters()
     act = p.active(context)
     if not cs:
         body.label(text="None yet: pick a model folder and Apply", icon="INFO")
         return
-    col = body.column(align=True)
+    if not hasattr(p, "char_kind"):
+        _char_rows(body, cs, act, p)
+        return
+    groups = {}
     for c in cs:
-        row = col.row(align=True)
-        vis = core.char_visible(c.name)
-        row.operator("hjt_shaders.char_visible", text="", icon="HIDE_OFF" if vis else "HIDE_ON", depress=vis).name = c.name
-        op = row.operator(p.SHOW_OP, text=c.name, depress=(c == act), icon="RADIOBUT_ON" if c == act else "RADIOBUT_OFF")
+        groups.setdefault(p.char_kind(c), []).append(c)
+    present = [k for k in KINDS if groups.get(k[0])]
+    tab = context.scene.hjt_shaders.char_tab
+    if tab not in groups:
+        own = p.char_kind(act) if act else ""
+        tab = own if own in groups else present[0][0]
+    bar = body.row(align=True)
+    bar.scale_y = 1.35
+    for kid, title, icon in present:
+        op = bar.operator("hjt_shaders.char_tab", text=str(len(groups[kid])), depress=kid == tab, **kind_icon(kid, icon))
+        op.kind = kid
+    title, icon = next((t, i) for k, t, i in KINDS if k == tab)
+    head = body.row()
+    head.label(text=title, **kind_icon(tab, icon))
+    r = head.row()
+    r.alignment = "RIGHT"
+    r.enabled = False
+    r.label(text="%d of %d" % (len(groups[tab]), len(cs)))
+    _char_rows(body, groups[tab], act, p)
+
+
+class HJT_OT_char_tab(bpy.types.Operator):
+    bl_idname = "hjt_shaders.char_tab"
+    bl_label = "Show Group"
+    bl_options = {"INTERNAL"}
+    kind: bpy.props.StringProperty()
+
+    @classmethod
+    def description(cls, context, props):
+        title = next((t for k, t, i in KINDS if k == props.kind), props.kind)
+        return "Show the %s in the list" % title
+
+    def execute(self, context):
+        context.scene.hjt_shaders.char_tab = self.kind
+        return {"FINISHED"}
+
+
+class HJT_OT_char_kind(bpy.types.Operator):
+    bl_idname = "hjt_shaders.char_kind"
+    bl_label = "Move to Group"
+    bl_description = "Put this character in another group of the list (Auto = let the add-on decide from the model)"
+    bl_options = {"UNDO"}
+    name: bpy.props.StringProperty()
+    kind: bpy.props.StringProperty()
+
+    def execute(self, context):
+        c = bpy.data.collections.get(self.name)
+        if not c:
+            return {"CANCELLED"}
+        if self.kind:
+            c["gs_kind"] = self.kind
+        elif "gs_kind" in c.keys():
+            del c["gs_kind"]
+        return {"FINISHED"}
+
+
+class HJT_MT_char_kind(bpy.types.Menu):
+    bl_idname = "HJT_MT_char_kind"
+    bl_label = "Group"
+
+    def draw(self, context):
+        c = getattr(context, "hjt_char", None)
+        lay = self.layout
+        if c is None:
+            return
+        cur = c.get("gs_kind", "")
+        op = lay.operator("hjt_shaders.char_kind", text="Auto (from the model)", icon="CHECKBOX_HLT" if not cur else "CHECKBOX_DEHLT")
         op.name = c.name
-        row.operator(p.REBUILD_OP, text="", icon="FILE_REFRESH").name = c.name
-        if not c.get("gs_model_dir"):
-            col.label(text="No model folder stored: Apply its folder once", icon="INFO")
+        op.kind = ""
+        lay.separator()
+        for kid, title, icon in KINDS:
+            kw = {"icon": "CHECKBOX_HLT"} if cur == kid else kind_icon(kid, icon)
+            op = lay.operator("hjt_shaders.char_kind", text=title, **kw)
+            op.name = c.name
+            op.kind = kid
 
 
 def _owner(sun, owner):
@@ -62,18 +188,19 @@ def draw_light(body, context, p):
     row = body.row(align=True)
     row.label(text=sun.name, icon="LIGHT_SUN")
     row.operator("hjt_shaders.select_light", text="", icon="RESTRICT_SELECT_OFF").name = sun.name
-    col = body.column(align=True)
-    col.prop(sun, "rotation_euler", text="Rotation")
-    body.prop(sun.data, "color")
-    body.prop(sun.data, "energy", text="Strength")
+    sp = split_props(body.box())
+    sp.prop(sun, "rotation_euler", text="Rotation")
+    sp.separator(factor=0.5)
+    sp.prop(sun.data, "color")
+    sp.prop(sun.data, "energy", text="Strength")
     for key, label, owner in getattr(p, "LIGHT_PROPS", ()):
-        _light_prop(body, sun, key, label, owner)
+        _light_prop(sp, sun, key, label, owner)
     for gid, title, icon, props in getattr(p, "LIGHT_GROUPS", ()):
         if not any(k in _owner(sun, o).keys() for k, l, o in props):
             continue
-        sub = section(body, p.ID, "light_" + gid, title, icon, closed=False)
+        sub = section(body, p.ID, "light_" + gid, title, icon, closed=True, card=True)
         if sub:
-            c = sub.column(align=True)
+            c = split_props(sub)
             for key, label, owner in props:
                 _light_prop(c, sun, key, label, owner)
 
@@ -141,6 +268,7 @@ SHARED = {
 
 def draw_profile(layout, context, p):
     act = p.active(context) if hasattr(p, "active") else None
+    col = layout.column()
     for spec in p.ui_sections(context):
         if isinstance(spec, str):
             title, icon, closed, fn = SHARED[spec]
@@ -148,15 +276,17 @@ def draw_profile(layout, context, p):
                 continue
             if closed is None:
                 closed = not emission_open(context, p)
-            sid = spec
-            if spec == "emission" and act:
-                title = "Custom emission: " + act.name
-            body = section(layout, p.ID, sid, title, icon, closed)
+            info = ""
+            if spec == "characters":
+                info = str(len(p.characters()))
+                if hasattr(p, "char_kind"):
+                    title = "Models"
+            body = section(col, p.ID, spec, title, icon, closed, info=info, card=spec != "characters")
             if body:
                 fn(body, context, p)
             continue
         sid, title, icon, closed, fn = spec
-        body = section(layout, p.ID, sid, title, icon, closed)
+        body = section(col, p.ID, sid, title, icon, closed, card=True)
         if body:
             fn(body, context)
 
@@ -243,7 +373,8 @@ class HJT_OT_emission_mask(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (HJT_OT_select_light, HJT_OT_emission_add, HJT_OT_emission_remove, HJT_OT_emission_mask)
+classes = (HJT_OT_select_light, HJT_OT_emission_add, HJT_OT_emission_remove, HJT_OT_emission_mask, HJT_OT_char_kind,
+           HJT_OT_char_tab, HJT_MT_char_kind)
 
 
 def register():

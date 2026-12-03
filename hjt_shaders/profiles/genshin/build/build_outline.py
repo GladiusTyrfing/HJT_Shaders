@@ -94,9 +94,14 @@ for o in bpy.data.collections[AGENT].all_objects:
     if o.type != "MESH":
         continue
     me = o.data
+    base = me.get("gi_base_slots")
+    if base is not None and base <= len(me.materials):
+        while len(me.materials) > base:
+            me.materials.pop(index=len(me.materials) - 1)
     while len(me.materials) and (me.materials[-1] is None or me.materials[-1].get("gi_outline_of")):
         me.materials.pop(index=len(me.materials) - 1)
     nm = len(me.materials)
+    me["gi_base_slots"] = nm
     outl = [bpy.data.materials.get(m.get("gi_outline_mat", "")) if m else None for m in me.materials]
     mod = o.modifiers.get(MOD)
     on = np.zeros(len(me.polygons), bool)
@@ -111,8 +116,8 @@ for o in bpy.data.collections[AGENT].all_objects:
         if ATTR in me.attributes:
             me.attributes.remove(me.attributes[ATTR])
         continue
-    for om in outl:
-        me.materials.append(om)
+    for m, om in zip(list(me.materials[:nm]), outl):
+        me.materials.append(m if om is not None and m.get("gi_shell_self") else om)
     at = me.attributes.get(ATTR) or me.attributes.new(ATTR, "BOOLEAN", "FACE")
     at.data.foreach_set("value", on.tolist())
     if not mod:

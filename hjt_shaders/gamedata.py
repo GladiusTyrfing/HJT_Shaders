@@ -137,6 +137,33 @@ def _needs(base, rel, info, old):
     return _sha256(path) != info["sha256"]
 
 
+GROUPS = (("shared/effects/", "Effect and glow textures"), ("shared/", "Matcaps and other textures"),
+          ("luts/", "Colour grading LUTs"), ("tonemap/", "Game tonemap"), ("characters/", "Character data"),
+          ("npc/", "NPC data"), ("", "Agent list and other small files"))
+
+
+def group_of(rel):
+    return next(label for prefix, label in GROUPS if rel.startswith(prefix))
+
+
+def plan(pid):
+    ref = _data_ref(pid)
+    remote = net.read_json(config.raw("data/%s/%s" % (pid, MANIFEST), ref=ref))
+    base = _base(pid)
+    old = local_manifest(pid) if os.path.isdir(base) else None
+    files = remote.get("files", {})
+    todo = [(rel, info) for rel, info in files.items() if _needs(base, rel, info, old)]
+    sizes = {}
+    for rel, info in todo:
+        g = group_of(rel)
+        n, s = sizes.get(g, (0, 0))
+        sizes[g] = (n + 1, s + info["size"])
+    order = [label for _, label in GROUPS]
+    return {"first": not (old and old.get("complete")), "files": len(todo), "bytes": sum(i["size"] for _, i in todo),
+            "total_bytes": sum(i["size"] for i in files.values()),
+            "groups": sorted(((g, n, s) for g, (n, s) in sizes.items()), key=lambda x: order.index(x[0]))}
+
+
 def _data_ref(pid):
     try:
         commits = net.read_json(config.commits_api("data/%s" % pid))

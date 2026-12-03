@@ -1,0 +1,97 @@
+{
+ "agent": "Lighter",
+ "model": "Avatar_Male_Size02_Lighter",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Male_Size02_Lighter_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Lighter_Body_2_1",
+   "tex": "Eff_Mask_032_LWJ_01",
+   "mask": "Eff_Mask_001_ZJ_25",
+   "color": [
+    44.8,
+    7.9162,
+    1.4073
+   ],
+   "color2": [
+    8.4742,
+    1.1299,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    4.0,
+    0.0,
+    -3.2
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Male_Size02_Lighter_MA_SignatureWeapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Lighter_Body_2_2",
+   "tex": "Eff_Mask_113",
+   "mask": "Eff_Mask_001_ZJ_50",
+   "color": [
+    16.9484,
+    4.2032,
+    0.6779
+   ],
+   "color2": [
+    1.4142,
+    0.0444,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    -0.1
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

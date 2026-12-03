@@ -44,5 +44,12 @@ so the shaders can rebuild the games' look. These files belong to their publishe
 HoYoverse / COGNOSPHERE). They are provided for fan, study and non-commercial rendering use, are not covered by
 the GPL, and are removed on request by the rights holder.
 
+ICONS
+
+The section icons in hjt_shaders/icons/ named sec_*.png are drawn from Material Design Icons
+(https://pictogrammers.com/library/mdi/), licensed under the Apache License 2.0. The group icons (kind_*.png)
+and game icons (game_*.png) are taken from the games and belong to their publishers, like the game data above.
+The Discord and GitHub icons are trademarks of their owners and only link to the HJT Studio pages.
+
 HJT_Shaders is a fan project. It is not affiliated with or endorsed by HoYoverse, COGNOSPHERE or any other game
 publisher.

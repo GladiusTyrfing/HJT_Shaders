@@ -1,0 +1,53 @@
+{
+ "agent": "Caesar",
+ "model": "Avatar_Female_Size03_Caesar",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_Caesar_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Caesar_Body_1",
+   "tex": "Eff_Mask_001_ZJ_46",
+   "mask": "Eff_Mask_001_ZJ_47",
+   "color": [
+    1.5226,
+    1.7208,
+    0.5316
+   ],
+   "color2": [
+    0.4936,
+    0.717,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

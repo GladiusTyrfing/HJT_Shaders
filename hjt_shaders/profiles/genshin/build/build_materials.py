@@ -127,7 +127,7 @@ def eye_inputs(g, fl, co):
         ss = c4(p + "UVScrollAndScale")
         rot = c4(p + "UVRotation")
         sine = c4(p + "UVSineMotion")
-        vals.update({"L%d On" % k: fl.get(p, 0.0), "L%d Tint" % k: col(p + "Tint"),
+        vals.update({"L%d On" % k: fl.get(p, 0.0) > 0.5, "L%d Tint" % k: col(p + "Tint"),
                      "L%d Intensity" % k: fl.get(p + "Intensity", 1.0), "L%d Blend" % k: fl.get(p + "BlendMode", 0.0),
                      "L%d Parallax" % k: fl.get(p + "ParallaxScale", 0.0), "L%d Scroll" % k: (ss[0], ss[1], 0.0),
                      "L%d Scale" % k: (ss[2] or 1.0, ss[3] or 1.0, 0.0), "L%d Pivot" % k: (rot[0], rot[1], 0.0),

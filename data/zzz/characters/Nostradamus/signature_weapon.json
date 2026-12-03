@@ -1,0 +1,53 @@
+{
+ "agent": "Nostradamus",
+ "model": "Avatar_Female_Size02_Nostradamus",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Nostradamus_MA_SignatureWeapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "NuoCha_Body_2",
+   "tex": "Eff_Mask_001_ZJ_33",
+   "mask": "Eff_Mask_001_ZJ_05",
+   "color": [
+    0.0,
+    0.6902,
+    5.9922
+   ],
+   "color2": [
+    0.9589,
+    1.0232,
+    0.7071
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": false,
+   "tex_st": [
+    1.0,
+    3.0,
+    0.0,
+    -1.5
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

@@ -12,7 +12,9 @@
      "model": "Avatar_Female_Size02_AliceSwimwear"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Alice/signature_weapon.json"
+   }
   },
   "Anbi": {
    "name": "Anbi",
@@ -20,7 +22,9 @@
    "model": "Avatar_Female_Size02_Anbi",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Anbi/signature_weapon.json"
+   }
   },
   "Anton": {
    "name": "Anton",
@@ -28,7 +32,9 @@
    "model": "Avatar_Male_Size03_Anton",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Anton/signature_weapon.json"
+   }
   },
   "Aokaku": {
    "name": "Aokaku",
@@ -36,7 +42,9 @@
    "model": "Avatar_Female_Size01_Aokaku",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Aokaku/signature_weapon.json"
+   }
   },
   "AriaIdol": {
    "name": "Aria Idol",
@@ -79,7 +87,9 @@
      "model": "Avatar_Female_Size03_AstraChandelier"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Astra/signature_weapon.json"
+   }
   },
   "Azural": {
    "name": "Azural",
@@ -87,7 +97,9 @@
    "model": "Avatar_Female_Size01_Azural",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Azural/signature_weapon.json"
+   }
   },
   "BanYue": {
    "name": "Ban Yue",
@@ -95,7 +107,9 @@
    "model": "Avatar_Male_Size03_BanYue",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/BanYue/signature_weapon.json"
+   }
   },
   "Belle": {
    "name": "Belle",
@@ -124,7 +138,9 @@
    "model": "Avatar_Male_Size03_Ben",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Ben/signature_weapon.json"
+   }
   },
   "Billy": {
    "name": "Billy",
@@ -132,7 +148,9 @@
    "model": "Avatar_Male_Size03_Billy",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Billy/signature_weapon.json"
+   }
   },
   "Brujas": {
    "name": "Brujas",
@@ -148,7 +166,9 @@
    "model": "Avatar_Female_Size02_Burnice",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Burnice/signature_weapon.json"
+   }
   },
   "Caesar": {
    "name": "Caesar",
@@ -156,7 +176,9 @@
    "model": "Avatar_Female_Size03_Caesar",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Caesar/signature_weapon.json"
+   }
   },
   "CampusLead": {
    "name": "Campus Lead",
@@ -185,6 +207,16 @@
    "model": "Avatar_Female_Size01_Clara",
    "playable": true,
    "outfits": {},
+   "data": {
+    "signature_weapon": "characters/Clara/signature_weapon.json"
+   }
+  },
+  "Claret": {
+   "name": "Claret",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Claret",
+   "playable": true,
+   "outfits": {},
    "data": {}
   },
   "Corin": {
@@ -193,7 +225,9 @@
    "model": "Avatar_Female_Size01_Corin",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Corin/signature_weapon.json"
+   }
   },
   "Ellen": {
    "name": "Ellen",
@@ -206,7 +240,9 @@
      "model": "Avatar_Female_Size02_EllenOnCampus"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Ellen/signature_weapon.json"
+   }
   },
   "Evelyn": {
    "name": "Evelyn",
@@ -214,7 +250,9 @@
    "model": "Avatar_Female_Size03_Evelyn",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Evelyn/signature_weapon.json"
+   }
   },
   "Harumasa": {
    "name": "Harumasa",
@@ -222,7 +260,9 @@
    "model": "Avatar_Male_Size01_Harumasa",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Harumasa/signature_weapon.json"
+   }
   },
   "HugoVlad": {
    "name": "Hugo Vlad",
@@ -230,7 +270,9 @@
    "model": "Avatar_Male_Size02_HugoVlad",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/HugoVlad/signature_weapon.json"
+   }
   },
   "JaneDoe": {
    "name": "Jane Doe",
@@ -243,12 +285,24 @@
      "model": "Avatar_Female_Size03_JaneDoeNocturne"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/JaneDoe/signature_weapon.json"
+   }
   },
   "Jufufu": {
    "name": "Jufufu",
    "body": "Female_Size01",
    "model": "Avatar_Female_Size01_Jufufu",
+   "playable": true,
+   "outfits": {},
+   "data": {
+    "signature_weapon": "characters/Jufufu/signature_weapon.json"
+   }
+  },
+  "Kafka": {
+   "name": "Kafka",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Kafka",
    "playable": true,
    "outfits": {},
    "data": {}
@@ -259,7 +313,9 @@
    "model": "Avatar_Male_Size02_Lighter",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Lighter/signature_weapon.json"
+   }
   },
   "Lindverne": {
    "name": "Lindverne",
@@ -272,7 +328,9 @@
      "model": "Avatar_Female_Size02_LindverneMoonlit"
     }
    },
-   "data": {}
+   "data": {
+    "story_effects": "characters/Lindverne/story_effects.json"
+   }
   },
   "Lisa": {
    "name": "Lisa",
@@ -280,7 +338,9 @@
    "model": "Avatar_Female_Size03_Lisa",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Lisa/signature_weapon.json"
+   }
   },
   "Longinus": {
    "name": "Longinus",
@@ -288,7 +348,9 @@
    "model": "Avatar_Female_Size02_Longinus",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Longinus/signature_weapon.json"
+   }
   },
   "Lucia": {
    "name": "Lucia",
@@ -309,7 +371,9 @@
      "model": "Avatar_Female_Size01_LucyPrincess"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Lucy/signature_weapon.json"
+   }
   },
   "Lycaon": {
    "name": "Lycaon",
@@ -317,7 +381,9 @@
    "model": "Avatar_Male_Size03_Lycaon",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Lycaon/signature_weapon.json"
+   }
   },
   "NangongYu": {
    "name": "Nangong Yu",
@@ -338,7 +404,9 @@
      "model": "Avatar_Female_Size01_NangongYu_Cat"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/NangongYu/signature_weapon.json"
+   }
   },
   "Norano": {
    "name": "Norano",
@@ -351,7 +419,9 @@
      "model": "Avatar_Male_Size03_NoranoWhiteHeart"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Norano/signature_weapon.json"
+   }
   },
   "Norma": {
    "name": "Norma",
@@ -359,7 +429,9 @@
    "model": "Avatar_Female_Size01_Norma",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Norma/signature_weapon.json"
+   }
   },
   "Nostradamus": {
    "name": "Nostradamus",
@@ -372,7 +444,9 @@
      "model": "Avatar_Female_Size02_NostradamusCunningCutie"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Nostradamus/signature_weapon.json"
+   }
   },
   "OokumaMari": {
    "name": "Ookuma Mari",
@@ -380,7 +454,9 @@
    "model": "Avatar_Female_Size01_OokumaMari",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/OokumaMari/signature_weapon.json"
+   }
   },
   "PanYinhu": {
    "name": "Pan Yinhu",
@@ -393,12 +469,32 @@
      "model": "Avatar_Male_Size03_PanYinhuCulinary"
     }
    },
+   "data": {
+    "signature_weapon": "characters/PanYinhu/signature_weapon.json"
+   }
+  },
+  "Pheony": {
+   "name": "Pheony",
+   "body": "Female_Size02",
+   "model": "Avatar_Female_Size02_Pheony",
+   "playable": true,
+   "outfits": {},
    "data": {}
   },
   "Promeia": {
    "name": "Promeia",
    "body": "Female_Size03",
    "model": "Avatar_Female_Size03_Promeia",
+   "playable": true,
+   "outfits": {},
+   "data": {
+    "signature_weapon": "characters/Promeia/signature_weapon.json"
+   }
+  },
+  "Pryce": {
+   "name": "Pryce",
+   "body": "Female_Size01",
+   "model": "Avatar_Female_Size01_Pryce",
    "playable": true,
    "outfits": {},
    "data": {}
@@ -409,7 +505,9 @@
    "model": "Avatar_Female_Size03_Pulchra",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Pulchra/signature_weapon.json"
+   }
   },
   "Pyrois": {
    "name": "Pyrois",
@@ -417,7 +515,9 @@
    "model": "Avatar_Male_Size03_Pyrois",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Pyrois/signature_weapon.json"
+   }
   },
   "QingYi": {
    "name": "Qing Yi",
@@ -425,7 +525,9 @@
    "model": "Avatar_Female_Size01_QingYi",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/QingYi/signature_weapon.json"
+   }
   },
   "RemielleOrigin": {
    "name": "Remielle Origin",
@@ -433,7 +535,10 @@
    "model": "Avatar_Female_Size02_RemielleOrigin",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/RemielleOrigin/signature_weapon.json",
+    "story_effects": "characters/RemielleOrigin/story_effects.json"
+   }
   },
   "RemiellePasSeul": {
    "name": "Remielle Pas Seul",
@@ -457,7 +562,9 @@
    "model": "Avatar_Female_Size03_Rina",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Rina/signature_weapon.json"
+   }
   },
   "SPBilly": {
    "name": "SPBilly",
@@ -465,7 +572,9 @@
    "model": "Avatar_Male_Size03_SPBilly",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/SPBilly/signature_weapon.json"
+   }
   },
   "Seed": {
    "name": "Seed",
@@ -481,7 +590,9 @@
    "model": "Avatar_Male_Size01_Seth",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Seth/signature_weapon.json"
+   }
   },
   "Sigrid": {
    "name": "Sigrid",
@@ -502,7 +613,9 @@
    "model": "Avatar_Female_Size02_SilverAnby",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/SilverAnby/signature_weapon.json"
+   }
   },
   "Summer": {
    "name": "Summer",
@@ -519,6 +632,16 @@
      "model": "Avatar_Female_Size01_SummerTeaBreak"
     }
    },
+   "data": {
+    "signature_weapon": "characters/Summer/signature_weapon.json"
+   }
+  },
+  "Sunbringer": {
+   "name": "Sunbringer",
+   "body": "Female_Size03",
+   "model": "Avatar_Female_Size03_Sunbringer",
+   "playable": true,
+   "outfits": {},
    "data": {}
   },
   "Trigger": {
@@ -537,7 +660,9 @@
    "model": "Avatar_Female_Size01_Tsubaki",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Tsubaki/signature_weapon.json"
+   }
   },
   "Unagi": {
    "name": "Unagi",
@@ -550,7 +675,9 @@
      "model": "Avatar_Female_Size02_UnagiBlossom"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Unagi/signature_weapon.json"
+   }
   },
   "Velina": {
    "name": "Velina",
@@ -563,7 +690,9 @@
      "model": "Avatar_Female_Size03_VelinaLeisure"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Velina/signature_weapon.json"
+   }
   },
   "Vivian": {
    "name": "Vivian",
@@ -576,7 +705,9 @@
      "model": "Avatar_Female_Size02_VivianIrisoftheShore"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Vivian/signature_weapon.json"
+   }
   },
   "Wise": {
    "name": "Wise",
@@ -605,7 +736,9 @@
    "model": "Avatar_Female_Size00_XiaoZhao",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/XiaoZhao/signature_weapon.json"
+   }
   },
   "Yanagi": {
    "name": "Yanagi",
@@ -613,7 +746,9 @@
    "model": "Avatar_Female_Size03_Yanagi",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Yanagi/signature_weapon.json"
+   }
   },
   "YiXuan": {
    "name": "Yi Xuan",
@@ -655,7 +790,9 @@
      "model": "Avatar_Female_Size02_Yuzuha_KuriakiSwimwear"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Yuzuha/signature_weapon.json"
+   }
   },
   "Zhenzhen": {
    "name": "Zhenzhen",
@@ -676,7 +813,9 @@
    "model": "Avatar_Female_Size03_ZhuYuan",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/ZhuYuan/signature_weapon.json"
+   }
   }
  }
 }
