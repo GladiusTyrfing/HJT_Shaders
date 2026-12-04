@@ -556,10 +556,11 @@ def build(mat, js):
     out = b.new("ShaderNodeOutputMaterial")
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
-    outline = fl.get("_Outline", 0.0) > 0.5 and not (is_trans or see)
+    outline = fl.get("_Outline", 0.0) > 0.5 and (see or not is_trans)
     mat["zzz_outline"] = 1 if outline else 0
     mat.displacement_method = "BUMP"
-    mat.use_backface_culling = False
+    mat["zzz_backuv"] = int(fl.get("_DoubleSided", 0.0) > 0.5 and fl.get("_Cull", 2.0) == 0.0 and not (is_trans or see))
+    mat.use_backface_culling = bool(mat["zzz_backuv"])
     oname = mat.name.split(".")[0] + "_Outline"
     if oname in bpy.data.materials:
         bpy.data.materials.remove(bpy.data.materials[oname])
@@ -567,6 +568,7 @@ def build(mat, js):
         om = mat.copy()
         om.name = oname
         om["zzz_outline"] = 0
+        om["zzz_backuv"] = 0
         om["zzz_outline_of"] = mat.name
         if "zzz_outline_mat" in om.keys():
             del om["zzz_outline_mat"]
@@ -855,6 +857,9 @@ for o in list(col.objects):
             roles.add("brows")
         if is_seethrough(mat.name):
             roles.add("seethrough")
+            roles.add("hair")
+        elif shader not in (SH_FACE, SH_EYE) and "hair" in base.lower():
+            roles.add("hair")
         if shader == SH_SCREEN:
             roles.add("screen")
         if mat.name not in done:
@@ -889,6 +894,14 @@ for o in list(col.objects):
         del o["zzz_no_uv3"]
     if "hair_proxy" in roles:
         o.hide_render = True
+meshes = [o for o in col.objects if o.type == "MESH"]
+hairs = {o.name for o in meshes if not o.get("zzz_outline_of") and "hair" in o.get("zzz_roles", "").split(",")}
+for o in meshes:
+    src = o.get("zzz_outline_of") or o.name
+    if hairs:
+        o["zzz_hs_nocast"] = 0.0 if src in hairs else 1.0
+    elif "zzz_hs_nocast" in o.keys():
+        del o["zzz_hs_nocast"]
 if FORMS and os.path.exists(FORMS):
     for fm in json.load(open(FORMS, encoding="utf-8"))["forms"].values():
         for nm in list(fm["swap"].keys()) + list(fm["swap"].values()):

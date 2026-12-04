@@ -331,6 +331,39 @@ def hair_shadow_vector():
     finish(g, go, b)
 
 
+def rim_screen_vector():
+    g, gi, go, b = start("ZZZ Rim Screen Vector")
+    sock(g, "Vector", OUT, "NodeSocketVector")
+    sock(g, "Weight", OUT, F)
+    b.new_frame("Screen Normal", rows=6, color=(0.15, 0.2, 0.25))
+    geo = b.new("ShaderNodeNewGeometry")
+    tn = b.new("ShaderNodeVectorTransform", vector_type="NORMAL", convert_from="WORLD", convert_to="CAMERA")
+    b.put(tn.inputs["Vector"], geo.outputs["Normal"])
+    nx, ny, _ = b.sepxyz(tn.outputs[0])
+    dirc = b.xyz(nx, ny, 0.0, label="view normal xy (not normalised: full width only at the silhouette)")
+    b.new_frame("Screen Scale", rows=6, color=(0.2, 0.22, 0.12))
+    tpos = b.new("ShaderNodeVectorTransform", vector_type="POINT", convert_from="WORLD", convert_to="CAMERA")
+    b.put(tpos.inputs["Vector"], geo.outputs["Position"])
+    _, _, cz = b.sepxyz(tpos.outputs[0])
+    half = b.mixf(b.attr("zzz_outline_ortho").outputs["Fac"], b.m("MULTIPLY", cz, b.attr("zzz_outline_tan").outputs["Fac"]),
+                  b.attr("zzz_outline_ortho_h").outputs["Fac"], label="Half Height")
+    vec = b.v("SCALE", dirc, scale=b.m("DIVIDE", 0.01, b.m("MAXIMUM", half, 0.0001)), label="1 cm outward, screen units")
+    g.links.new(vec, go.inputs["Vector"])
+    b.new_frame("Main Sun (game rim terms)", rows=8, color=(0.25, 0.25, 0.12))
+    sun = b.v("NORMALIZE", b.attr("zzz_sun_dir", label="Sun direction (scene prop, driven by ZZZ_Light)").outputs["Vector"])
+    vdl = b.v("DOT_PRODUCT", geo.outputs["Incoming"], sun)
+    back = b.m("MULTIPLY_ADD", b.sat(b.m("MULTIPLY_ADD", vdl, -0.5, 0.5)), 0.8, 0.2, label="back light 0.2 + 0.8 sat(.5 - .5 V.L)")
+    nlt = b.m("MULTIPLY_ADD", b.m("MULTIPLY_ADD", b.v("DOT_PRODUCT", geo.outputs["Normal"], sun), 0.5, 0.5), 1.4, 0.1,
+              label="lit side (N.L/2 + .5) 1.4 + .1")
+    dist = b.new("ShaderNodeCameraData").outputs["View Distance"]
+    fade = b.m("MULTIPLY_ADD", b.m("MULTIPLY_ADD", dist, 0.2, -1.0, clamp=True), -0.7, 1.0, label="distance fade")
+    b.new_frame("Fresnel Mask", rows=4, color=(0.12, 0.15, 0.25))
+    fr = b.m("POWER", b.sat(b.m("SUBTRACT", 1.0, b.v("DOT_PRODUCT", geo.outputs["Incoming"], geo.outputs["Normal"]))), 4.0,
+             label="pow(1 - N.V, 4): outer edges only")
+    g.links.new(b.m("MULTIPLY", b.m("MULTIPLY", back, nlt), b.m("MULTIPLY", fade, fr)), go.inputs["Weight"])
+    finish(g, go, b)
+
+
 def nose_line():
     g, gi, go, b = start("ZZZ Nose Line")
     sock(g, "Surface", IN, BU)
@@ -1343,7 +1376,9 @@ def standard():
     spc = b.switch("RGBA", G["Specular"], (0.0, 0.0, 0.0, 1.0), b.v("SCALE", sp.outputs["Specular"], scale=slit, label="specular in cast shadow"), "Specular")
     b.new_frame("Rim", rows=2, color=(0.12, 0.15, 0.25), colw=300)
     rm = b.group("ZZZ Rim", Surface=SU, Light=LI, ID__Params=idp, NdotL=ndl, Lit=slit)
-    rmc = b.switch("RGBA", G["Rim"], (0.0, 0.0, 0.0, 1.0), rm.outputs["Rim"], "Rim")
+    rtype = b.attr("zzz_rim_type", label="Rim type (scene: 0 soft, 1 hard)").outputs["Fac"]
+    rsoft = b.v("SCALE", rm.outputs["Rim"], scale=b.m("SUBTRACT", 1.0, rtype, clamp=True), label="soft rim (off when hard)")
+    rmc = b.switch("RGBA", G["Rim"], (0.0, 0.0, 0.0, 1.0), rsoft, "Rim")
     b.new_frame("Combine", rows=1, color=(0.2, 0.2, 0.2), colw=300)
     cb = b.group("ZZZ Combine", Surface=SU, Light=LI, ID__Params=idp, Albedo=alb, Light__Result=df.outputs["Light Result"],
                  Specular=spc, Rim=rmc, Emission=G["Emission"])
@@ -1439,6 +1474,15 @@ def standard():
     flit = b.switch("FLOAT", G["Face"], 1.0, flit, "face only")
     aovf = b.new("ShaderNodeOutputAOV", "AOV zzz_hs_face", aov_name="zzz_hs_face")
     b.put(aovf.inputs["Value"], b.m("MULTIPLY", b.m("MULTIPLY", on, b.m("SUBTRACT", 1.0, hull)), flit))
+    b.new_frame("Hard Rim", rows=6, color=(0.12, 0.15, 0.25), colw=300)
+    rsv = b.group("ZZZ Rim Screen Vector")
+    body = b.m("SUBTRACT", 1.0, hull, label="character surface, not outline")
+    rvx, rvy, _ = b.sepxyz(rsv.outputs["Vector"])
+    aovr = b.new("ShaderNodeOutputAOV", "AOV zzz_rim (xy: 1 cm outward on screen, z: surface)", aov_name="zzz_rim")
+    b.put(aovr.inputs["Color"], b.xyz(rvx, rvy, b.m("MULTIPLY_ADD", hull, -0.5, 1.0, label="1 surface, 0.5 outline")))
+    rk = b.m("MULTIPLY", b.m("MULTIPLY", rsv.outputs["Weight"], rtype), b.m("MULTIPLY", body, b.switch("FLOAT", G["Rim"], 0.0, 1.0, "Rim")))
+    aovk = b.new("ShaderNodeOutputAOV", "AOV zzz_rim_k (hard rim weight)", aov_name="zzz_rim_k")
+    b.put(aovk.inputs["Value"], rk)
     LIT = add.outputs[0]
     b.new_frame("Transparency", rows=4, color=(0.12, 0.2, 0.25), colw=300)
     od2a = b.unbundle(SU, [("OD2 R", "FLOAT")], "Alpha = OtherData2.R")["OD2 R"]
@@ -1454,6 +1498,8 @@ def standard():
     aovo = b.new("ShaderNodeOutputAOV", "AOV zzz_hs_occ (hair shadow occluder: opaque only, dithered see-through parts never cast)", aov_name="zzz_hs_occ")
     trans_occ = b.switch("FLOAT", G["See Through"], b.m("GREATER_THAN", alpha, 0.9), 1.0, "see-through fringe always casts (game: proxy)")
     occ = b.switch("FLOAT", G["Transparent"], 1.0, trans_occ, "opaque occluder")
+    nocast = b.attr("zzz_hs_nocast", "OBJECT", label="Not hair: never casts").outputs["Fac"]
+    occ = b.m("MULTIPLY", occ, b.m("SUBTRACT", 1.0, nocast))
     b.put(aovo.inputs["Value"], b.switch("FLOAT", G["Face"], occ, 0.0, "face, brows, lashes and eyes never cast (game: only the hair proxy casts)"))
     tr = b.new("ShaderNodeBsdfTransparent")
     blend = b.new("ShaderNodeMixShader", "Alpha blend: dst*(1-a) + col*a")
@@ -1844,6 +1890,7 @@ cast_shadow()
 outline_hull()
 outline_color()
 hair_shadow_vector()
+rim_screen_vector()
 standard()
 screen()
 scene_pbr()

@@ -606,9 +606,32 @@ class HJT_OT_zzz_form(bpy.types.Operator):
         col = bpy.data.collections.get(self.name)
         info = run("set_form.py", FORM=self.form, **char_ctx(col))
         run("build_outline.py", **char_ctx(col))
+        roles = ",".join(o.get("zzz_roles", "") for o in col.objects).split(",")
+        if "face" in roles:
+            run("setup_head.py", **char_ctx(col))
+            if "seethrough" in roles:
+                run("build_seethrough.py", **char_ctx(col))
         if any("hair_proxy" in o.get("zzz_roles", "") for o in col.objects):
             run("build_hair_stencil.py", **char_ctx(col))
         self.report({"INFO"}, "Form %s (%s)" % (self.form, info.get("label")))
+        return {"FINISHED"}
+
+
+class HJT_OT_zzz_rim_type(bpy.types.Operator):
+    bl_idname = "hjt_shaders.zzz_rim_type"
+    bl_label = "Rim Type"
+    bl_description = ("Soft: the game's rim light, a soft glow on the edges facing away from the camera. "
+                      "Hard: a clamped rim line that stays on the outer edges of the character, drawn on screen")
+    bl_options = {"UNDO"}
+    mode: bpy.props.IntProperty(min=0, max=1)
+
+    def execute(self, context):
+        sc = context.scene
+        sc["zzz_rim_type"] = self.mode
+        sc.update_tag()
+        t = getattr(sc, "compositing_node_group", None)
+        if t:
+            t.update_tag()
         return {"FINISHED"}
 
 
@@ -1406,7 +1429,7 @@ class HJT_OT_zzz_bb_key(bpy.types.Operator):
 classes = (HJT_PG_fx_live, HJT_PG_fx_stage, HJT_OT_zzz_show, HJT_OT_zzz_rebuild_char, HJT_OT_zzz_form, HJT_OT_zzz_switch, HJT_OT_zzz_shadows, HJT_OT_zzz_outline,
            HJT_OT_zzz_select_light, HJT_OT_zzz_screen_step, HJT_OT_zzz_screen_set, HJT_OT_zzz_screen_key,
            HJT_OT_zzz_bb_expr, HJT_OT_zzz_bb_key, HJT_OT_zzz_wengine, HJT_OT_zzz_fx_speed, HJT_OT_zzz_fx_apply, HJT_OT_zzz_fx_editor,
-           HJT_OT_zzz_st_mode)
+           HJT_OT_zzz_st_mode, HJT_OT_zzz_rim_type)
 
 def register_extra():
     bpy.types.Object.hjt_fx = bpy.props.PointerProperty(type=HJT_PG_fx_live)
@@ -1427,19 +1450,54 @@ def unregister_extra():
 SHOW_OP = "hjt_shaders.zzz_show"
 REBUILD_OP = "hjt_shaders.zzz_rebuild_char"
 LIGHT_PROPS = ()
+RIM_PROPS = (("zzz_rim_color", "Color"), ("zzz_rim_intensity", "Intensity"),
+             ("zzz_rim_style_height", "Top only (1) / all edges (0)"), ("zzz_rim_style_below", "Boost from below"),
+             ("zzz_rim_rot_x", "Rotation X"), ("zzz_rim_rot_y", "Rotation Y"), ("zzz_rim_rot_z", "Rotation Z"))
 LIGHT_GROUPS = (
-    ("rim", "Rim light", "LIGHT_SUN", (
-        ("zzz_rim_color", "Color", "object"),
-        ("zzz_rim_intensity", "Intensity", "object"),
-        ("zzz_rim_style_height", "Top only (1) / all edges (0)", "object"),
-        ("zzz_rim_style_below", "Boost from below", "object"),
-        ("zzz_rim_rot_x", "Rotation X", "object"),
-        ("zzz_rim_rot_y", "Rotation Y", "object"),
-        ("zzz_rim_rot_z", "Rotation Z", "object"))),
     ("shadow", "Cast shadow", "SHADING_RENDERED", (
         ("zzz_shadow_strength", "Strength", "object"),)),
 )
 _forms_cache = {}
+
+
+def _rim_node():
+    comp = bpy.data.node_groups.get("ZZZ Compositor")
+    if not comp:
+        return None
+    return next((n for n in comp.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Rim Screen"), None)
+
+
+def _draw_rim(body, context):
+    from ... import ui_kit
+    sc = context.scene
+    mode = int(sc.get("zzz_rim_type", 0))
+    row = body.row(align=True)
+    for v, text in ((0, "Soft"), (1, "Hard")):
+        row.operator("hjt_shaders.zzz_rim_type", text=text, depress=mode == v).mode = v
+    if mode == 0:
+        sun = bpy.data.objects.get(LIGHT_NAME)
+        if not sun:
+            body.label(text="No light yet: Apply a model first", icon="INFO")
+            return
+        sp = ui_kit.split_props(body.box())
+        for key, label in RIM_PROPS:
+            if key in sun.keys():
+                sp.prop(sun, '["%s"]' % key, text=label)
+        body.label(text="Turn on Rim in Shader features", icon="INFO")
+        return
+    rn = _rim_node()
+    if not rn:
+        body.label(text="Hard rim needs the ZZZ compositor: press Rebuild", icon="INFO")
+        return
+    col = body.column(align=True)
+    col.prop(rn.inputs["Strength"], "default_value", text="Strength")
+    col.prop(rn.inputs["Color"], "default_value", text="Color")
+    col = body.column(align=True)
+    col.prop(rn.inputs["Width"], "default_value", text="Width (cm)")
+    col = body.column(align=True)
+    col.prop(rn.inputs["Threshold"], "default_value", text="Depth gap (m)")
+    col.prop(rn.inputs["Hardness"], "default_value", text="Edge softness (m)")
+    body.label(text="Turn on Rim in Shader features", icon="INFO")
 
 
 def active(context):
@@ -1782,6 +1840,7 @@ def ui_sections(context):
     if bangboo_faces(bangboo_rig(act)):
         out.append(("bangboo", "Bangboo expression", "MONKEY", False, _draw_bangboo))
     out += ["light",
+            ("rim", "Rim light", "LIGHT_HEMI", True, _draw_rim),
             "emission",
             ("hair_shadow", "Hair shadow on face", "MOD_MASK", True, _draw_hair_shadow),
             ("see_through", "See-through fringe", "HIDE_OFF", True, _draw_see_through),

@@ -189,7 +189,22 @@ The eyes, eyelashes and eyebrows show through the fringe like in the game, with 
 
 - **Specular**: game GGX and toon specular with hair highlight shapes.
 - **MatCap**: up to five matcap slots per material (per material ID), with colour and alpha burst, blend modes, refraction and scrolling. Metal, leather and latex get their look from these.
-- **Rim light**: the game's back and side rim, tinted by the light and ambient colours.
+
+#### Rim light
+
+<table>
+  <tr>
+    <td align="center"><img src="assets/renders/RimLight_Soft.webp" width="300"><br><sub>Soft</sub></td>
+    <td align="center"><img src="assets/renders/RimLight_Sharp.webp" width="300"><br><sub>Hard</sub></td>
+  </tr>
+</table>
+
+Pick the type in the **Rim light** section (turn on **Rim** in *Shader features*):
+
+- **Soft**: the game's own rim, a soft glow on the back and side edges, tinted by the light and ambient colours.
+- **Hard**: a clean, clamped rim line that stays on the outer edges of the character, with strength, colour, width, depth gap and edge softness settings.
+
+Switching the type and moving the sliders never recompiles the shader.
 
 #### Emission
 
@@ -198,7 +213,8 @@ The eyes, eyelashes and eyebrows show through the fringe like in the game, with 
 
 #### Outlines
 
-- Game inverted-hull outlines: width and depth push from the model's vertex colours, smoothed outline normals from the model's UV1, colour per material ID.
+- Game inverted-hull outlines: width and depth push from the model's vertex colours, smoothed outline normals from the model's UV1, colour per material ID. The see-through fringe has its outline too, and it turns see-through over the eyes with the hair.
+- **Double-sided clothes** show their inside like in the game (for example the red lining of Evelyn's coat), using the game's second UV set on the back faces.
 - Width follows the camera distance and works in perspective and orthographic views.
 - One toggle and a width slider for every character.
 

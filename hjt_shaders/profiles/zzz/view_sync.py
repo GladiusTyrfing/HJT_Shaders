@@ -111,8 +111,9 @@ def sync_outlines(scene=None):
         src = h.parent if h.parent and h.parent.name == name else bpy.data.objects.get(name)
         if not src:
             continue
-        hv = src.hide_viewport or not on
-        hr = src.hide_render or not on
+        shown = on or bool(h.get("zzz_backfaces"))
+        hv = src.hide_viewport or not shown
+        hr = src.hide_render or not shown
         if h.hide_viewport != hv:
             h.hide_viewport = hv
             n += 1

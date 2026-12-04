@@ -3,6 +3,7 @@ import os
 import textwrap
 
 import bpy
+import bpy.utils.previews
 
 from . import releases
 
@@ -63,7 +64,6 @@ def _image(name):
     if not name or not os.path.isfile(path):
         return 0
     if _PC["pc"] is None:
-        import bpy.utils.previews
         _PC["pc"] = bpy.utils.previews.new()
     pc = _PC["pc"]
     if name not in pc:
@@ -224,6 +224,5 @@ def unregister():
     bpy.utils.unregister_class(HJT_OT_whats_new)
     bpy.utils.unregister_class(HJT_OT_copy_whats_new)
     if _PC["pc"] is not None:
-        import bpy.utils.previews
         bpy.utils.previews.remove(_PC["pc"])
         _PC["pc"] = None

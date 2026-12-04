@@ -135,13 +135,17 @@ else:
 
     out = {}
     for h in hairs:
-        h["zzz_st_min"] = (float(lo[0]), float(lo[1]), 0.0)
-        h["zzz_st_size"] = (float(size[0]), float(size[1]), 1.0)
-        h["zzz_st_depth"] = depth
-        h["zzz_st_drange"] = (fmin, fmax - fmin, 0.0)
-        for m in h.data.materials:
-            if not m or not (mat_base(m.name).endswith("_Hair_T") or mat_base(m.name).endswith("_Hair_Pro_T")):
-                continue
+        hulls = [o for o in bpy.data.objects if o.get("zzz_outline_of") == h.name and not o.get("zzz_backfaces")]
+        for o in [h] + hulls:
+            o["zzz_st_min"] = (float(lo[0]), float(lo[1]), 0.0)
+            o["zzz_st_size"] = (float(size[0]), float(size[1]), 1.0)
+            o["zzz_st_depth"] = depth
+            o["zzz_st_drange"] = (fmin, fmax - fmin, 0.0)
+        mats = [m for m in h.data.materials
+                if m and (mat_base(m.name).endswith("_Hair_T") or mat_base(m.name).endswith("_Hair_Pro_T"))]
+        mats += [bpy.data.materials[m["zzz_outline_mat"]] for m in list(mats)
+                 if m.get("zzz_outline_mat", "") in bpy.data.materials]
+        for m in mats:
             t = m.node_tree
             for n in [n for n in t.nodes if n.get("zzz_st")]:
                 t.nodes.remove(n)

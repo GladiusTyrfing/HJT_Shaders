@@ -34,6 +34,8 @@ def head_bone(arm, faces):
 
 
 bone = head_bone(arm, faces)
+names = {f.name for f in faces if "seethrough" in f.get("zzz_roles", "").split(",")}
+faces += [o for o in agent_col.objects if o.get("zzz_outline_of") in names and not o.get("zzz_backfaces")]
 if AGENT == "Ellen" and "ZZZ_Head" in bpy.data.objects:
     bpy.data.objects["ZZZ_Head"].name = "ZZZ_Head_Ellen"
 emp = bpy.data.objects.get("ZZZ_Head_" + AGENT)

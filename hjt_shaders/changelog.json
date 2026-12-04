@@ -1,13 +1,19 @@
 {
   "entries": [
     {
-      "id": "2026-12-04",
-      "title": "Version 1.1.1",
+      "id": "2026-12-04-2",
+      "title": "Update 2026-12-04",
       "date": "2026-12-04",
       "fixed": [
-        "Removed files from an unfinished game profile that were included by mistake in the last update. Only finished games show in the game list."
+        "The hair shadow on the face now comes only from the hair, like in the game. Before, the neck, collar and earrings could draw thin shadow lines along the jaw and on the ears.",
+        "The see-through fringe (the hair over the eyes) now has an outline like in the game. The outline turns see-through over the eyes together with the hair, so it never hides them.",
+        "Double-sided clothes now show their inside like in the game, for example the red lining of Evelyn's coat.",
+        "Turning the add-on off or updating it no longer shows an error message."
       ],
-      "new": []
+      "new": [
+        "Rim light has its own section now, with two types. Soft is the game's soft rim, as before. Hard is a clean, clamped rim line that stays on the outer edges of the character, with strength, colour, width, depth gap and edge softness settings. Changing them is instant. Turn on Rim in Shader features to see it.",
+        "Press Rebuild on characters you already imported to get these fixes and the Hard rim."
+      ]
     }
   ]
 }

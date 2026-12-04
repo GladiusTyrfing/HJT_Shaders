@@ -16,7 +16,7 @@ vl = bpy.context.view_layer
 for old in [a for a in vl.aovs if a.name == "zzz_hs_pos"]:
     vl.aovs.remove(old)
 for an, at in (("zzz_character", "VALUE"), ("zzz_ambient", "COLOR"), ("zzz_hs_face", "VALUE"), ("zzz_hs_vec", "COLOR"),
-               ("zzz_hs_occ", "VALUE")):
+               ("zzz_hs_occ", "VALUE"), ("zzz_rim", "COLOR"), ("zzz_rim_k", "VALUE")):
     if an not in [a.name for a in vl.aovs]:
         a = vl.aovs.add()
         a.name = an
@@ -27,6 +27,9 @@ HS = "ZZZ Hair Shadow"
 EXACT = "ZZZ Exact See Through"
 if "zzz_st_mode" not in sc.keys():
     sc["zzz_st_mode"] = 0
+if "zzz_rim_type" not in sc.keys():
+    sc["zzz_rim_type"] = 0
+RIM = "ZZZ Rim Screen"
 FACE_VL = "ZZZ See Through"
 fvl = sc.view_layers.get(FACE_VL)
 if fvl is None:
@@ -288,6 +291,95 @@ hb.new_frame("Apply", rows=2, color=(0.2, 0.2, 0.2))
 h.links.new(hb.v("MULTIPLY", H["Image"], hb.mixc(shad, (1.0, 1.0, 1.0), H["Tint"])), hgo.inputs["Image"])
 organize(h, hb, hgo)
 
+rt = comp_group("ZZZ Rim Screen Tap")
+sock(rt, "Pack", "INPUT", V, (0.0, 0.0, 0.0))
+sock(rt, "Offset", "INPUT", V, (0.0, 0.0, 0.0))
+sock(rt, "Offset Far", "INPUT", V, (0.0, 0.0, 0.0))
+sock(rt, "Depth", "INPUT", F, 0.0)
+sock(rt, "Threshold", "INPUT", F, 0.1)
+sock(rt, "Hardness", "INPUT", F, 0.01)
+sock(rt, "Edge", "OUTPUT", F)
+rti = rt.nodes.new("NodeGroupInput")
+rto = rt.nodes.new("NodeGroupOutput")
+rtb = B(rt, 0, 400)
+R = rti.outputs
+rtb.new_frame("Sample", rows=6, color=(0.15, 0.2, 0.25), colw=260)
+looks = []
+for k_, lab in (("Offset", "Displace (rim width)"), ("Offset Far", "Displace (past an outline)")):
+    rd = rtb.new("CompositorNodeDisplace", lab)
+    rt.links.new(R["Pack"], rd.inputs["Image"])
+    rt.links.new(R[k_], rd.inputs["Displacement"])
+    menu(rd.inputs["Extension X"], "Extend", "EXTEND", "Clip")
+    menu(rd.inputs["Extension Y"], "Extend", "EXTEND", "Clip")
+    looks.append(rtb.sepxyz(rd.outputs["Image"]))
+rtb.new_frame("Edge", rows=6, color=(0.25, 0.15, 0.12))
+eds = []
+for zoff, soff, _ in looks:
+    jump = rtb.m("SUBTRACT", zoff, R["Depth"], label="depth jump (m)")
+    eds.append(rtb.m("DIVIDE", rtb.m("SUBTRACT", jump, R["Threshold"]), rtb.m("MAXIMUM", R["Hardness"], 0.0001), clamp=True,
+                     label="behind by more than Threshold"))
+near_s = looks[0][1]
+is_ol = rtb.m("MULTIPLY", rtb.m("GREATER_THAN", near_s, 0.25), rtb.m("LESS_THAN", near_s, 0.75), label="first sample is an outline")
+rt.links.new(rtb.m("MAXIMUM", eds[0], rtb.m("MULTIPLY", eds[1], is_ol)), rto.inputs["Edge"])
+organize(rt, rtb, rto)
+
+rg = comp_group(RIM)
+sock(rg, "Image", "INPUT", C, (0.0, 0.0, 0.0))
+sock(rg, "Depth", "INPUT", F, 0.0)
+sock(rg, "Rim", "INPUT", C, (0.0, 0.0, 0.0))
+sock(rg, "Weight", "INPUT", F, 0.0)
+sock(rg, "Strength", "INPUT", F, 1.0, lo=0.0, hi=8.0)
+sock(rg, "Color", "INPUT", C, (1.0, 1.0, 1.0))
+sock(rg, "Width", "INPUT", F, 0.3, lo=0.0, hi=5.0)
+sock(rg, "Threshold", "INPUT", F, 0.09, lo=0.0, hi=2.0)
+sock(rg, "Hardness", "INPUT", F, 0.005, lo=0.0001, hi=0.5)
+sock(rg, "Image", "OUTPUT", C)
+rgi = rg.nodes.new("NodeGroupInput")
+rgo = rg.nodes.new("NodeGroupOutput")
+set_loc(rgi, -350, -200)
+rb = B(rg, 0, 400)
+RG = rgi.outputs
+rb.new_frame("Offset", rows=8, color=(0.25, 0.2, 0.12))
+rinfo = rb.new("CompositorNodeImageInfo", "Image size")
+rg.links.new(RG["Image"], rinfo.inputs[0])
+rdim = next(o for o in rinfo.outputs if "Dimension" in o.name or "Resolution" in o.name or "Size" in o.name)
+rkpx = rb.m("MULTIPLY", rb.sepxyz(rdim)[1], 0.5, label="pixels per screen unit")
+rvx, rvy, rbody = rb.sepxyz(RG["Rim"])
+px = rb.m("MULTIPLY", rkpx, RG["Width"], label="Width (cm) in pixels")
+ox = rb.m("MULTIPLY", rvx, px, label="view normal xy x width (Zhihu 365339160)")
+oy = rb.m("MULTIPLY", rvy, px)
+olen = rb.m("MAXIMUM", rb.m("SQRT", rb.m("ADD", rb.m("MULTIPLY", ox, ox), rb.m("MULTIPLY", oy, oy))), 0.0001)
+tx = rb.m("DIVIDE", rb.m("MULTIPLY", oy, -1.0), olen)
+ty = rb.m("DIVIDE", ox, olen)
+rpack = rb.xyz(RG["Depth"], rbody, 0.0)
+rb.new_frame("Taps (along the edge, anti-aliased)", rows=6, color=(0.15, 0.2, 0.25), colw=260)
+edges = []
+for i, s_ in enumerate((0.0, 0.6, -0.6)):
+    tn_ = rb.new("CompositorNodeGroup", "Rim tap %d" % (i + 1))
+    tn_.node_tree = rt
+    nx_ = rb.m("MULTIPLY_ADD", tx, s_, ox)
+    ny_ = rb.m("MULTIPLY_ADD", ty, s_, oy)
+    d_ = rb.xyz(rb.m("MULTIPLY", nx_, -1.0), rb.m("MULTIPLY", ny_, -1.0), 0.0, label="Displace samples at p - d")
+    d2_ = rb.xyz(rb.m("MULTIPLY", nx_, -2.0), rb.m("MULTIPLY", ny_, -2.0), 0.0, label="twice as far (past an outline)")
+    rg.links.new(rpack, tn_.inputs["Pack"])
+    rg.links.new(d_, tn_.inputs["Offset"])
+    rg.links.new(d2_, tn_.inputs["Offset Far"])
+    for k in ("Depth", "Threshold", "Hardness"):
+        rg.links.new(RG[k], tn_.inputs[k])
+    edges.append(tn_.outputs["Edge"])
+rb.new_frame("Rim", rows=6, color=(0.25, 0.15, 0.12))
+eacc = rb.m("ADD", rb.m("ADD", edges[0], edges[1]), edges[2])
+surf = rb.m("GREATER_THAN", rbody, 0.75, label="character surface (not outline)")
+rim = rb.m("MULTIPLY", rb.m("MULTIPLY", eacc, 1.0 / 3.0), rb.m("MULTIPLY", rb.m("MULTIPLY", RG["Weight"], RG["Strength"]), surf),
+           label="hard rim")
+rb.new_frame("Colour (lifted pixel colour x Color, added)", rows=6, color=(0.25, 0.25, 0.12))
+cr_, cg_, cb_ = rb.sepxyz(RG["Image"])
+lift = rb.xyz(rb.sat(rb.m("MULTIPLY_ADD", cr_, 5.0, 0.3)), rb.sat(rb.m("MULTIPLY_ADD", cg_, 5.0, 0.3)),
+              rb.sat(rb.m("MULTIPLY_ADD", cb_, 5.0, 0.3)))
+add_ = rb.v("SCALE", rb.v("MULTIPLY", lift, RG["Color"]), scale=rim)
+rg.links.new(rb.v("ADD", RG["Image"], add_), rgo.inputs["Image"])
+organize(rg, rb, rgo)
+
 BLOOM = "ZZZ Bloom"
 BLOOM_H = 192.0
 LEVELS = (("L0", 1.41, 0.30), ("L1", 4.79, 0.30), ("L2", 14.48, 0.26), ("L3", 45.2, 0.15))
@@ -483,11 +575,20 @@ t.links.new(rl.outputs["Depth"], hn.inputs["Depth"])
 t.links.new(rl.outputs["zzz_hs_face"], hn.inputs["Face"])
 t.links.new(rl.outputs["zzz_hs_vec"], hn.inputs["Offset"])
 t.links.new(rl.outputs["zzz_hs_occ"], hn.inputs["Occluder"])
+b2.new_frame("Hard Rim", rows=1, color=(0.12, 0.15, 0.25), colw=320)
+rn = b2.new("CompositorNodeGroup", RIM)
+rn.node_tree = rg
+rn.name = RIM
+rn.width = 300
+t.links.new(hn.outputs["Image"], rn.inputs["Image"])
+t.links.new(rl.outputs["Depth"], rn.inputs["Depth"])
+t.links.new(rl.outputs["zzz_rim"], rn.inputs["Rim"])
+t.links.new(rl.outputs["zzz_rim_k"], rn.inputs["Weight"])
 b2.new_frame("Bloom", rows=1, color=(0.2, 0.22, 0.12), colw=320)
 bln = b2.new("CompositorNodeGroup", BLOOM)
 bln.node_tree = bg
 bln.width = 300
-t.links.new(hn.outputs["Image"], bln.inputs["Image"])
+t.links.new(rn.outputs["Image"], bln.inputs["Image"])
 menu(bln.inputs["Preset"], "In-world")
 b2.new_frame("Tonemap", rows=1, color=(0.25, 0.2, 0.15), colw=320)
 tn = b2.new("CompositorNodeGroup", TONE)
