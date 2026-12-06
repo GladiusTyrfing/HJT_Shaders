@@ -331,6 +331,39 @@ def hair_shadow_vector():
     finish(g, go, b)
 
 
+def weighted(b, g, acc):
+    w = b.group("ZZZ Light Weight", "ENV lights").outputs["Weight"]
+    for k in ("Diffuse Light", "Glossy Light", "Transmission Light"):
+        s = acc.inputs[k]
+        if not s.is_linked:
+            continue
+        src = s.links[0].from_socket
+        g.links.remove(s.links[0])
+        g.links.new(b.v("SCALE", src, scale=w, label="ENV lights weight"), s)
+
+
+def light_weight():
+    g, gi, go, b = start("ZZZ Light Weight")
+    sock(g, "Weight", OUT, F)
+    b.new_frame("Character Light Only", rows=6, color=(0.2, 0.22, 0.12))
+    lid = b.attr("zzz_light_id", "LIGHT", "this light's character id").outputs["Fac"]
+    oid = b.attr("zzz_light_id", "OBJECT", "this object's character id").outputs["Fac"]
+    off = b.attr("zzz_env_off", "OBJECT", "ENV lights off").outputs["Fac"]
+    own = b.m("LESS_THAN", b.m("ABSOLUTE", b.m("SUBTRACT", lid, oid)), 0.5, label="the character's own light")
+    g.links.new(b.mixf(off, 1.0, own, label="ENV off: only its own light"), go.inputs["Weight"])
+    finish(g, go, b)
+
+
+def sun_dir():
+    g, gi, go, b = start("ZZZ Sun Dir")
+    sock(g, "Dir", OUT, "NodeSocketVector")
+    b.new_frame("Main Light Direction", rows=5, color=(0.2, 0.22, 0.12))
+    sc_dir = b.attr("zzz_sun_dir", label="ZZZ_Light (scene prop)").outputs["Vector"]
+    oa = b.attr("zzz_light_dir", "OBJECT", "own light (ENV off)")
+    g.links.new(b.v("NORMALIZE", b.mixv(oa.outputs["Alpha"], sc_dir, oa.outputs["Vector"])), go.inputs["Dir"])
+    finish(g, go, b)
+
+
 def rim_screen_vector():
     g, gi, go, b = start("ZZZ Rim Screen Vector")
     sock(g, "Vector", OUT, "NodeSocketVector")
@@ -350,7 +383,7 @@ def rim_screen_vector():
     vec = b.v("SCALE", dirc, scale=b.m("DIVIDE", 0.01, b.m("MAXIMUM", half, 0.0001)), label="1 cm outward, screen units")
     g.links.new(vec, go.inputs["Vector"])
     b.new_frame("Main Sun (game rim terms)", rows=8, color=(0.25, 0.25, 0.12))
-    sun = b.v("NORMALIZE", b.attr("zzz_sun_dir", label="Sun direction (scene prop, driven by ZZZ_Light)").outputs["Vector"])
+    sun = b.group("ZZZ Sun Dir").outputs["Dir"]
     vdl = b.v("DOT_PRODUCT", geo.outputs["Incoming"], sun)
     back = b.m("MULTIPLY_ADD", b.sat(b.m("MULTIPLY_ADD", vdl, -0.5, 0.5)), 0.8, 0.2, label="back light 0.2 + 0.8 sat(.5 - .5 V.L)")
     nlt = b.m("MULTIPLY_ADD", b.m("MULTIPLY_ADD", b.v("DOT_PRODUCT", geo.outputs["Normal"], sun), 0.5, 0.5), 1.4, 0.1,
@@ -1444,6 +1477,7 @@ def standard():
     g.links.new(b.switch("RGBA", OP, b.v("MULTIPLY", cb.outputs["Glossy Light"], wgf), (0.0, 0.0, 0.0, 1.0), "no glossy on outline"),
                 acc.inputs["Glossy Light"])
     b.put(acc.inputs["Glossy Color"], (1.0, 1.0, 1.0, 1.0))
+    weighted(b, g, acc)
     cem = b.v("SCALE", b.v("MULTIPLY", G["Custom Emission Map"], G["Custom Emission Color"]),
               scale=b.m("MULTIPLY", G["Custom Emission Strength"], G["Custom Emission Mask"]), label="custom emission: map * colour * strength * mask")
     cem = b.switch("RGBA", G["Custom Emission"], (0.0, 0.0, 0.0, 1.0), cem, "Custom Emission")
@@ -1466,7 +1500,7 @@ def standard():
     b.put(aovv.inputs["Color"], hv.outputs["Vector"])
     on = b.m("MULTIPLY", b.switch("FLOAT", G["Face"], 0.0, 1.0, "is face"),
              b.m("MULTIPLY", b.switch("FLOAT", G["Hair Shadow"], 0.0, 1.0, "hair shadow on"), b.switch("FLOAT", G["Hair Shadow Screen Space"], 0.0, 1.0, "screen space")))
-    sund = b.v("NORMALIZE", b.attr("zzz_sun_dir", label="Sun direction (scene prop, driven by ZZZ_Light)").outputs["Vector"])
+    sund = b.group("ZZZ Sun Dir").outputs["Dir"]
     ab = b.group("ZZZ Face SDF Bands", "Face bands outside the light loop (AOV)", Dir=sund, Surface=SU, ID__Params=idp,
                  SDF__Map=G["Face SDF Map"])
     flit = b.m("ADD", b.m("ADD", ab.outputs["Lit"], ab.outputs["Front"]), ab.outputs["SSS"], clamp=True)
@@ -1803,6 +1837,7 @@ def weapon():
     b.put(acc.inputs["Diffuse Light"], direct)
     b.put(acc.inputs["Diffuse Color"], (1.0, 1.0, 1.0, 1.0))
     b.put(acc.inputs["Glossy Light"], (0.0, 0.0, 0.0, 1.0))
+    weighted(b, g, acc)
     envc = b.switch("VECTOR", G["Enable HDR"], b.v("MINIMUM", env, (1.0, 1.0, 1.0)), env, "Enable HDR")
     emi = b.v("SCALE", b.v("MULTIPLY", G["Emission Color"], alb), scale=mb, label="emission")
     em = b.new("ShaderNodeEmission")
@@ -1858,6 +1893,7 @@ def screen():
     b.put(acc.inputs["Diffuse Light"], dl)
     b.put(acc.inputs["Diffuse Color"], b.v("SCALE", gi.outputs["Base Color"], scale=keep))
     b.put(acc.inputs["Glossy Light"], (0.0, 0.0, 0.0, 1.0))
+    weighted(b, g, acc)
     em = b.new("ShaderNodeEmission")
     b.put(em.inputs["Color"], scr)
     add = b.new("ShaderNodeAddShader")
@@ -1868,6 +1904,8 @@ def screen():
 
 
 scene_props()
+light_weight()
+sun_dir()
 light()
 surface()
 eye()

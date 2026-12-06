@@ -181,10 +181,21 @@ def _light_prop(box, sun, key, label, owner):
 
 
 def draw_light(body, context, p):
-    sun = bpy.data.objects.get(getattr(p, "LIGHT_NAME", "") or "")
+    getter = getattr(p, "light_object", None)
+    sun = getter(context) if getter else bpy.data.objects.get(getattr(p, "LIGHT_NAME", "") or "")
     if not sun or sun.type != "LIGHT":
         body.label(text="No light yet: Apply a model first", icon="INFO")
         return
+    env = getattr(p, "env_lights", None)
+    st = env(context) if env else None
+    if st:
+        op_id, name, on = st
+        r = body.row(align=True)
+        r.scale_y = 1.3
+        op = r.operator(op_id, text="ENV Lights: On" if on else "ENV Lights: Off", icon="WORLD" if on else "LIGHT_SUN",
+                        depress=on)
+        op.name = name
+        op.value = not on
     row = body.row(align=True)
     row.label(text=sun.name, icon="LIGHT_SUN")
     row.operator("hjt_shaders.select_light", text="", icon="RESTRICT_SELECT_OFF").name = sun.name

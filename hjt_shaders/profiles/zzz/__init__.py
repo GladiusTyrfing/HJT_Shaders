@@ -7,7 +7,7 @@ import bpy
 
 from ... import core, gamedata, icons
 from . import playables, view_sync
-from .view_sync import FACE_LIGHT, sync_face_light, sync_outlines
+from .view_sync import FACE_LIGHT, copy_light, sync_face_light, sync_outlines
 
 ID = "zzz"
 NAME = "Zenless Zone Zero"
@@ -242,6 +242,7 @@ def build_character(col, force=False):
     if rig:
         out["bangboo_faces"] = wire_bangboo(rig)
     out["fx_speed"] = wire_fx_speed(col)
+    out["env_lights"] = sync_env_lights()
     return out
 
 
@@ -613,6 +614,7 @@ class HJT_OT_zzz_form(bpy.types.Operator):
                 run("build_seethrough.py", **char_ctx(col))
         if any("hair_proxy" in o.get("zzz_roles", "") for o in col.objects):
             run("build_hair_stencil.py", **char_ctx(col))
+        sync_env_lights()
         self.report({"INFO"}, "Form %s (%s)" % (self.form, info.get("label")))
         return {"FINISHED"}
 
@@ -737,7 +739,52 @@ def face_objects():
 
 
 def light_excludes():
-    return face_objects() if bpy.data.objects.get(LIGHT_NAME) else []
+    return face_objects() + env_pbr_objects() if bpy.data.objects.get(LIGHT_NAME) else []
+
+
+ENV_EXCLUDES = "ZZZ ENV Light Excludes"
+SH_SCENE_PBR = "ZZZ Scene PBR"
+
+
+def env_pbr_objects():
+    out = []
+    for col in characters():
+        if not env_off(col):
+            continue
+        for o in col.all_objects:
+            if o.type == "MESH" and any(m and m.node_tree and any(n.type == "GROUP" and n.node_tree and n.node_tree.name == SH_SCENE_PBR
+                                                                    for n in m.node_tree.nodes) for m in o.data.materials):
+                out.append(o)
+    return out
+
+
+def _env_exclude_other_lights(pbr):
+    ex = bpy.data.collections.get(ENV_EXCLUDES)
+    if not pbr:
+        for L in bpy.data.objects:
+            if L.type == "LIGHT" and ex and L.light_linking.receiver_collection == ex:
+                L.light_linking.receiver_collection = None
+        if ex:
+            bpy.data.collections.remove(ex)
+        return 0
+    ex = ex or bpy.data.collections.new(ENV_EXCLUDES)
+    for o in list(ex.objects):
+        if o not in pbr:
+            ex.objects.unlink(o)
+    for o in pbr:
+        if o.name not in ex.objects:
+            ex.objects.link(o)
+    for co in ex.collection_objects:
+        co.light_linking.link_state = "EXCLUDE"
+    n = 0
+    for L in bpy.data.objects:
+        if L.type != "LIGHT" or L.name in (LIGHT_NAME, FACE_LIGHT) or L.get("zzz_light_id") or L.get("zzz_face_of"):
+            continue
+        if L.light_linking.receiver_collection in (None, ex):
+            L.light_linking.receiver_collection = ex
+            n += 1
+    return n
+
 
 
 def post_light_link(lo):
@@ -771,7 +818,174 @@ def post_light_link(lo):
         co.light_linking.link_state = "INCLUDE"
     fl.light_linking.receiver_collection = rc
     sync_face_light(lo, fl)
+    sync_env_lights()
     return [o.name for o in faces]
+
+
+CHAR_LIGHT = "ZZZ_Light_"
+CHAR_FACE_LIGHT = "ZZZ_Light_Face_"
+SUN_DIR = ("cos(rz)*sin(ry)*cos(rx)+sin(rz)*sin(rx)", "sin(rz)*sin(ry)*cos(rx)-cos(rz)*sin(rx)", "cos(ry)*cos(rx)")
+
+
+def env_off(col):
+    return bool(col and col.get("zzz_env_off", 0))
+
+
+def char_lights(col):
+    return bpy.data.objects.get(CHAR_LIGHT + col.name), bpy.data.objects.get(CHAR_FACE_LIGHT + col.name)
+
+
+def light_object(context=None):
+    col = _active(context or bpy.context)
+    if env_off(col):
+        lo, _ = char_lights(col)
+        if lo:
+            return lo
+    return bpy.data.objects.get(LIGHT_NAME)
+
+
+def env_lights(context):
+    col = _active(context)
+    if not col:
+        return None
+    return "hjt_shaders.zzz_env_lights", col.name, not env_off(col)
+
+
+def _light_id(col):
+    if not col.get("zzz_light_id"):
+        used = {int(c.get("zzz_light_id", 0)) for c in characters()}
+        col["zzz_light_id"] = next(i for i in range(1, 10000) if i not in used)
+    return int(col["zzz_light_id"])
+
+
+def _receivers(name, objs):
+    rc = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+    for o in list(rc.objects):
+        if o not in objs:
+            rc.objects.unlink(o)
+    for o in objs:
+        if o.name not in rc.objects:
+            rc.objects.link(o)
+    for co in rc.collection_objects:
+        co.light_linking.link_state = "INCLUDE"
+    return rc
+
+
+def _sun_dir_drivers(o, lo):
+    o["zzz_light_dir"] = (0.0, 0.0, 1.0)
+    for i, expr in enumerate(SUN_DIR):
+        o.driver_remove('["zzz_light_dir"]', i)
+        d = o.driver_add('["zzz_light_dir"]', i).driver
+        d.type = "SCRIPTED"
+        for vn, ch in (("rx", "ROT_X"), ("ry", "ROT_Y"), ("rz", "ROT_Z")):
+            v = d.variables.new()
+            v.name = vn
+            v.type = "TRANSFORMS"
+            t = v.targets[0]
+            t.id = lo
+            t.transform_type = ch
+            t.transform_space = "WORLD_SPACE"
+            t.rotation_mode = "XYZ"
+        d.expression = expr
+
+
+def _make_char_lights(col, main):
+    arm = next((o for o in col.all_objects if o.type == "ARMATURE"), None)
+    lo, fl = char_lights(col)
+    if not lo:
+        lo = bpy.data.objects.new(CHAR_LIGHT + col.name, main.data.copy())
+        lo.data.name = lo.name
+        col.objects.link(lo)
+        if arm:
+            lo.parent = arm
+            lo.matrix_parent_inverse = arm.matrix_world.inverted()
+        lo.rotation_mode = main.rotation_mode
+        lo.location = main.matrix_world.translation.copy()
+        lo.rotation_euler = main.rotation_euler.copy()
+    for k in main.keys():
+        if k.startswith("zzz_") and k not in lo.keys():
+            lo[k] = main[k]
+    for src, dst in ((main, lo), (main.data, lo.data)):
+        for k in src.keys():
+            if k.startswith("zzz_") and k in dst.keys():
+                try:
+                    dst.id_properties_ui(k).update_from(src.id_properties_ui(k))
+                except TypeError:
+                    pass
+    if not fl:
+        fl = bpy.data.objects.new(CHAR_FACE_LIGHT + col.name, bpy.data.lights.new(CHAR_FACE_LIGHT + col.name, "SUN"))
+        col.objects.link(fl)
+        con = fl.constraints.new("COPY_TRANSFORMS")
+        con.target = lo
+        fl.hide_select = True
+    fl["zzz_face_of"] = lo.name
+    return lo, fl
+
+
+def sync_env_lights():
+    main = bpy.data.objects.get(LIGHT_NAME)
+    faces = set(face_objects())
+    out = {}
+    for col in characters():
+        off = env_off(col)
+        lo, fl = char_lights(col)
+        meshes = [o for o in col.all_objects if o.type == "MESH" and "hair_proxy" not in o.get("zzz_roles", "")]
+        if off and main:
+            lid = _light_id(col)
+            lo, fl = _make_char_lights(col, main)
+            for L in (lo, fl):
+                L["zzz_light_id"] = float(lid)
+                L.hide_viewport = False
+                L.hide_render = False
+            copy_light(lo, fl)
+            lo.light_linking.receiver_collection = _receivers("ZZZ Light Receivers " + col.name,
+                                                              [o for o in meshes if o not in faces])
+            fl.light_linking.receiver_collection = _receivers("ZZZ Face Light Receivers " + col.name,
+                                                              [o for o in meshes if o in faces])
+            for o in meshes:
+                o["zzz_light_id"] = float(lid)
+                o["zzz_env_off"] = 1.0
+                _sun_dir_drivers(o, lo)
+                o.update_tag()
+            out[col.name] = lo.name
+            continue
+        for o in meshes:
+            if "zzz_env_off" in o.keys():
+                o["zzz_env_off"] = 0.0
+            if "zzz_light_dir" in o.keys():
+                for i in range(3):
+                    o.driver_remove('["zzz_light_dir"]', i)
+                del o["zzz_light_dir"]
+            o.update_tag()
+        for L in (lo, fl):
+            if L:
+                L.hide_viewport = True
+                L.hide_render = True
+    _env_exclude_other_lights(env_pbr_objects())
+    return out
+
+
+class HJT_OT_zzz_env_lights(bpy.types.Operator):
+    bl_idname = "hjt_shaders.zzz_env_lights"
+    bl_label = "ENV Lights"
+    bl_description = ("On: every light in the scene lights this character. Off: only the character's own light "
+                      "(ZZZ_Light_<name>, in its collection, parented to its armature) lights it; other lights have no "
+                      "effect. No shader recompile")
+    bl_options = {"UNDO"}
+    name: bpy.props.StringProperty()
+    value: bpy.props.BoolProperty()
+
+    def execute(self, context):
+        col = bpy.data.collections.get(self.name)
+        if not col:
+            return {"CANCELLED"}
+        col["zzz_env_off"] = 0 if self.value else 1
+        info = sync_env_lights()
+        sc = context.scene
+        set_shadows(sc, bool(sc.get("zzz_self_shadow", 1)), bool(sc.get("zzz_cast_shadow", 1)))
+        self.report({"INFO"}, "ENV lights %s for %s" % ("on" if self.value else "off (own light %s)" % info.get(col.name, "?"),
+                                                         col.name))
+        return {"FINISHED"}
 
 
 class HJT_OT_zzz_shadows(bpy.types.Operator):
@@ -1429,7 +1643,7 @@ class HJT_OT_zzz_bb_key(bpy.types.Operator):
 classes = (HJT_PG_fx_live, HJT_PG_fx_stage, HJT_OT_zzz_show, HJT_OT_zzz_rebuild_char, HJT_OT_zzz_form, HJT_OT_zzz_switch, HJT_OT_zzz_shadows, HJT_OT_zzz_outline,
            HJT_OT_zzz_select_light, HJT_OT_zzz_screen_step, HJT_OT_zzz_screen_set, HJT_OT_zzz_screen_key,
            HJT_OT_zzz_bb_expr, HJT_OT_zzz_bb_key, HJT_OT_zzz_wengine, HJT_OT_zzz_fx_speed, HJT_OT_zzz_fx_apply, HJT_OT_zzz_fx_editor,
-           HJT_OT_zzz_st_mode, HJT_OT_zzz_rim_type)
+           HJT_OT_zzz_st_mode, HJT_OT_zzz_rim_type, HJT_OT_zzz_env_lights)
 
 def register_extra():
     bpy.types.Object.hjt_fx = bpy.props.PointerProperty(type=HJT_PG_fx_live)
@@ -1475,7 +1689,7 @@ def _draw_rim(body, context):
     for v, text in ((0, "Soft"), (1, "Hard")):
         row.operator("hjt_shaders.zzz_rim_type", text=text, depress=mode == v).mode = v
     if mode == 0:
-        sun = bpy.data.objects.get(LIGHT_NAME)
+        sun = light_object(context)
         if not sun:
             body.label(text="No light yet: Apply a model first", icon="INFO")
             return

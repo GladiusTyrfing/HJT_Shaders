@@ -59,11 +59,7 @@ def _val(v):
     return list(v) if hasattr(v, "__len__") and not isinstance(v, str) else v
 
 
-def sync_face_light(lo=None, fl=None):
-    lo = lo or bpy.data.objects.get("ZZZ_Light")
-    fl = fl or bpy.data.objects.get(FACE_LIGHT)
-    if not lo or not fl or lo.type != "LIGHT" or fl.type != "LIGHT":
-        return 0
+def copy_light(lo, fl):
     d, fd = lo.data, fl.data
     n = 0
     for a in LIGHT_ATTRS:
@@ -79,6 +75,31 @@ def sync_face_light(lo=None, fl=None):
     if fd.use_shadow:
         fd.use_shadow = False
         n += 1
+    return n
+
+
+def sync_char_lights():
+    n = 0
+    for fl in bpy.data.objects:
+        src = fl.get("zzz_face_of")
+        if not src or fl.type != "LIGHT":
+            continue
+        lo = bpy.data.objects.get(src)
+        if lo and lo.type == "LIGHT":
+            k = copy_light(lo, fl)
+            if k:
+                fl.data.update_tag()
+            n += k
+    return n
+
+
+def sync_face_light(lo=None, fl=None):
+    lo = lo or bpy.data.objects.get("ZZZ_Light")
+    fl = fl or bpy.data.objects.get(FACE_LIGHT)
+    if not lo or not fl or lo.type != "LIGHT" or fl.type != "LIGHT":
+        return 0
+    fd = fl.data
+    n = copy_light(lo, fl)
     fr = fl.light_linking.receiver_collection
     if fr and len(fr.objects):
         ex = lo.light_linking.receiver_collection
@@ -143,6 +164,7 @@ def _tick():
         pass
     try:
         sync_face_light()
+        sync_char_lights()
     except Exception:
         pass
     return INTERVAL
@@ -231,6 +253,9 @@ def exact_layer(scene):
             if m and cache[m.name]:
                 want.add(o)
                 break
+    for o in scene.objects:
+        if o.type == "LIGHT" and o.get("zzz_light_id") and not o.hide_render:
+            want.add(o)
     for o in list(pc.objects):
         if o not in want:
             pc.objects.unlink(o)

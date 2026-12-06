@@ -1,18 +1,13 @@
 {
   "entries": [
     {
-      "id": "2026-12-04-2",
-      "title": "Update 2026-12-04",
-      "date": "2026-12-04",
-      "fixed": [
-        "The hair shadow on the face now comes only from the hair, like in the game. Before, the neck, collar and earrings could draw thin shadow lines along the jaw and on the ears.",
-        "The see-through fringe (the hair over the eyes) now has an outline like in the game. The outline turns see-through over the eyes together with the hair, so it never hides them.",
-        "Double-sided clothes now show their inside like in the game, for example the red lining of Evelyn's coat.",
-        "Turning the add-on off or updating it no longer shows an error message."
-      ],
+      "id": "2026-12-06",
+      "title": "Update 2026-12-06",
+      "date": "2026-12-06",
+      "fixed": [],
       "new": [
-        "Rim light has its own section now, with two types. Soft is the game's soft rim, as before. Hard is a clean, clamped rim line that stays on the outer edges of the character, with strength, colour, width, depth gap and edge softness settings. Changing them is instant. Turn on Rim in Shader features to see it.",
-        "Press Rebuild on characters you already imported to get these fixes and the Hard rim."
+        "ENV Lights On/Off in the Light section, for every model (agents, monsters, NPCs, Bangboo, W-Engines and props). Off: the model gets its own light, named after it, inside its own collection and moving with its armature, and no other light in the scene affects it. Each model can have its own light. On: every light lights it again. Switching is instant.",
+        "Press Rebuild on models you already imported to get this."
       ]
     }
   ]
