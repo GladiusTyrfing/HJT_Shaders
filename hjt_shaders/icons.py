@@ -21,6 +21,17 @@ def get(name):
     return pc[name].icon_id
 
 
+def get_file(name, path):
+    pc = _pcoll["main"]
+    if pc is None:
+        return 0
+    if name not in pc:
+        if not os.path.isfile(path):
+            return 0
+        pc.load(name, path, "IMAGE")
+    return pc[name].icon_id
+
+
 def _button(layout, op, name, text, fallback):
     ic = get(name)
     if ic:

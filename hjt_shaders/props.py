@@ -52,6 +52,68 @@ class HJT_Prefs(bpy.types.AddonPreferences):
                 b.prop(self, p)
 
 
+_LIGHT_ITEMS = []
+
+
+def _light_profile(self):
+    col = bpy.data.collections.get(self.character) if self.character else None
+    gid = col.get("gs_game", "") if col else ""
+    return core.get(gid or self.game) if (gid or self.game) else None
+
+
+def _light_area_items(self, context):
+    p = _light_profile(self)
+    fn = getattr(p, "light_presets", None)
+    items = [(i, label, desc) for i, label, desc in (fn() if fn else [])]
+    _LIGHT_ITEMS[:] = items or [("NONE", "No game lighting data", "Download the game data first")]
+    return _LIGHT_ITEMS
+
+
+_WEATHER_ITEMS = []
+
+
+def _light_weather_items(self, context):
+    p = _light_profile(self)
+    fn = getattr(p, "light_weathers", None)
+    items = fn(self.light_area)[0] if fn and self.light_area != "NONE" else []
+    _WEATHER_ITEMS[:] = items or [("NONE", "Default", "The area's own weather")]
+    return _WEATHER_ITEMS
+
+
+def _light_game_changed(self, context):
+    p = _light_profile(self)
+    if self.light_game:
+        fn = getattr(p, "save_light_state", None)
+        if fn:
+            fn(context)
+        _light_changed(self, context)
+    else:
+        fn = getattr(p, "restore_light_state", None)
+        if fn:
+            fn(context)
+
+
+def _light_changed(self, context):
+    p = _light_profile(self)
+    fn = getattr(p, "apply_light_preset", None)
+    if fn and self.light_game and self.light_area != "NONE":
+        w = self.light_weather if self.light_weather != "NONE" else ""
+        fn(context, self.light_area, self.light_hour, weather=w)
+
+
+def _light_area_changed(self, context):
+    p = _light_profile(self)
+    fn = getattr(p, "light_weathers", None)
+    if fn and self.light_area != "NONE":
+        items, default = fn(self.light_area)
+        if default and any(i[0] == default for i in items):
+            _light_weather_items(self, context)
+            if self.light_weather != default:
+                self.light_weather = default
+                return
+    _light_changed(self, context)
+
+
 class HJT_Settings(bpy.types.PropertyGroup):
     game: bpy.props.EnumProperty(name="Game", items=core.profile_items)
     model_dir: bpy.props.StringProperty(name="Model", subtype="FILE_PATH",
@@ -62,6 +124,21 @@ class HJT_Settings(bpy.types.PropertyGroup):
                                        description="Save the .blend after applying (only if it has a file path)")
     character: bpy.props.StringProperty(name="Character")
     char_tab: bpy.props.StringProperty(name="Character Group")
+    light_game: bpy.props.BoolProperty(name="Game Lighting", default=False, update=_light_game_changed,
+                                       description="On: the area, weather and time of day set the light the way the game "
+                                                   "does. Off: your own light settings come back and the game lighting "
+                                                   "changes nothing. No shader recompile")
+    light_area: bpy.props.EnumProperty(name="Area", items=_light_area_items, update=_light_area_changed,
+                                       description="Use the game's lighting of this area: sun colour and strength, character "
+                                                   "light, ambient, scene LUT, exposure and bloom")
+    light_weather: bpy.props.EnumProperty(name="Weather", items=_light_weather_items, update=_light_changed,
+                                          description="The game's weather for this area. Changes the sun colour and the "
+                                                      "ambient light the way the weather does in the game")
+    light_hour: bpy.props.FloatProperty(name="Time of day", min=0.0, max=24.0, default=12.0, step=50, precision=1,
+                                        update=_light_changed,
+                                        description="Hour of the in-game day (0 midnight, 12 noon). Changes the character "
+                                                    "lighting the way the game does at this hour: light colour, warm or "
+                                                    "cool shadows, ambient, exposure and bloom. The sun direction stays yours")
 
 
 classes = (HJT_Prefs, HJT_Settings)

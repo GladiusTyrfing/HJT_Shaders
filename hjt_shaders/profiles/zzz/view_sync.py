@@ -152,7 +152,23 @@ def sync_outlines(scene=None):
     return n
 
 
+def keep_lighting(name="ZZZ Lighting", game="zzz"):
+    vl = bpy.context.view_layer
+    kids = vl.layer_collection.children
+    lights = next((c for c in kids if c.name == name), None)
+    if lights is not None and lights.exclude and any(not c.exclude and c.collection.get("gs_game") == game for c in kids):
+        lights.exclude = False
+        return True
+    return False
+
+
 def _tick():
+    if bpy.app.is_job_running("RENDER"):
+        return INTERVAL
+    try:
+        keep_lighting()
+    except Exception:
+        pass
     try:
         scene, vals = viewport_values()
         write(scene, vals)
@@ -168,51 +184,6 @@ def _tick():
     except Exception:
         pass
     return INTERVAL
-
-
-def _speed_curve(root):
-    ad = root.animation_data
-    if not ad or not ad.action:
-        return None
-    try:
-        from bpy_extras import anim_utils
-        cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
-    except Exception:
-        return None
-    return next((f for f in (cb.fcurves if cb else ()) if f.data_path == "hjt_fx.speed"), None)
-
-
-def _integral(fc, f):
-    sign = 1.0 if f >= 0 else -1.0
-    a = abs(f)
-    n = int(a)
-    s = lambda x: max(0.0, fc.evaluate(sign * x))
-    total = sum((s(i) + s(i + 1)) * 0.5 for i in range(n))
-    total += (a - n) * (s(n) + s(a)) * 0.5
-    return sign * total
-
-
-def fx_clock(scene):
-    fps = scene.render.fps / (scene.render.fps_base or 1.0)
-    f = scene.frame_current + scene.frame_subframe
-    for col in bpy.data.collections:
-        root = bpy.data.objects.get(col.get("zzz_fx_root", "")) if col.get("zzz_fx_root") else None
-        if not root or not root.get("zzz_fx_wired"):
-            continue
-        fc = _speed_curve(root)
-        off = (_integral(fc, f) - f * max(0.0, fc.evaluate(f))) / fps if fc else 0.0
-        for o in col.all_objects:
-            if o.type == "MESH" and abs(float(o.get("zzz_fx_time_offset", 0.0)) - off) > 1e-6:
-                o["zzz_fx_time_offset"] = off
-                o.update_tag()
-
-
-@persistent
-def _frame_pre(scene, *args):
-    try:
-        fx_clock(scene)
-    except Exception:
-        pass
 
 
 PASS = "ZZZ See Through Pass"
@@ -307,8 +278,6 @@ def register_extra():
         bpy.app.timers.register(_tick, first_interval=INTERVAL, persistent=True)
     if _render_pre not in bpy.app.handlers.render_pre:
         bpy.app.handlers.render_pre.append(_render_pre)
-    if _frame_pre not in bpy.app.handlers.frame_change_pre:
-        bpy.app.handlers.frame_change_pre.append(_frame_pre)
     for lst in (bpy.app.handlers.render_complete, bpy.app.handlers.render_cancel):
         if _render_done not in lst:
             lst.append(_render_done)

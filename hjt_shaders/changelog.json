@@ -1,13 +1,25 @@
 {
   "entries": [
     {
-      "id": "2026-12-06",
-      "title": "Update 2026-12-06",
+      "id": "2026-12-06-2",
+      "title": "Update 2026-12-06 (2)",
       "date": "2026-12-06",
-      "fixed": [],
+      "fixed": [
+        "Outlines in final renders and animation renders now always keep the camera's width. Before, moving around in the viewport while a render was running could change the outline width of some frames.",
+        "Setting a value to 0 or a colour to black no longer makes Blender pause to recompile the shader. Every slider and colour now changes instantly. The first load of a character can take a little longer.",
+        "Rim light and outlines no longer wobble in the viewport while an animation plays.",
+        "Importing a model now hides the other models right away, before the import starts, instead of only after it finished.",
+        "Characters no longer turn black when the lighting collection gets switched off, for example by Ctrl+clicking another collection in the Outliner. While a character is shown, its game's lighting collection now switches itself back on.",
+        "Effects you turned off with the eye button in the Effects list now stay off after pressing Rebuild. Before, Rebuild switched them back on while the list still showed them as off.",
+        "Blender no longer lags while the add-on panel shows a model with effects. The panel kept redrawing itself in a loop and used a whole CPU core even when you did nothing.",
+        "The Character LUT grade and Bloom + tonemap sections are now built the same way for every game, so they look and work alike everywhere. They look and behave just as before."
+      ],
       "new": [
-        "ENV Lights On/Off in the Light section, for every model (agents, monsters, NPCs, Bangboo, W-Engines and props). Off: the model gets its own light, named after it, inside its own collection and moving with its armature, and no other light in the scene affects it. Each model can have its own light. On: every light lights it again. Switching is instant.",
-        "Press Rebuild on models you already imported to get this."
+        "The Effects section now lists every material of the model that has effects, with the effects it uses. Click one to open the Material Preview editor on it and change its colours, strengths, speeds and sizes for your own look.",
+        "Every material in the Effects list now has an eye button to turn its effects off and on, and All on / All off buttons switch the whole model at once. Effects that are separate parts of the model, like a glowing veil, are hidden while off. Long lists get a search box.",
+        "If a model's export is missing a material or texture its materials need, a red Missing game data box under the model list now says which ones, so you know to export it again instead of wondering why an effect looks plain. The Character Report lists them too, at the top as warnings. Parts of a model that came without any material are listed there as well.",
+        "You can now pick your own outline colour for each character, monster and weapon in Shader features, next to Outline width. Outline color mix blends from the game's own outline colours (0) to your colour (1). Changing them is instant.",
+        "Press Rebuild on models you already imported to get these changes."
       ]
     }
   ]

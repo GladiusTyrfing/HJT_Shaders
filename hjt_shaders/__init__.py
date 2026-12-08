@@ -12,7 +12,7 @@ bl_info = {
 
 import importlib
 
-_SUBMODULES = ("core", "props", "ops", "ui", "changelog", "logs", "reports", "dev_reload")
+_SUBMODULES = ("core", "fx_kit", "props", "ops", "ui", "changelog", "logs", "reports", "dev_reload")
 
 
 def _modules():

@@ -1192,6 +1192,9 @@ def outline_color():
     b.new_frame("", rows=2)
     s = b.unbundle(gi.outputs["Surface"], [("Albedo", "RGBA"), ("Metal", "FLOAT"), ("Geo Normal", "VECTOR")])
     li = b.unbundle(gi.outputs["Light"], [("Dir", "VECTOR"), ("Color", "RGBA"), ("Post Outline Tint", "RGBA"), ("Ambient", "RGBA")])
+    b.new_frame("Your Color", rows=2, color=(0.25, 0.15, 0.12))
+    uc = b.attr("zzz_fx_outline_color", "OBJECT", "your outline color").outputs["Color"]
+    um = b.attr("zzz_fx_outline_mix", "OBJECT", "your color mix").outputs["Fac"]
     b.new_frame("Base", rows=3, color=(0.25, 0.2, 0.15))
     base = b.mixc(gi.outputs["Outline Albedo"], (1.0, 1.0, 1.0), b.v("SCALE", s["Albedo"], scale=b.m("SUBTRACT", 1.0, s["Metal"])))
     b.new_frame("HSV", rows=8, color=(0.12, 0.2, 0.2))
@@ -1213,6 +1216,7 @@ def outline_color():
     lcn = b.v("SCALE", lc, scale=b.m("DIVIDE", 1.0, lm))
     c = b.v("MULTIPLY", b.v("MULTIPLY", rgb.outputs[0], gi.outputs["Outline Color"]), gi.outputs["Color"])
     c = b.v("MULTIPLY", b.v("MULTIPLY", c, lcn), li["Post Outline Tint"])
+    c = b.mixc(um, c, b.v("MULTIPLY", b.v("MULTIPLY", uc, lcn), li["Post Outline Tint"]), "your color lit")
     g.links.new(c, go.inputs["Diffuse Light"])
     b.new_frame("Ambient", rows=4, color=(0.2, 0.2, 0.2))
     rgb0 = b.new("ShaderNodeCombineColor", mode="HSV")
@@ -1220,6 +1224,7 @@ def outline_color():
     b.put(rgb0.inputs[1], sa)
     b.put(rgb0.inputs[2], vk)
     u = b.v("MULTIPLY", b.v("MULTIPLY", b.v("MULTIPLY", rgb0.outputs[0], gi.outputs["Outline Color"]), gi.outputs["Color"]), li["Ambient"])
+    u = b.mixc(um, u, b.v("MULTIPLY", uc, li["Ambient"]), "your color ambient")
     g.links.new(u, go.inputs["Unlit"])
     finish(g, go, b)
 
@@ -1557,6 +1562,7 @@ def standard():
     g.links.new(final, noshadow.inputs[1])
     g.links.new(b.new("ShaderNodeBsdfTransparent").outputs[0], noshadow.inputs[2])
     g.links.new(b.switch("SHADER", OP, final, noshadow.outputs[0], "Outline Pass"), go.inputs["Shader"])
+    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -1594,6 +1600,7 @@ def scene_pbr():
     b.put(bs.inputs["Roughness"], rough)
     g.links.new(nm.outputs[0], bs.inputs["Normal"])
     g.links.new(bs.outputs[0], go.inputs["Shader"])
+    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -1841,7 +1848,9 @@ def weapon():
     envc = b.switch("VECTOR", G["Enable HDR"], b.v("MINIMUM", env, (1.0, 1.0, 1.0)), env, "Enable HDR")
     emi = b.v("SCALE", b.v("MULTIPLY", G["Emission Color"], alb), scale=mb, label="emission")
     em = b.new("ShaderNodeEmission")
-    b.put(em.inputs["Color"], b.switch("VECTOR", G["Outline Pass"], b.v("ADD", envc, emi), G["Outline Color"], "Outline Pass"))
+    woc = b.mixc(b.attr("zzz_fx_outline_mix", "OBJECT", "your color mix").outputs["Fac"], G["Outline Color"],
+                 b.attr("zzz_fx_outline_color", "OBJECT", "your outline color").outputs["Color"], "your outline color")
+    b.put(em.inputs["Color"], b.switch("VECTOR", G["Outline Pass"], b.v("ADD", envc, emi), woc, "Outline Pass"))
     lit_sh = b.new("ShaderNodeAddShader")
     g.links.new(acc.outputs[0], lit_sh.inputs[0])
     g.links.new(em.outputs[0], lit_sh.inputs[1])
@@ -1852,6 +1861,7 @@ def weapon():
     g.links.new(b.switch("SHADER", G["Outline Pass"], lit_sh.outputs[0], nos.outputs[0], "Outline Pass"), go.inputs["Shader"])
     oh = b.group("ZZZ Outline Hull", Width=G["Outline Width"], Weapon=True)
     g.links.new(b.switch("VECTOR", G["Outline Pass"], (0.0, 0.0, 0.0), oh.outputs["Displacement"], "Outline Pass"), go.inputs["Displacement"])
+    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -1900,6 +1910,7 @@ def screen():
     g.links.new(acc.outputs[0], add.inputs[0])
     g.links.new(em.outputs[0], add.inputs[1])
     g.links.new(add.outputs[0], go.inputs["Shader"])
+    value_barrier(g, b)
     finish(g, go, b)
 
 

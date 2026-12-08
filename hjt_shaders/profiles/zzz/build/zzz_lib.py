@@ -679,6 +679,64 @@ def organize(tree, b=None, go=None, material=False):
     _arrange(tree, secs, go, row=material)
 
 
+BARRIER_TYPES = ("VALUE", "RGBA", "VECTOR")
+BARRIER_SKIP = ("Skin Mat Id", "Use MatCap Mask", "Receive Shadows") + \
+    tuple("%s %d" % (n, k) for n in ("MatCap Blend Mode", "MatCap Refract", "Highlight Shape") for k in range(1, 6))
+
+
+def value_barrier(tree, b, skip=BARRIER_SKIP):
+    b.end_frame()
+    gis = [n for n in tree.nodes if n.bl_idname == "NodeGroupInput"]
+    zeros, adds = {}, {}
+    for l in [l for l in tree.links if l.from_node in gis]:
+        fs, ts = l.from_socket, l.to_socket
+        if fs.type not in BARRIER_TYPES or ts.type not in BARRIER_TYPES or fs.name in skip:
+            continue
+        fr = ts.node.parent
+        x, y = _loc(ts.node)
+        key = fr.name if fr is not None else ""
+        if key not in zeros:
+            geo = tree.nodes.new("ShaderNodeNewGeometry")
+            z = tree.nodes.new("ShaderNodeMath")
+            z.operation = "LESS_THAN"
+            z.label = "dynamic zero"
+            tree.links.new(geo.outputs["Backfacing"], z.inputs[0])
+            tree.links.new(geo.outputs["Backfacing"], z.inputs[1])
+            for n in (geo, z):
+                n.parent = fr
+            set_loc(geo, x - 520, y)
+            set_loc(z, x - 340, y)
+            zeros[key] = z.outputs[0]
+        z = zeros[key]
+        k = (key, fs.identifier)
+        if k not in adds:
+            if fs.type == "VALUE":
+                n = tree.nodes.new("ShaderNodeMath")
+                n.operation = "ADD"
+                tree.links.new(fs, n.inputs[0])
+                tree.links.new(z, n.inputs[1])
+            elif fs.type == "VECTOR":
+                n = tree.nodes.new("ShaderNodeVectorMath")
+                n.operation = "ADD"
+                tree.links.new(fs, n.inputs[0])
+                tree.links.new(z, n.inputs[1])
+            else:
+                n = tree.nodes.new("ShaderNodeMix")
+                n.data_type = "RGBA"
+                n.blend_type = "ADD"
+                n.clamp_factor = False
+                n.inputs[0].default_value = 1.0
+                tree.links.new(fs, n.inputs[6])
+                tree.links.new(z, n.inputs[7])
+            n.label = (fs.name or "value")[:MAX_LABEL]
+            n.parent = fr
+            set_loc(n, x - 180, y)
+            adds[k] = next(o for o in n.outputs if o.enabled)
+        tree.links.remove(l)
+        tree.links.new(adds[k], ts)
+    return len(adds)
+
+
 def fresh_group(name):
     g = bpy.data.node_groups.get(name)
     if g:

@@ -2,10 +2,11 @@ import hashlib
 import json
 import os
 import re
+import sys
 
 import bpy
 
-from ... import core, gamedata, icons
+from ... import core, datacheck, fx_kit, gamedata, icons, ui_kit
 from . import playables, view_sync
 from .view_sync import FACE_LIGHT, copy_light, sync_face_light, sync_outlines
 
@@ -21,6 +22,7 @@ SWITCHES = ("MatCap", "Specular", "Rim", "Emission", "Hair Shadow", "Cloth Shadi
 SHADER_GROUP = "ZZZ Avatar Standard"
 LIGHT_NAME = "ZZZ_Light"
 GROUP_PREFIX = "ZZZ "
+POST = {"compositor": "ZZZ Compositor", "grade": "ZZZ Character Grade", "bloom": "ZZZ Bloom", "tonemap": "ZZZ Game Tonemap"}
 
 
 def find_model(folder):
@@ -185,12 +187,17 @@ def ensure_shared(force=False):
     hg = src_hash("build_groups.py", "zzz_lib.py")
     g = bpy.data.node_groups.get(SHADER_GROUP)
     if force or not g or g.get("gs_hash") != hg:
-        keep = _group_values()
-        links = _group_links()
+        ns = bpy.app.driver_namespace
+        pend = ns.get("hjt_zzz_pending", {"links": [], "values": {}})
+        keep = dict(pend["values"])
+        keep.update(_group_values())
+        links = list(dict.fromkeys(pend["links"] + _group_links()))
+        ns["hjt_zzz_pending"] = {"links": links, "values": keep}
         out["groups"] = run("build_groups.py")
         bpy.data.node_groups[SHADER_GROUP]["gs_hash"] = hg
         out["kept_links"] = _restore_links(links)
         out["kept_values"] = _restore_values(keep)
+        ns.pop("hjt_zzz_pending", None)
     out["light"] = run("setup_light.py")
     hc = src_hash("build_grade.py", "zzz_lib.py")
     c = bpy.data.node_groups.get("ZZZ Compositor")
@@ -241,141 +248,48 @@ def build_character(col, force=False):
     rig = bangboo_rig(col)
     if rig:
         out["bangboo_faces"] = wire_bangboo(rig)
+    out["fx_states"] = fx_kit.restore_states(_me(), col)
     out["fx_speed"] = wire_fx_speed(col)
     out["env_lights"] = sync_env_lights()
+    out["missing"] = datacheck.store(col, (gamedata.root(ID),), lambda m: m.name.startswith("ZZZ "))
     return out
 
 
-FX_SPEED = "zzz_fx_speed"
-FX_DELTA = "zzz_fx_speed_delta"
-FX_OFFSET = "zzz_fx_time_offset"
-FX_ROOT = "zzz_fx_root"
-
-
-def fx_root(col):
-    if not col:
-        return None
-    o = bpy.data.objects.get(col.get(FX_ROOT, ""))
-    if o and o.name in col.all_objects:
-        return o
-    roots = [o for o in col.all_objects if o.parent is None or o.parent.name not in col.all_objects]
-    return next((o for o in roots if o.type == "ARMATURE"), None) or next((o for o in roots if o.type == "MESH"), None) or \
-        (roots[0] if roots else None)
-
-
-FX_WIRED = "zzz_fx_wired"
-FX_PATH = "hjt_fx.speed"
-
-
-class HJT_PG_fx_live(bpy.types.PropertyGroup):
-    speed: bpy.props.FloatProperty(name="Speed", default=1.0, min=0.0, soft_max=5.0, max=20.0,
-                                   description="Animation speed of the glow and screen effects (0 stops, 1 = game). Can be keyframed")
-    angle: bpy.props.FloatProperty(name="Direction", default=0.0, subtype="ANGLE", soft_min=-3.14159265, soft_max=3.14159265,
-                                   description="Direction the effect patterns move in, turned from the game's direction. Can be keyframed")
-    size: bpy.props.FloatProperty(name="Pattern size", default=1.0, min=0.05, soft_max=5.0, max=50.0,
-                                  description="Size of the moving patterns (2 = twice as big, 0.5 = half). Can be keyframed")
-    bright: bpy.props.FloatProperty(name="Brightness", default=1.0, min=0.0, soft_max=5.0, max=100.0,
-                                    description="Brightness of all glow and screen effects (0 off, 1 = game). Can be keyframed")
-    tint: bpy.props.FloatVectorProperty(name="Tint", size=3, subtype="COLOR", default=(1.0, 1.0, 1.0), min=0.0, soft_max=2.0,
-                                        description="Colour multiplied into the glow and screen effects (white = game). Can be keyframed")
-
-
-FX_LIVE = (("speed", FX_DELTA, "v - 1", None), ("angle", "zzz_fx_angle_rad", "v", None),
-           ("size", "zzz_fx_size_delta", "1 / max(v, 0.05) - 1", None), ("bright", "zzz_fx_bright_delta", "v - 1", None),
-           ("tint", "zzz_fx_tint_delta", "v - 1", 3))
+FX_PREFIX = "zzz_fx_"
+OUTLINE_SCALE = "zzz_outline_scale"
 FX_OLD = {"zzz_fx_speed": "speed", "zzz_fx_angle": "angle", "zzz_fx_size": "size", "zzz_fx_bright": "bright", "zzz_fx_tint": "tint"}
 
 
-def _drive(o, path, index, root, src, expr):
-    if o.animation_data:
-        for d in [d for d in o.animation_data.drivers if d.data_path == path and d.array_index == (index or 0)]:
-            o.animation_data.drivers.remove(d)
-    fc = o.driver_add(path, index) if index is not None else o.driver_add(path)
-    drv = fc.driver
-    drv.type = "SCRIPTED"
-    var = drv.variables.new()
-    var.name = "v"
-    var.type = "SINGLE_PROP"
-    var.targets[0].id_type = "OBJECT"
-    var.targets[0].id = root
-    var.targets[0].data_path = src
-    drv.expression = expr
-    drv.is_valid = True
+def _me():
+    return sys.modules[__name__]
 
 
-def _channelbag(ob):
-    ad = ob.animation_data if ob else None
-    if not ad or not ad.action:
-        return None
-    try:
-        from bpy_extras import anim_utils
-        return anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
-    except Exception:
-        return None
+def fx_root(col):
+    return fx_kit.fx_root(col, _me())
 
 
-def _migrate_fx(root, col):
-    if FX_SPEED in col.keys():
-        root.hjt_fx.speed = float(col[FX_SPEED])
-        del col[FX_SPEED]
+def wire_fx_speed(col):
+    return fx_kit.wire_fx(col, _me())
+
+
+def fx_live_missing(root):
+    return fx_kit.live_missing(root, _me())
+
+
+def fx_migrate(root, col):
+    if "zzz_fx_speed" in col.keys():
+        root.hjt_fx.speed = float(col["zzz_fx_speed"])
+        del col["zzz_fx_speed"]
     for old, new in FX_OLD.items():
         if old in root.keys():
             v = root[old]
             setattr(root.hjt_fx, new, tuple(v) if hasattr(v, "__len__") else float(v))
             del root[old]
-    cb = _channelbag(root)
+    cb = fx_kit.channelbag(root)
     for fc in (cb.fcurves if cb else ()):
         for old, new in FX_OLD.items():
             if fc.data_path == '["%s"]' % old:
                 fc.data_path = "hjt_fx." + new
-
-
-def _revalidate_fx():
-    for o in bpy.data.objects:
-        ad = o.animation_data
-        if not ad:
-            continue
-        hit = False
-        for d in ad.drivers:
-            if d.data_path.startswith('["zzz_fx') and not d.driver.is_valid:
-                d.driver.is_valid = True
-                d.driver.expression = d.driver.expression
-                hit = True
-        if hit:
-            o.update_tag()
-    return None
-
-
-def wire_fx_speed(col):
-    root = fx_root(col)
-    if not root or not hasattr(root, "hjt_fx"):
-        return 0
-    col[FX_ROOT] = root.name
-    _migrate_fx(root, col)
-    root[FX_WIRED] = 1
-    n = 0
-    for o in col.all_objects:
-        if o.type != "MESH":
-            continue
-        if FX_OFFSET not in o.keys():
-            o[FX_OFFSET] = 0.0
-        for attr, target, expr, size in FX_LIVE:
-            if target not in o.keys():
-                o[target] = [0.0] * size if size else 0.0
-            if size:
-                for i in range(size):
-                    _drive(o, '["%s"]' % target, i, root, "hjt_fx.%s[%d]" % (attr, i), expr)
-            else:
-                _drive(o, '["%s"]' % target, None, root, "hjt_fx." + attr, expr)
-        o.update_tag()
-        n += 1
-    if not bpy.app.timers.is_registered(_revalidate_fx):
-        bpy.app.timers.register(_revalidate_fx, first_interval=0.3)
-    return n
-
-
-def fx_live_missing(root):
-    return not root or not root.get(FX_WIRED)
 
 
 def prefab_name(col):
@@ -505,6 +419,7 @@ def apply(context, folder, then=None):
         info["check"] = run("check_trees.py")
         return agent, info
 
+    show(agent)
     if then is not None:
         col, imported = import_model(fbx, agent, then=lambda c: then(*finish(c, "hjt_fbx_plus")))
         if imported == "pending":
@@ -784,7 +699,6 @@ def _env_exclude_other_lights(pbr):
             L.light_linking.receiver_collection = ex
             n += 1
     return n
-
 
 
 def post_light_link(lo):
@@ -1191,318 +1105,27 @@ def fx_materials(col):
     return out
 
 
-_FX_ITEMS = {"items": []}
+def fx_node(m):
+    return _shader_node_of(m)
 
 
-def _fx_mat_items(self, context):
-    col = bpy.data.collections.get(self.name)
-    items = [(m.name, m.name, "", "MATERIAL", i) for i, (m, _) in enumerate(fx_materials(col))]
-    _FX_ITEMS["items"] = items or [("", "(no effect materials)", "")]
-    return _FX_ITEMS["items"]
+def fx_switches(n):
+    return [s for s in ("Glow Always", "Glow B Always", "Screen Always", "W-Engine Glow") if s in n.inputs]
 
 
-def _stage_attr(sock_name):
-    return re.sub(r"\W+", "_", sock_name.lower())
-
-
-def _stage_kind(s):
-    if s in ("Screen Scale", "Screen Blink", "Screen Multiply") or s.endswith(("Two Colors", "Multiply Albedo")):
+def fx_stage_kind(s):
+    if s in ("Screen Scale", "Screen Blink", "Screen Multiply"):
         return "bool"
-    if s.endswith("Blend Mode"):
-        return "int"
-    if s.endswith(("Color", "Color 2")):
-        return "color"
-    if s.endswith(("Scale", "Offset", "Speed", "Move")):
-        return "vec"
-    return "float"
+    return None
 
 
-_STAGING = {"busy": False}
+def fx_label(s):
+    return s.replace("Glow B ", "").replace("Glow ", "").replace("Screen ", "")
 
 
-def _stage_write(st, s):
-    mat = bpy.data.materials.get(st.material)
-    node = _shader_node_of(mat)
-    if not node or s not in node.inputs:
-        return False
-    sock = node.inputs[s]
-    new = _stage_get(st, s)
-    if new == _sock_val(sock):
-        return False
-    sock.default_value = new if sock.type in ("RGBA", "VECTOR") else type(sock.default_value)(new)
-    return True
+def fx_preview_elsewhere(col):
+    return bool(wengine_nodes(col) or sig_targets(col))
 
-
-def _stage_live_update(s):
-    def update(self, context):
-        if not _STAGING["busy"] and self.live_view:
-            _stage_write(self, s)
-    return update
-
-
-def _live_toggled(self, context):
-    if self.live_view and not _STAGING["busy"]:
-        mat = bpy.data.materials.get(self.material)
-        node = _shader_node_of(mat)
-        for s in _layer_socks(node) if node else ():
-            _stage_write(self, s)
-
-
-def _stage_annotations():
-    ann = {"material": bpy.props.StringProperty(), "show_settings": bpy.props.BoolProperty(name="Material settings", default=True),
-           "live_view": bpy.props.BoolProperty(name="Live view", default=False, update=_live_toggled,
-                                               description="On: every change shows in the viewport straight away (recompiles the "
-                                                           "material on each change). Off: change freely, then press Apply once")}
-    for _, _, socks in FX_LAYER_UI:
-        for s in socks:
-            k = _stage_kind(s)
-            up = _stage_live_update(s)
-            if k == "bool":
-                p = bpy.props.BoolProperty(name=s, update=up)
-            elif k == "int":
-                p = bpy.props.IntProperty(name=s, min=0, max=2, update=up)
-            elif k == "color":
-                p = bpy.props.FloatVectorProperty(name=s, size=4, subtype="COLOR", min=0.0, soft_max=1.0, default=(1.0, 1.0, 1.0, 1.0),
-                                                  update=up)
-            elif k == "vec":
-                p = bpy.props.FloatVectorProperty(name=s, size=3, update=up)
-            else:
-                p = bpy.props.FloatProperty(name=s, update=up)
-            ann[_stage_attr(s)] = p
-    return ann
-
-
-HJT_PG_fx_stage = type("HJT_PG_fx_stage", (bpy.types.PropertyGroup,), {"__annotations__": _stage_annotations()})
-
-
-def _layer_socks(node):
-    return [s for _, active, socks in FX_LAYER_UI if active(node) for s in socks
-            if s in node.inputs and hasattr(node.inputs[s], "default_value")]
-
-
-def _sock_val(sock):
-    v = sock.default_value
-    if sock.type in ("RGBA", "VECTOR"):
-        return [float(x) for x in v]
-    if sock.type == "BOOLEAN":
-        return bool(v)
-    if sock.type == "INT":
-        return int(v)
-    return float(v)
-
-
-def _stage_get(st, s):
-    v = getattr(st, _stage_attr(s))
-    return [float(x) for x in v] if hasattr(v, "__len__") else v
-
-
-def fx_stage(mat):
-    st = bpy.context.window_manager.hjt_fx_stage
-    node = _shader_node_of(mat)
-    if not node:
-        return 0
-    _STAGING["busy"] = True
-    try:
-        st.material = mat.name
-        for s in _layer_socks(node):
-            setattr(st, _stage_attr(s), _sock_val(node.inputs[s]))
-    finally:
-        _STAGING["busy"] = False
-    return len(_layer_socks(node))
-
-
-def fx_stage_dirty(mat):
-    st = bpy.context.window_manager.hjt_fx_stage
-    node = _shader_node_of(mat)
-    if not node or st.material != mat.name:
-        return False
-    for s in _layer_socks(node):
-        a = _stage_get(st, s)
-        b = _sock_val(node.inputs[s])
-        a = a if isinstance(a, list) else [a]
-        b = b if isinstance(b, list) else [b]
-        if any(abs(float(x) - float(y)) > 1e-6 for x, y in zip(a, b)):
-            return True
-    return False
-
-
-def _fx_mat_changed(self, context):
-    m = bpy.data.materials.get(self.material)
-    if m:
-        fx_stage(m)
-
-
-class HJT_OT_zzz_fx_apply(bpy.types.Operator):
-    bl_idname = "hjt_shaders.zzz_fx_apply"
-    bl_label = "Apply Effect Settings"
-    bl_description = "Write the edited effect settings to the material (recompiles it once)"
-    bl_options = {"UNDO"}
-    material: bpy.props.StringProperty()
-    reset: bpy.props.BoolProperty(options={"SKIP_SAVE"})
-
-    def execute(self, context):
-        mat = bpy.data.materials.get(self.material)
-        node = _shader_node_of(mat)
-        if not node:
-            return {"CANCELLED"}
-        if self.reset:
-            fx_stage(mat)
-            return {"FINISHED"}
-        st = context.window_manager.hjt_fx_stage
-        if st.material != mat.name:
-            return {"CANCELLED"}
-        n = 0
-        for s in _layer_socks(node):
-            sock = node.inputs[s]
-            new = _stage_get(st, s)
-            if new != _sock_val(sock):
-                sock.default_value = new if sock.type in ("RGBA", "VECTOR") else type(sock.default_value)(new)
-                n += 1
-        self.report({"INFO"}, "%d effect setting%s applied" % (n, "" if n == 1 else "s"))
-        return {"FINISHED"}
-
-
-class HJT_OT_zzz_fx_editor(bpy.types.Operator):
-    bl_idname = "hjt_shaders.zzz_fx_editor"
-    bl_label = "Material Preview"
-    bl_description = ("Open the effect editor for this character: live direction, pattern size, brightness, tint and speed "
-                      "(no recompile, can be keyframed), plus each material's effect settings (applied with one button)")
-    name: bpy.props.StringProperty(options={"SKIP_SAVE"})
-    material: bpy.props.EnumProperty(name="Material", items=_fx_mat_items, update=_fx_mat_changed, options={"SKIP_SAVE"})
-
-    def invoke(self, context, event):
-        mats = fx_materials(bpy.data.collections.get(self.name))
-        names = [m.name for m, _ in mats]
-        if names:
-            pick = self.material if self.material in names else names[0]
-            if self.material != pick:
-                self.material = pick
-            fx_stage(bpy.data.materials[pick])
-        return context.window_manager.invoke_popup(self, width=440)
-
-    def execute(self, context):
-        return {"FINISHED"}
-
-    def _head(self, layout, title, icon, sec, hint=""):
-        row = layout.row()
-        ic = icons.get(sec) if sec else 0
-        if ic:
-            row.label(text=title, icon_value=ic)
-        else:
-            row.label(text=title, icon=icon)
-        if hint:
-            r = row.row()
-            r.alignment = "RIGHT"
-            r.enabled = False
-            r.label(text=hint)
-
-    def draw(self, context):
-        lay = self.layout
-        col = bpy.data.collections.get(self.name)
-        root = fx_root(col)
-        if not root:
-            lay.label(text="No character", icon="ERROR")
-            return
-        self._head(lay, "Effects  ·  " + col.name, "SHADERFX", "sec_fx_editor")
-        box = lay.box()
-        self._head(box, "Live controls", "TIME", "sec_fx_speed", "instant, can be keyframed")
-        if fx_live_missing(root):
-            box.operator("hjt_shaders.zzz_rebuild_char", text="Rebuild to add speed, direction, size and tint",
-                         icon="FILE_REFRESH").name = col.name
-        else:
-            fx = root.hjt_fx
-            sp = box.column()
-            sp.use_property_split = True
-            sp.use_property_decorate = True
-            sp.prop(fx, "speed", text="Speed")
-            for p in ("angle", "size", "bright", "tint"):
-                sp.prop(fx, p)
-        mats = fx_materials(col)
-        if not mats:
-            lay.label(text="No effect materials on this character", icon="INFO")
-            return
-        st = context.window_manager.hjt_fx_stage
-        mat = bpy.data.materials.get(self.material) or mats[0][0]
-        node = next((n for m, n in mats if m == mat), mats[0][1])
-        box = lay.box()
-        self._head(box, "Material effect settings", "NODE_MATERIAL", "sec_features", "%d material%s" % (len(mats), "" if len(mats) == 1 else "s"))
-        r = box.row(align=True)
-        r.scale_y = 1.15
-        r.prop(self, "material", text="")
-        if st.material != mat.name:
-            op = box.operator("hjt_shaders.zzz_fx_apply", text="Load settings of " + mat.name, icon="IMPORT")
-            op.material = mat.name
-            op.reset = True
-            return
-        r = box.row(align=True)
-        r.prop(st, "live_view", text="Live view" if st.live_view else "Apply when done", toggle=True,
-               icon="HIDE_OFF" if st.live_view else "CHECKMARK")
-        hint = box.row()
-        hint.enabled = False
-        hint.label(text="Every change recompiles the material" if st.live_view else "Change freely, Apply recompiles once")
-        for title, active, socks in FX_LAYER_UI:
-            if not active(node):
-                continue
-            head, body = box.panel("hjt_fx_layer_" + _stage_attr(title), default_closed=False)
-            head.label(text=title, icon="SHADERFX")
-            if not body:
-                continue
-            grid = body.grid_flow(columns=2, even_columns=True, align=True)
-            vecs = []
-            for s in socks:
-                if s not in node.inputs:
-                    continue
-                attr = _stage_attr(s)
-                label = s.replace("Glow B ", "").replace("Glow ", "").replace("Screen ", "")
-                if _stage_kind(s) == "vec":
-                    vecs.append((attr, label))
-                else:
-                    grid.prop(st, attr, text=label)
-            for attr, label in vecs:
-                row = body.row(align=True)
-                row.label(text=label)
-                row.prop(st, attr, index=0, text="X")
-                row.prop(st, attr, index=1, text="Y")
-        row = box.row(align=True)
-        row.scale_y = 1.2
-        if not st.live_view:
-            dirty = fx_stage_dirty(mat)
-            row.alert = dirty
-            op = row.operator("hjt_shaders.zzz_fx_apply", text="Apply" if dirty else "No changes", icon="CHECKMARK")
-            op.material = mat.name
-            row.alert = False
-        op = row.operator("hjt_shaders.zzz_fx_apply", text="Reset" if not st.live_view else "Reload from material", icon="LOOP_BACK")
-        op.material = mat.name
-        op.reset = True
-
-
-class HJT_OT_zzz_fx_speed(bpy.types.Operator):
-    bl_idname = "hjt_shaders.zzz_fx_speed"
-    bl_label = "Effect Speed"
-    bl_description = "Set how fast this character's glow and screen effects move (0 stops them, 1 is the game's speed)"
-    bl_options = {"UNDO"}
-    name: bpy.props.StringProperty()
-    value: bpy.props.FloatProperty(min=0.0)
-    key: bpy.props.BoolProperty(options={"SKIP_SAVE"})
-
-    def execute(self, context):
-        col = bpy.data.collections.get(self.name)
-        root = fx_root(col)
-        if not root or not hasattr(root, "hjt_fx"):
-            return {"CANCELLED"}
-        if fx_live_missing(root):
-            wire_fx_speed(col)
-        if not self.key:
-            root.hjt_fx.speed = self.value
-        if self.key or fx_speed_animated(root):
-            root.keyframe_insert(FX_PATH, frame=context.scene.frame_current)
-        root.update_tag()
-        return {"FINISHED"}
-
-
-def fx_speed_animated(root):
-    cb = _channelbag(root)
-    return bool(cb and any(f.data_path == FX_PATH for f in cb.fcurves))
 
 
 class HJT_OT_zzz_wengine(bpy.types.Operator):
@@ -1640,25 +1263,17 @@ class HJT_OT_zzz_bb_key(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (HJT_PG_fx_live, HJT_PG_fx_stage, HJT_OT_zzz_show, HJT_OT_zzz_rebuild_char, HJT_OT_zzz_form, HJT_OT_zzz_switch, HJT_OT_zzz_shadows, HJT_OT_zzz_outline,
+classes = (HJT_OT_zzz_show, HJT_OT_zzz_rebuild_char, HJT_OT_zzz_form, HJT_OT_zzz_switch, HJT_OT_zzz_shadows, HJT_OT_zzz_outline,
            HJT_OT_zzz_select_light, HJT_OT_zzz_screen_step, HJT_OT_zzz_screen_set, HJT_OT_zzz_screen_key,
-           HJT_OT_zzz_bb_expr, HJT_OT_zzz_bb_key, HJT_OT_zzz_wengine, HJT_OT_zzz_fx_speed, HJT_OT_zzz_fx_apply, HJT_OT_zzz_fx_editor,
+           HJT_OT_zzz_bb_expr, HJT_OT_zzz_bb_key, HJT_OT_zzz_wengine,
            HJT_OT_zzz_st_mode, HJT_OT_zzz_rim_type, HJT_OT_zzz_env_lights)
 
 def register_extra():
-    bpy.types.Object.hjt_fx = bpy.props.PointerProperty(type=HJT_PG_fx_live)
-    bpy.types.WindowManager.hjt_fx_stage = bpy.props.PointerProperty(type=HJT_PG_fx_stage)
     view_sync.register_extra()
 
 
 def unregister_extra():
     view_sync.unregister_extra()
-    for owner, name in ((bpy.types.WindowManager, "hjt_fx_stage"), (bpy.types.Object, "hjt_fx")):
-        if hasattr(owner, name):
-            try:
-                delattr(owner, name)
-            except (AttributeError, RuntimeError):
-                pass
 
 
 SHOW_OP = "hjt_shaders.zzz_show"
@@ -1734,40 +1349,6 @@ def _forms(path):
     return data
 
 
-def _grade_node():
-    comp = bpy.data.node_groups.get("ZZZ Compositor")
-    if not comp:
-        return None
-    return next((n for n in comp.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Character Grade"), None)
-
-
-def _bloom_node():
-    comp = bpy.data.node_groups.get("ZZZ Compositor")
-    if not comp:
-        return None
-    return next((n for n in comp.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Bloom"), None)
-
-
-def _draw_bloom(body, context):
-    bn = _bloom_node()
-    if not bn:
-        body.label(text="No compositor bloom yet: Apply a model first", icon="INFO")
-        return
-    body.prop(bn.inputs["Bloom"], "default_value", text="Bloom")
-    body.prop(bn.inputs["Preset"], "default_value", text="Preset")
-    col = body.column(align=True)
-    col.prop(bn.inputs["Threshold"], "default_value", text="Threshold (game 0.45)")
-    col.prop(bn.inputs["Strength"], "default_value", text="Strength (1 = game)")
-    comp = bpy.data.node_groups.get("ZZZ Compositor")
-    tn = next((n for n in comp.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Game Tonemap"), None) if comp else None
-    if tn:
-        body.separator()
-        body.prop(tn.inputs["Tonemap"], "default_value", text="Game tonemap (UberPost LUT)")
-        col = body.column(align=True)
-        col.prop(tn.inputs["LUT"], "default_value", text="Scene LUT")
-        col.prop(tn.inputs["Exposure"], "default_value", text="Exposure")
-
-
 def _mod_input(mod, name):
     for it in mod.node_group.interface.items_tree:
         if getattr(it, "in_out", None) == "INPUT" and it.name == name:
@@ -1777,13 +1358,11 @@ def _mod_input(mod, name):
 
 def _draw_forms(body, context):
     act = _active(context)
-    forms = _forms(char_ctx(act)["FORMS"]) if act else {}
-    row = body.row(align=True)
-    cur = act.get("zzz_form", "1")
-    for k, v in forms.items():
-        op = row.operator("hjt_shaders.zzz_form", text=v.get("label", k), depress=(k == cur))
-        op.name = act.name
-        op.form = k
+    if not act:
+        return
+    forms = _forms(char_ctx(act)["FORMS"])
+    ui_kit.draw_forms(body, act, [(k, v.get("label", k)) for k, v in forms.items()], act.get("zzz_form", "1"),
+                      "hjt_shaders.zzz_form")
 
 
 def _draw_features(body, context):
@@ -1813,8 +1392,7 @@ def _draw_features(body, context):
         op = grid.operator("hjt_shaders.zzz_outline", text="Outline", depress=on)
         op.name = act.name
         op.value = not on
-        if "zzz_outline_scale" in context.scene.keys():
-            body.prop(context.scene, '["zzz_outline_scale"]', text="Outline width")
+        ui_kit.draw_outline(body, context, _me())
 
 
 def _draw_see_through(body, context):
@@ -1855,16 +1433,6 @@ def _draw_hair_shadow(body, context):
     if "zzz_hs_xyz" in face.keys():
         for i, label in enumerate(("X (cm)", "Y (cm)", "Z (cm)")):
             col.prop(face, '["zzz_hs_xyz"]', index=i, text=label)
-
-
-def _draw_grade(body, context):
-    gn = _grade_node()
-    if not gn:
-        body.label(text="No compositor grade yet: Apply a model first", icon="INFO")
-        return
-    for s in ("On", "LUT", "Mix", "Exposure", "Invert", "Tint Amount", "Tint Dark", "Tint Bright"):
-        if s in gn.inputs:
-            body.prop(gn.inputs[s], "default_value", text=s)
 
 
 def _draw_screen(body, context):
@@ -1962,47 +1530,10 @@ def _draw_wengine(body, context):
             continue
         row = colm.row(align=True)
         row.label(text=m.name, icon="MATERIAL")
-        op = row.operator("hjt_shaders.zzz_fx_editor", text="", icon="PREFERENCES")
+        op = row.operator("hjt_shaders.fx_editor", text="", icon="PREFERENCES")
         op.name = col.name
-        op.material = m.name
-    _open_preview(body, col)
-
-
-def _open_preview(layout, col):
-    r = layout.row()
-    r.scale_y = 1.2
-    ic = icons.get("sec_fx_editor")
-    if ic:
-        op = r.operator("hjt_shaders.zzz_fx_editor", text="Open Material Preview", icon_value=ic)
-    else:
-        op = r.operator("hjt_shaders.zzz_fx_editor", text="Open Material Preview", icon="MATERIAL")
-    op.name = col.name
-
-
-def _draw_fx_speed(body, context):
-    col = _active(context)
-    root = fx_root(col)
-    if fx_live_missing(root) or not hasattr(root, "hjt_fx"):
-        body.operator("hjt_shaders.zzz_rebuild_char", text="Rebuild to add the effect controls", icon="FILE_REFRESH").name = col.name
-        return
-    row = body.row(align=True)
-    row.prop(root.hjt_fx, "speed", text="Speed (0 stops, 1 = game)")
-    op = row.operator("hjt_shaders.zzz_fx_speed", text="", icon="KEY_HLT" if not fx_speed_animated(root) else "KEYINGSET")
-    op.name = col.name
-    op.key = True
-    row = body.row(align=True)
-    cur = float(root.hjt_fx.speed)
-    for label, v in (("Stop", 0.0), ("Half", 0.5), ("Game", 1.0), ("Double", 2.0)):
-        op = row.operator("hjt_shaders.zzz_fx_speed", text=label, depress=abs(cur - v) < 1e-4)
-        op.name = col.name
-        op.value = v
-    body.label(text="Keyframe it to change speed over time", icon="INFO")
-    if not (wengine_nodes(col) or sig_targets(col)):
-        _open_preview(body, col)
-
-
-def _draw_fx_only(body, context):
-    _open_preview(body, _active(context))
+        op.start = m.name
+    fx_kit.open_preview(body, col)
 
 
 def _draw_bangboo(body, context):
@@ -2048,9 +1579,9 @@ def ui_sections(context):
     if wengine_nodes(act) or sig_targets(act):
         out.append(("wengine", "W-Engine glow (signature)", "LIGHT_SUN", False, _draw_wengine))
     if has_moving_fx(act):
-        out.append(("fx_speed", "Effect animation speed", "TIME", False, _draw_fx_speed))
+        out.append("fx_speed")
     elif has_fx(act) and not (wengine_nodes(act) or sig_targets(act)):
-        out.append(("fx_editor", "Effects", "SHADERFX", False, _draw_fx_only))
+        out.append("fx_editor")
     if bangboo_faces(bangboo_rig(act)):
         out.append(("bangboo", "Bangboo expression", "MONKEY", False, _draw_bangboo))
     out += ["light",
@@ -2058,6 +1589,6 @@ def ui_sections(context):
             "emission",
             ("hair_shadow", "Hair shadow on face", "MOD_MASK", True, _draw_hair_shadow),
             ("see_through", "See-through fringe", "HIDE_OFF", True, _draw_see_through),
-            ("grade", "Character LUT grade", "COLOR", True, _draw_grade),
-            ("bloom", "Bloom + tonemap (game)", "LIGHT_SUN", True, _draw_bloom)]
+            "grade",
+            "bloom"]
     return out

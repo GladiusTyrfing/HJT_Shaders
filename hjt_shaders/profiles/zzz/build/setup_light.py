@@ -11,6 +11,7 @@ if not sun:
     col.objects.link(sun)
     sun.rotation_euler = (math.radians(50), math.radians(20), math.radians(35))
 sc.eevee.taa_samples = max(sc.eevee.taa_samples, 16)
+sc.eevee.use_taa_reprojection = False
 sc.eevee.ray_tracing_options.screen_trace_quality = 1.0
 sc.driver_remove('["zzz_light_dir"]')
 sc.driver_remove('["zzz_light_color"]')

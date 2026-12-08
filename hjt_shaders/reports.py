@@ -5,7 +5,7 @@ import re
 
 import bpy
 
-from . import core, logs
+from . import core, datacheck, logs
 
 
 def _val(v):
@@ -135,6 +135,28 @@ def build(context):
             add("  %s = %s" % (k, _val(col[k])))
     add("Visible: %s" % core.char_visible(col.name))
     add("")
+    add("== Missing game data ==")
+    try:
+        from . import gamedata
+        extra = (gamedata.root(p.ID),) if p else ()
+    except Exception:
+        extra = ()
+    miss = datacheck.scan(col, extra)
+    if miss is None:
+        add("Not checked (model folder not found)")
+    elif not miss["materials"] and not miss["textures"] and not miss.get("meshes"):
+        add("None: every material file and texture the materials ask for is in the export")
+    else:
+        for oname in miss.get("meshes") or ():
+            add("Part without material: %s" % oname)
+            warn.append("Missing game data: part %s has no material in the export" % oname)
+        for mname in miss["materials"]:
+            add("Material file missing: %s" % mname)
+            warn.append("Missing game data: material file %s is not in the export" % mname)
+        for tname, users in miss["textures"].items():
+            add("Texture missing: %s  (used by %s)" % (tname, ", ".join(users)))
+            warn.append("Missing game data: texture %s is not in the export (used by %s)" % (tname, ", ".join(users[:3])))
+    add("")
     add("== Objects ==")
     seen = []
     for o in sorted(col.all_objects, key=lambda o: o.name):
@@ -163,13 +185,13 @@ def build(context):
     add("== Materials ==")
     stems = _tex_stems(md)
     add("Texture files in model folder: %d" % len(stems))
+    for d in extra:
+        stems |= _tex_stems(d)
     for m in seen:
         jf, sh, js = _json_for(md, m)
         n = _shader_node(m)
         add("%s" % m.name)
         add("    game material file: %s | game shader: %s" % (jf or "NOT FOUND", sh or "?"))
-        if not jf:
-            warn.append("No material file for %s" % m.name)
         add("    shader node: %s | render: %s | colour id: %s" % (n.node_tree.name if n else "NONE", getattr(m, "surface_render_method", "?"),
                                                                 m.get("zzz_colour_id", "-")))
         if not n:
@@ -179,8 +201,6 @@ def build(context):
             has_name = tname.lower() in stems
             state = "file found" if has_file else "plain texture found" if has_name else "NOT IN MODEL FOLDER"
             add("    asks for [%s]: %s%s  -> %s" % (slot, tname, (" | file " + fstem) if fstem and fstem.lower() != tname.lower() else "", state))
-            if slot == "_MainTex" and not (has_file or has_name):
-                warn.append("%s: colour texture %s is not in the model folder" % (m.name, fstem or tname))
         for t in (x for x in m.node_tree.nodes if x.type == "TEX_IMAGE") if m.node_tree else ():
             line = _image_line(t.image)
             add("    texture [%s]: %s" % (t.label or t.name, line))
@@ -216,8 +236,8 @@ def build(context):
 class HJT_OT_char_report(bpy.types.Operator):
     bl_idname = "hjt_shaders.char_report"
     bl_label = "Character Report"
-    bl_description = ("Write a report of the active character (meshes, materials, game shaders, textures, every shader "
-                      "value, scene and compositor settings) to the logs folder and copy it to the clipboard, "
+    bl_description = ("Write a report of the active character (missing game data, meshes, materials, game shaders, "
+                      "textures, every shader value, scene and compositor settings) to the logs folder and copy it to the clipboard, "
                       "to share when asking for help. No personal or PC information is included")
 
     def execute(self, context):
