@@ -1278,6 +1278,50 @@ def unregister_extra():
 
 SHOW_OP = "hjt_shaders.zzz_show"
 REBUILD_OP = "hjt_shaders.zzz_rebuild_char"
+_REBUILD_CACHE = {}
+
+
+def _uses_slots(me, slots):
+    import numpy as np
+    mi = np.zeros(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("material_index", mi)
+    return bool(np.isin(mi, list(slots)).any())
+
+
+def _no_outline(objs):
+    outl = {o.get("zzz_outline_of") for o in objs if o.get("zzz_outline_of") and not o.get("zzz_backfaces")}
+    back = {o.get("zzz_outline_of") for o in objs if o.get("zzz_outline_of") and o.get("zzz_backfaces")}
+    miss = []
+    for o in objs:
+        if o.get("zzz_outline_of") or "hair_proxy" in o.get("zzz_roles", "").split(","):
+            continue
+        mats = list(o.data.materials)
+        need = any(m and m.get("zzz_outline", 0) and bpy.data.materials.get(m.get("zzz_outline_mat", "")) for m in mats)
+        if need and o.name not in outl:
+            miss.append(o.name)
+            continue
+        bslots = {i for i, m in enumerate(mats) if m and m.get("zzz_backuv")}
+        if bslots and o.name not in back and _uses_slots(o.data, bslots):
+            miss.append(o.name)
+    return miss
+
+
+def needs_rebuild(col):
+    if not col:
+        return []
+    objs = [o for o in col.objects if o.type == "MESH" and o.data]
+    sig = tuple((o.name, o.data.name, len(o.data.polygons), tuple(m.name if m else "" for m in o.data.materials),
+                 o.get("zzz_outline_of"), o.get("zzz_backfaces")) for o in objs)
+    hit = _REBUILD_CACHE.get(col.name)
+    if hit and hit[0] == sig:
+        return hit[1]
+    miss = _no_outline(objs)
+    if len(_REBUILD_CACHE) > 64:
+        _REBUILD_CACHE.clear()
+    _REBUILD_CACHE[col.name] = (sig, miss)
+    return miss
+
+
 LIGHT_PROPS = ()
 RIM_PROPS = (("zzz_rim_color", "Color"), ("zzz_rim_intensity", "Intensity"),
              ("zzz_rim_style_height", "Top only (1) / all edges (0)"), ("zzz_rim_style_below", "Boost from below"),

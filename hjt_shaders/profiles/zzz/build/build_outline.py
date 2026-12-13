@@ -6,6 +6,12 @@ from mathutils import Matrix
 AGENT = globals().get("AGENT", "Ellen")
 MOD = "ZZZ Outline"
 GN = "ZZZ Outline Hull GN"
+LIVE_GN = "ZZZ Live Hull GN"
+LIVE_MOD = "ZZZ Live Hull"
+LIVE_VER = 2
+SLOTS = 16
+PIN = "zzz_rim_pin"
+NUV = "zzz_outline_uv1"
 on = bool(bpy.context.scene.get("zzz_outline_on", 1))
 agent_col = bpy.data.collections[AGENT]
 
@@ -15,8 +21,9 @@ def clear_old(o):
     mod = o.modifiers.get(MOD)
     if mod:
         o.modifiers.remove(mod)
-    if "zzz_outline_on" in me.attributes:
-        me.attributes.remove(me.attributes["zzz_outline_on"])
+    for k in ("zzz_outline_on", PIN, NUV):
+        if k in me.attributes:
+            me.attributes.remove(me.attributes[k])
     while len(me.materials) and (me.materials[-1] is None or me.materials[-1].get("zzz_outline_of")):
         me.materials.pop(index=len(me.materials) - 1)
 
@@ -41,41 +48,60 @@ def smooth_normals(me, keep):
     return keys(co), cv[used], cn[used]
 
 
-def bake_uv1(hm, src_keys, src_cv, src_cn):
-    nv, nl = len(hm.vertices), len(hm.loops)
+def plain_copy(me):
+    t = me.copy()
+    for k in ("custom_normal", "zzz_outline_on", "sharp_face", PIN, NUV):
+        if k in t.attributes:
+            t.attributes.remove(t.attributes[k])
+    return t
+
+
+def bake_uv1(me, src_keys, src_cv, src_cn):
+    t = plain_copy(me)
+    nv, nl = len(t.vertices), len(t.loops)
     co = np.zeros((nv, 3))
-    hm.vertices.foreach_get("co", co.ravel())
+    t.vertices.foreach_get("co", co.ravel())
     allk = np.concatenate([src_keys, keys(co)])
     _, inv = np.unique(allk, axis=0, return_inverse=True)
     inv = inv.ravel()
     acc = np.zeros((inv.max() + 1, 3))
     np.add.at(acc, inv[src_cv], src_cn)
     acc /= np.linalg.norm(acc, axis=1, keepdims=True) + 1e-12
-    hm.calc_tangents(uvmap=hm.uv_layers[0].name)
-    t = np.zeros((nl, 3)); n = np.zeros((nl, 3)); s = np.zeros(nl)
-    hm.loops.foreach_get("tangent", t.ravel())
-    hm.loops.foreach_get("normal", n.ravel())
-    hm.loops.foreach_get("bitangent_sign", s)
-    hm.free_tangents()
+    t.calc_tangents(uvmap=t.uv_layers[0].name)
+    tg = np.zeros((nl, 3)); n = np.zeros((nl, 3)); s = np.zeros(nl)
+    t.loops.foreach_get("tangent", tg.ravel())
+    t.loops.foreach_get("normal", n.ravel())
+    t.loops.foreach_get("bitangent_sign", s)
+    t.free_tangents()
     cv = np.zeros(nl, dtype=np.int64)
-    hm.loops.foreach_get("vertex_index", cv)
+    t.loops.foreach_get("vertex_index", cv)
+    bpy.data.meshes.remove(t)
     ns = acc[inv[len(src_keys):][cv]]
-    bt = s[:, None] * np.cross(n, t)
-    uv = np.stack([(ns * t).sum(1), (ns * bt).sum(1)], 1)
-    w = -(ns * n).sum(1)
+    bt = s[:, None] * np.cross(n, tg)
+    uv = np.stack([(ns * tg).sum(1), (ns * bt).sum(1)], 1)
+    w = (ns * n).sum(1)
     ln = np.linalg.norm(uv, axis=1)
     fix = (w < 0) | (ln > 1)
     uv[fix] /= ln[fix, None] + 1e-12
-    lay = hm.uv_layers.new(name="UV1")
-    lay.data.foreach_set("uv", uv.astype(np.float32).ravel())
+    a = me.attributes.new(NUV, "FLOAT_VECTOR", "CORNER")
+    a.data.foreach_set("vector", np.concatenate([uv, np.zeros((nl, 1))], 1).astype(np.float32).ravel())
     return int(fix.sum())
 
 
-def pin_rims(hm, fold=0.5):
+def pin_rims(me, keep, fold=0.5):
+    col = me.color_attributes.get("Col")
+    if not col or col.domain != "CORNER":
+        return 0
+    hm = plain_copy(me)
+    bm = bmesh.new()
+    bm.from_mesh(hm)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in keep], context="FACES")
+    bm.to_mesh(hm)
+    bm.free()
     nv, nl, nf = len(hm.vertices), len(hm.loops), len(hm.polygons)
     co = np.zeros((nv, 3))
     hm.vertices.foreach_get("co", co.ravel())
-    _, wid = np.unique(keys(co), axis=0, return_inverse=True)
+    wk, wid = np.unique(keys(co), axis=0, return_inverse=True)
     wid = wid.ravel()
     cv = np.zeros(nl, dtype=np.int64)
     hm.loops.foreach_get("vertex_index", cv)
@@ -85,6 +111,7 @@ def pin_rims(hm, fold=0.5):
     hm.polygons.foreach_get("loop_total", lt)
     fn = np.zeros((nf, 3))
     hm.polygons.foreach_get("normal", fn.ravel())
+    bpy.data.meshes.remove(hm)
     edges = {}
     for f in range(nf):
         w = wid[cv[ls[f]:ls[f] + lt[f]]]
@@ -107,96 +134,239 @@ def pin_rims(hm, fold=0.5):
         near.discard(f)
         if any(float(fn[g] @ fn[f]) < fold for g in near):
             pins.update((a, b))
-    col = hm.color_attributes.get("Col")
-    if not pins or not col or col.domain != "CORNER":
-        return len(pins)
-    c = np.zeros(nl * 4)
-    col.data.foreach_get("color", c)
-    c = c.reshape(-1, 4)
-    c[np.isin(wid[cv], list(pins)), 0] = 0.0
-    col.data.foreach_set("color", c.ravel())
+    if not pins:
+        return 0
+    pk = {tuple(k) for k in wk[sorted(pins)]}
+    sco = np.zeros((len(me.vertices), 3))
+    me.vertices.foreach_get("co", sco.ravel())
+    mark = np.array([tuple(k) in pk for k in keys(sco)], dtype=np.float32)
+    me.attributes.new(PIN, "FLOAT", "POINT").data.foreach_set("value", mark)
     return len(pins)
 
 
-def follow(src, h, sme, hme):
-    h.parent = src
-    h.parent_type = "OBJECT"
-    h.matrix_parent_inverse = Matrix.Identity(4)
-    h.matrix_basis = Matrix.Identity(4)
-    for md in src.modifiers:
-        if md.type == "ARMATURE":
-            a = h.modifiers.new(md.name, "ARMATURE")
-            a.object = md.object
-            a.use_vertex_groups = md.use_vertex_groups
-            a.use_bone_envelopes = md.use_bone_envelopes
-            a.use_deform_preserve_volume = md.use_deform_preserve_volume
-    if hme.shape_keys and sme.shape_keys:
-        for kb in hme.shape_keys.key_blocks[1:]:
-            if kb.name not in sme.shape_keys.key_blocks:
-                continue
-            d = kb.driver_add("value").driver
-            d.type = "AVERAGE"
-            v = d.variables.new()
-            v.type = "SINGLE_PROP"
-            v.targets[0].id_type = "KEY"
-            v.targets[0].id = sme.shape_keys
-            v.targets[0].data_path = 'key_blocks["%s"].value' % kb.name
+def live_in(n, k):
+    return [s for s in n.inputs if s.enabled][k]
 
 
-def corner_keys(me):
-    nl, nf = len(me.loops), len(me.polygons)
-    lv = np.zeros(nl, dtype=np.int64)
-    me.loops.foreach_get("vertex_index", lv)
-    lt = np.zeros(nf, dtype=np.int64)
-    me.polygons.foreach_get("loop_total", lt)
-    return np.repeat(np.arange(nf, dtype=np.int64), lt) * (len(me.vertices) + 1) + lv
+def live_group():
+    g = bpy.data.node_groups.get(LIVE_GN)
+    if g and g.get("zzz_ver") == LIVE_VER:
+        return g
+    if g:
+        g.nodes.clear()
+        g.interface.clear()
+    else:
+        g = bpy.data.node_groups.new(LIVE_GN, "GeometryNodeTree")
+    g.is_modifier = True
+    it = g.interface
+    it.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    it.new_socket("Source", in_out="INPUT", socket_type="NodeSocketObject")
+    it.new_socket("Back Faces", in_out="INPUT", socket_type="NodeSocketBool")
+    for nm in ("Rim Pins", "Baked Normal", "Has UV3"):
+        it.new_socket(nm, in_out="INPUT", socket_type="NodeSocketBool")
+    for i in range(SLOTS):
+        it.new_socket("Slot %d" % i, in_out="INPUT", socket_type="NodeSocketMaterial")
+    it.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    N, L = g.nodes, g.links.new
+    frames = {}
+
+    def frame(name, x):
+        f = N.new("NodeFrame")
+        f.label = name
+        f.label_size = 20
+        frames[name] = (f, x)
+        return name
+
+    def node(t, fr, dx, dy, **kw):
+        n = N.new(t)
+        for k, v in kw.items():
+            setattr(n, k, v)
+        f, x = frames[fr]
+        n.parent = f
+        n.location = (x + dx, dy)
+        return n
+
+    def gin(fr, dx, dy, names):
+        n = node("NodeGroupInput", fr, dx, dy)
+        for s in n.outputs:
+            s.hide = s.name not in names and s.name != ""
+        return n
+
+    def named(fr, dx, dy, name, dt):
+        n = node("GeometryNodeInputNamedAttribute", fr, dx, dy, data_type=dt)
+        n.inputs["Name"].default_value = name
+        return n
+
+    def store(fr, dx, dy, name, dt, dom, geo, val):
+        n = node("GeometryNodeStoreNamedAttribute", fr, dx, dy, data_type=dt, domain=dom)
+        n.inputs["Name"].default_value = name
+        L(geo, n.inputs["Geometry"])
+        L(val, n.inputs["Value"])
+        return n
+
+    def remove(fr, dx, dy, geo, name):
+        n = node("GeometryNodeRemoveAttribute", fr, dx, dy)
+        n.inputs["Name"].default_value = name
+        L(geo, n.inputs["Geometry"])
+        return n
+
+    def switch(fr, dx, dy, t, cond, a, b):
+        n = node("GeometryNodeSwitch", fr, dx, dy, input_type=t)
+        L(cond, n.inputs["Switch"])
+        L(a, n.inputs["False"])
+        L(b, n.inputs["True"])
+        return n
+
+    slot_names = ["Slot %d" % i for i in range(SLOTS)]
+    frame("Source Mesh", 0)
+    frame("Hull Faces", 600)
+    frame("Rim Pins", 1500)
+    frame("Outline Normal", 2300)
+    frame("Outline Materials", 3100)
+    frame("Back Faces", 1500)
+    frame("Output", 4300)
+
+    gs = gin("Source Mesh", 0, 0, {"Source"})
+    oi = node("GeometryNodeObjectInfo", "Source Mesh", 240, 0, transform_space="RELATIVE")
+    L(gs.outputs["Source"], oi.inputs["Object"])
+
+    gk = gin("Hull Faces", 0, 300, set(slot_names))
+    sw = node("GeometryNodeIndexSwitch", "Hull Faces", 500, 300, data_type="BOOLEAN")
+    while len(sw.index_switch_items) < SLOTS:
+        sw.index_switch_items.new()
+    for i in range(SLOTS):
+        c = node("FunctionNodeCompare", "Hull Faces", 260, 300 - i * 40, data_type="MATERIAL", operation="NOT_EQUAL")
+        c.hide = True
+        L(gk.outputs[slot_names[i]], live_in(c, 0))
+        L(c.outputs[0], sw.inputs[i + 1])
+    mi = node("GeometryNodeInputMaterialIndex", "Hull Faces", 260, 400)
+    L(mi.outputs[0], sw.inputs["Index"])
+    nk = node("FunctionNodeBooleanMath", "Hull Faces", 700, 300, operation="NOT")
+    L(sw.outputs[0], nk.inputs[0])
+    dl = node("GeometryNodeDeleteGeometry", "Hull Faces", 700, 0, domain="FACE", mode="ALL")
+    L(oi.outputs["Geometry"], dl.inputs["Geometry"])
+    L(nk.outputs[0], dl.inputs["Selection"])
+    ss = store("Hull Faces", 900, 0, "zzz_slot", "INT", "FACE", dl.outputs[0], mi.outputs[0])
+    hull = ss.outputs[0]
+
+    pin = named("Rim Pins", 0, -200, PIN, "FLOAT")
+    colr = named("Rim Pins", 0, -380, "Col", "FLOAT_COLOR")
+    sep = node("FunctionNodeSeparateColor", "Rim Pins", 220, -380)
+    L(colr.outputs["Attribute"], sep.inputs[0])
+    keepw = node("ShaderNodeMath", "Rim Pins", 220, -200, operation="SUBTRACT")
+    keepw.inputs[0].default_value = 1.0
+    L(pin.outputs["Attribute"], keepw.inputs[1])
+    rr = node("ShaderNodeMath", "Rim Pins", 420, -260, operation="MULTIPLY")
+    L(sep.outputs[0], rr.inputs[0])
+    L(keepw.outputs[0], rr.inputs[1])
+    cmb = node("FunctionNodeCombineColor", "Rim Pins", 600, -300)
+    L(rr.outputs[0], cmb.inputs[0])
+    L(sep.outputs[1], cmb.inputs[1])
+    L(sep.outputs[2], cmb.inputs[2])
+    L(sep.outputs[3], cmb.inputs[3])
+    st = store("Rim Pins", 600, 0, "Col", "BYTE_COLOR", "CORNER", hull, cmb.outputs[0])
+    gp = gin("Rim Pins", 400, -120, {"Rim Pins"})
+    s1 = switch("Rim Pins", 800, 0, "GEOMETRY", gp.outputs["Rim Pins"], hull, st.outputs[0])
+
+    nuv = named("Outline Normal", 0, -200, NUV, "FLOAT_VECTOR")
+    su = store("Outline Normal", 220, 0, "UV1", "FLOAT2", "CORNER", s1.outputs[0], nuv.outputs["Attribute"])
+    gn = gin("Outline Normal", 220, -200, {"Baked Normal"})
+    s2 = switch("Outline Normal", 420, 0, "GEOMETRY", gn.outputs["Baked Normal"], s1.outputs[0], su.outputs[0])
+    r = s2.outputs[0]
+    for k, nm in enumerate(("custom_normal", "sharp_face", "zzz_outline_on", PIN, NUV)):
+        r = remove("Outline Normal", 600 + k * 30, -k * 60, r, nm).outputs[0]
+    ff = node("GeometryNodeFlipFaces", "Outline Normal", 800, 0)
+    L(r, ff.inputs["Mesh"])
+
+    gm = gin("Outline Materials", 0, -300, set(slot_names))
+    slot = named("Outline Materials", 0, 100, "zzz_slot", "INT")
+    r = ff.outputs[0]
+    for i in range(SLOTS):
+        eq = node("FunctionNodeCompare", "Outline Materials", 200, -300 - i * 40, data_type="INT", operation="EQUAL")
+        eq.hide = True
+        L(slot.outputs["Attribute"], live_in(eq, 0))
+        live_in(eq, 1).default_value = i
+        sm = node("GeometryNodeSetMaterial", "Outline Materials", 420 + (i % 4) * 180, -(i // 4) * 160)
+        sm.hide = True
+        L(r, sm.inputs["Geometry"])
+        L(eq.outputs[0], sm.inputs["Selection"])
+        L(gm.outputs[slot_names[i]], sm.inputs["Material"])
+        r = sm.outputs[0]
+    outline_geo = remove("Outline Materials", 1200, 0, r, "zzz_slot").outputs[0]
+
+    bn = node("GeometryNodeInputNormal", "Back Faces", 0, -900)
+    neg = node("ShaderNodeVectorMath", "Back Faces", 200, -900, operation="SCALE")
+    neg.inputs["Scale"].default_value = -1.0
+    L(bn.outputs["Normal"], neg.inputs[0])
+    sb = store("Back Faces", 400, -700, "zzz_back_normal", "FLOAT_VECTOR", "CORNER", hull, neg.outputs["Vector"])
+    fb = node("GeometryNodeFlipFaces", "Back Faces", 600, -700)
+    L(sb.outputs[0], fb.inputs["Mesh"])
+    smn = node("GeometryNodeSetMeshNormal", "Back Faces", 800, -700, mode="FREE", domain="CORNER")
+    L(fb.outputs[0], smn.inputs["Mesh"])
+    L(named("Back Faces", 600, -900, "zzz_back_normal", "FLOAT_VECTOR").outputs["Attribute"], smn.inputs["Custom Normal"])
+    uv3 = named("Back Faces", 800, -950, "UV3", "FLOAT_VECTOR")
+    s0 = store("Back Faces", 1000, -700, "UV0", "FLOAT2", "CORNER", smn.outputs[0], uv3.outputs["Attribute"])
+    g3 = gin("Back Faces", 1000, -950, {"Has UV3"})
+    s3 = switch("Back Faces", 1200, -700, "GEOMETRY", g3.outputs["Has UV3"], smn.outputs[0], s0.outputs[0])
+    r = s3.outputs[0]
+    for k, nm in enumerate(("zzz_back_normal", "zzz_outline_on", "zzz_slot", PIN, NUV)):
+        r = remove("Back Faces", 1400 + k * 30, -700 - k * 60, r, nm).outputs[0]
+    back_geo = r
+
+    gb = gin("Output", 0, -200, {"Back Faces"})
+    so = switch("Output", 220, 0, "GEOMETRY", gb.outputs["Back Faces"], outline_geo, back_geo)
+    go = node("NodeGroupOutput", "Output", 440, 0)
+    L(so.outputs[0], go.inputs[0])
+    g["zzz_ver"] = LIVE_VER
+    return g
 
 
-def make_backfaces(o):
-    me = o.data
-    flags = [i for i, m in enumerate(me.materials) if m and m.get("zzz_backuv")]
-    if not flags:
-        return None
-    hm = me.copy()
-    hm.name = me.name + "_BackFaces"
-    bm = bmesh.new()
-    bm.from_mesh(hm)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in flags], context="FACES")
-    bm.to_mesh(hm)
-    bm.free()
-    if not len(hm.polygons):
-        bpy.data.meshes.remove(hm)
-        return None
-    cn = np.zeros((len(hm.loops), 3))
-    hm.corner_normals.foreach_get("vector", cn.ravel())
-    k0 = corner_keys(hm)
-    hm.flip_normals()
-    k1 = corner_keys(hm)
-    order = np.argsort(k0)
-    idx = order[np.searchsorted(k0[order], k1)]
-    for k in ("zzz_outline_on",):
-        if k in hm.attributes:
-            hm.attributes.remove(hm.attributes[k])
-    hm.normals_split_custom_set((-cn[idx]).tolist())
-    src_uv = "UV3" if "UV3" in hm.uv_layers else None
-    if src_uv and "UV0" in hm.uv_layers:
-        uv = np.zeros(len(hm.loops) * 2)
-        hm.uv_layers[src_uv].data.foreach_get("uv", uv)
-        hm.uv_layers["UV0"].data.foreach_set("uv", uv)
-    h = bpy.data.objects.new(o.name + "_BackFaces", hm)
+def set_inputs(mod, values):
+    for item in mod.node_group.interface.items_tree:
+        if getattr(item, "in_out", None) == "INPUT" and item.name in values:
+            getattr(mod.properties.inputs, item.identifier).value = values[item.name]
+
+
+def live_hull(o, suffix, slots, back, flags=None):
+    hm = bpy.data.meshes.new(o.data.name + suffix)
+    h = bpy.data.objects.new(o.name + suffix, hm)
     for c in o.users_collection:
         c.objects.link(h)
     h["zzz_outline_of"] = o.name
-    h["zzz_backfaces"] = 1
     h["zzz_roles"] = ""
     if "zzz_hs_nocast" in o.keys():
         h["zzz_hs_nocast"] = o["zzz_hs_nocast"]
     h.hide_select = True
     h.visible_shadow = False
+    h.parent = o
+    h.parent_type = "OBJECT"
+    h.matrix_parent_inverse = Matrix.Identity(4)
+    h.matrix_basis = Matrix.Identity(4)
+    mod = h.modifiers.new(LIVE_MOD, "NODES")
+    mod.node_group = live_group()
+    vals = {"Source": o, "Back Faces": back}
+    vals.update(flags or {})
+    for i, m in enumerate(slots[:SLOTS]):
+        vals["Slot %d" % i] = m
+    set_inputs(mod, vals)
+    return h
+
+
+def make_backfaces(o):
+    me = o.data
+    flags = [m if m and m.get("zzz_backuv") else None for m in me.materials]
+    if not any(flags):
+        return None
+    mi = np.zeros(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("material_index", mi)
+    n = int(np.isin(mi, [i for i, m in enumerate(flags) if m]).sum())
+    if not n:
+        return None
+    h = live_hull(o, "_BackFaces", flags, True, {"Has UV3": "UV3" in me.uv_layers})
+    h["zzz_backfaces"] = 1
     h.hide_viewport = o.hide_viewport
     h.hide_render = o.hide_render
-    follow(o, h, me, hm)
-    return (len(hm.polygons), src_uv or "UV0")
+    return (n, "UV3" if "UV3" in me.uv_layers else "UV0")
 
 
 for o in list(agent_col.objects):
@@ -208,6 +378,7 @@ for o in list(agent_col.objects):
 g = bpy.data.node_groups.get(GN)
 out = {}
 pinned = {}
+over = {}
 for o in [o for o in agent_col.objects if o.type == "MESH"]:
     if "hair_proxy" in o.get("zzz_roles", "").split(","):
         continue
@@ -216,39 +387,19 @@ for o in [o for o in agent_col.objects if o.type == "MESH"]:
     outl = [bpy.data.materials.get(m.get("zzz_outline_mat", "")) if m and m.get("zzz_outline", 0) else None for m in me.materials]
     if not any(outl):
         continue
+    if len(outl) > SLOTS and any(outl[SLOTS:]):
+        over[o.name] = len(outl)
     keep = {i for i, m in enumerate(outl) if m}
-    need_uv1 = "UV1" not in me.uv_layers
-    if need_uv1:
-        sn = smooth_normals(me, keep)
-    hm = me.copy()
-    hm.name = me.name + "_Outline"
-    bm = bmesh.new()
-    bm.from_mesh(hm)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in keep], context="FACES")
-    bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
-    bm.to_mesh(hm)
-    bm.free()
-    for k in ("custom_normal", "zzz_outline_on", "sharp_face"):
-        if k in hm.attributes:
-            hm.attributes.remove(hm.attributes[k])
-    if need_uv1:
-        bake_uv1(hm, *sn)
-    pinned[o.name] = pin_rims(hm)
-    for i, m in enumerate(outl):
-        hm.materials[i] = m
-    h = bpy.data.objects.new(o.name + "_Outline", hm)
-    for c in o.users_collection:
-        c.objects.link(h)
-    h["zzz_outline_of"] = o.name
-    h["zzz_roles"] = ""
-    if "zzz_hs_nocast" in o.keys():
-        h["zzz_hs_nocast"] = o["zzz_hs_nocast"]
-    h.hide_select = True
-    h.visible_shadow = False
+    baked = "UV1" not in me.uv_layers
+    if baked:
+        bake_uv1(me, *smooth_normals(me, keep))
+    pinned[o.name] = pin_rims(me, keep)
+    h = live_hull(o, "_Outline", outl, False, {"Rim Pins": bool(pinned[o.name]), "Baked Normal": baked})
     h.hide_viewport = o.hide_viewport or not on
     h.hide_render = o.hide_render or not on
-    follow(o, h, me, hm)
-    out[o.name] = len(hm.polygons)
+    mi = np.zeros(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("material_index", mi)
+    out[o.name] = int(np.isin(mi, list(keep)).sum())
 
 
 backs = {}
@@ -265,3 +416,5 @@ for m in bpy.data.materials:
     if m.get("zzz_outline_of"):
         m.use_fake_user = True
 result = {"outline_objects": out, "rim_pins": {k: v for k, v in pinned.items() if v}}
+if over:
+    result["slots_over_%d" % SLOTS] = over

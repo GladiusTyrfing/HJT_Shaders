@@ -420,6 +420,34 @@ def draw_missing(layout, col):
         sub.label(text="      used by " + ", ".join(users[:2]) + (" +%d more" % (len(users) - 2) if len(users) > 2 else ""))
 
 
+def draw_needs_rebuild(layout, col, p):
+    if not hasattr(p, "needs_rebuild") or not getattr(p, "REBUILD_OP", None):
+        return
+    try:
+        miss = p.needs_rebuild(col)
+    except Exception:
+        return
+    if not miss:
+        return
+    box = layout.box()
+    head, body = box.panel("hjt_rebuild_%s" % col.name, default_closed=True)
+    head.alert = True
+    head.label(text="%d part%s without outline: Rebuild this model" % (len(miss), "" if len(miss) == 1 else "s"),
+               icon="ERROR")
+    r = box.row()
+    r.scale_y = 1.2
+    r.operator(p.REBUILD_OP, text="Rebuild " + col.name, icon="FILE_REFRESH").name = col.name
+    if not body:
+        return
+    c = body.column(align=True)
+    c.label(text="These parts are new (separated, duplicated or renamed),")
+    c.label(text="so they get their outline only after a Rebuild.")
+    for n in miss[:12]:
+        body.label(text=n, icon="MESH_DATA")
+    if len(miss) > 12:
+        body.label(text="+%d more" % (len(miss) - 12))
+
+
 def draw_profile(layout, context, p):
     act = p.active(context) if hasattr(p, "active") else None
     col = layout.column()
@@ -440,6 +468,7 @@ def draw_profile(layout, context, p):
                 fn(body, context, p)
             if spec == "characters" and act:
                 draw_missing(col, act)
+                draw_needs_rebuild(col, act, p)
             continue
         sid, title, icon, closed, fn = spec
         body = section(col, p.ID, sid, title, icon, closed, card=True)
