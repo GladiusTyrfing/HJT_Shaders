@@ -358,6 +358,102 @@ def register_fresh(c):
     bpy.utils.register_class(c)
 
 
+MODEL_COPY = "gs_model"
+
+
+def agent_key(p):
+    pre = getattr(p, "FX_PREFIX", "")
+    return pre[:-3] + "agent" if pre.endswith("fx_") else ""
+
+
+def _scene_roots():
+    return {s.collection for s in bpy.data.scenes}
+
+
+def keep_model_copies():
+    for c in bpy.data.collections:
+        if c.library is not None or not c.get("gs_game"):
+            continue
+        data = {k: c[k] for k in c.keys() if isinstance(c[k], (str, int, float))}
+        for o in c.all_objects:
+            if o.type != "ARMATURE" or o.library is not None:
+                continue
+            old = o[MODEL_COPY].to_dict() if MODEL_COPY in o.keys() else None
+            if old != data:
+                o[MODEL_COPY] = data
+
+
+def recover_models():
+    out = []
+    roots = _scene_roots()
+    for p in profiles():
+        ak = agent_key(p)
+        if not ak:
+            continue
+        groups = {}
+        for o in bpy.data.objects:
+            v = o.get(ak)
+            if o.library is None and isinstance(v, str) and v:
+                groups.setdefault(v, []).append(o)
+        models = [c for c in bpy.data.collections if c.library is None and c.get("gs_game") == p.ID]
+        for name, objs in groups.items():
+            if not any(o.type == "MESH" for o in objs):
+                continue
+            if any(o.name in c.all_objects for c in models for o in objs):
+                continue
+            col = bpy.data.collections.get(name)
+            if col is None or col.library is not None or col.get("gs_game") not in (None, p.ID):
+                col = bpy.data.collections.new(name)
+            if not any(col == r or col in r.children_recursive for r in roots):
+                bpy.context.scene.collection.children.link(col)
+            moving, stack = [], list(objs)
+            while stack:
+                o = stack.pop()
+                if o in moving:
+                    continue
+                moving.append(o)
+                stack += list(o.children)
+            for o in moving:
+                if o.name not in col.objects:
+                    col.objects.link(o)
+                for c in list(o.users_collection):
+                    if c != col and (c in roots or any(x.type == "LIGHT" for x in c.objects)):
+                        c.objects.unlink(o)
+            arm = next((o for o in objs if o.type == "ARMATURE" and MODEL_COPY in o.keys()), None)
+            for k, v in (arm[MODEL_COPY].to_dict() if arm else {}).items():
+                if k not in col.keys():
+                    col[k] = v
+            col["gs_game"] = p.ID
+            for o in objs:
+                if o.get(ak) != col.name:
+                    o[ak] = col.name
+            rk = p.FX_PREFIX + "root"
+            if rk in col.keys() and col[rk] not in col.all_objects:
+                del col[rk]
+            if rk not in col.keys():
+                from . import fx_kit
+                fx_kit.wire_fx(col, p)
+            models.append(col)
+            out.append(col.name)
+    return out
+
+
+def recover_and_keep():
+    try:
+        out = recover_models()
+        keep_model_copies()
+        return out
+    except Exception as e:
+        from . import logs
+        logs.error("Finding the models in this file failed", e)
+        return []
+
+
+@bpy.app.handlers.persistent
+def hjt_shaders_save(*_):
+    recover_and_keep()
+
+
 def relink_all():
     from . import gamedata
     return sum(gamedata.relink(p.ID) for p in profiles())
@@ -366,10 +462,12 @@ def relink_all():
 @bpy.app.handlers.persistent
 def hjt_shaders_relink(*_):
     relink_all()
+    recover_and_keep()
 
 
 def _relink_once():
     relink_all()
+    recover_and_keep()
     return None
 
 
@@ -377,6 +475,9 @@ def _drop_handler():
     for h in list(bpy.app.handlers.load_post):
         if getattr(h, "__name__", "") == "hjt_shaders_relink":
             bpy.app.handlers.load_post.remove(h)
+    for h in list(bpy.app.handlers.save_pre):
+        if getattr(h, "__name__", "") == "hjt_shaders_save":
+            bpy.app.handlers.save_pre.remove(h)
 
 
 def register():
@@ -388,6 +489,7 @@ def register():
             p.register_extra()
     _drop_handler()
     bpy.app.handlers.load_post.append(hjt_shaders_relink)
+    bpy.app.handlers.save_pre.append(hjt_shaders_save)
     if not bpy.app.timers.is_registered(_relink_once):
         bpy.app.timers.register(_relink_once, first_interval=0.5)
 

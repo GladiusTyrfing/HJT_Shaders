@@ -413,8 +413,8 @@ out["back_faces"] = backs
 if g and g.users == 0:
     bpy.data.node_groups.remove(g)
 for m in bpy.data.materials:
-    if m.get("zzz_outline_of"):
-        m.use_fake_user = True
+    if m.get("zzz_outline_of") and m.use_fake_user:
+        m.use_fake_user = False
 result = {"outline_objects": out, "rim_pins": {k: v for k, v in pinned.items() if v}}
 if over:
     result["slots_over_%d" % SLOTS] = over

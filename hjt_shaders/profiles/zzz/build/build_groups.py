@@ -1948,4 +1948,11 @@ weapon_matcap()
 weapon_light()
 weapon_specular()
 weapon()
-result ={g.name: len(g.nodes) for g in bpy.data.node_groups if g.name.startswith("ZZZ")}
+built = [g for g in bpy.data.node_groups if g.name.startswith("ZZZ") and g.bl_idname == "ShaderNodeTree"]
+root = bpy.data.node_groups["ZZZ Avatar Standard"]
+for g in built:
+    g.use_fake_user = False
+root["gs_keep"] = {g.name: g for g in built if g is not root}
+if "gs_groups" in root.keys():
+    del root["gs_groups"]
+result = {g.name: len(g.nodes) for g in built}

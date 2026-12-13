@@ -1,15 +1,14 @@
 {
   "entries": [
     {
-      "id": "2026-12-13",
-      "title": "Update 2026-12-13",
+      "id": "2026-12-13-2",
+      "title": "Update 2026-12-13 (2)",
       "date": "2026-12-13",
       "fixed": [
-        "Outlines now follow the mesh when you edit it (move, separate, sculpt or delete parts), instead of staying where the part used to be. A part you separate into its own object gets its own outline after Rebuild."
-      ],
-      "new": [
-        "When you separate or duplicate a part of a model (or rename one), a red box under the model list now tells you it has no outline yet, with a Rebuild button for that model.",
-        "Press Rebuild on models you already imported to get these changes."
+        "Rebuild no longer fails with a 'not found' error in new files. Shared shader parts that no model used yet were dropped when the file was saved and reopened.",
+        "Deleting a model and using Purge Unused Data now really removes its materials, outlines and textures. Before, they stayed hidden in the file. Press Rebuild on models imported before this update.",
+        "Files you share keep working: when a model's collection was deleted or emptied (for example after cutting a file down to one part), the add-on finds the model again when the file is opened or saved, and its effect controls work again.",
+        "Rebuild on a model whose game files aren't on your computer (for example in a file someone sent you) now keeps the shader saved in the file and reconnects its effect controls, instead of stopping or replacing the shader."
       ]
     }
   ]

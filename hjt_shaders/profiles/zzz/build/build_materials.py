@@ -570,8 +570,9 @@ def build(mat, js):
         om["zzz_outline"] = 0
         om["zzz_backuv"] = 0
         om["zzz_outline_of"] = mat.name
-        if "zzz_outline_mat" in om.keys():
-            del om["zzz_outline_mat"]
+        for k in ("zzz_outline_mat", "zzz_keep_outline"):
+            if k in om.keys():
+                del om[k]
         og = next(n for n in om.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard")
         og.inputs["Outline Pass"].default_value = True
         oo = next(n for n in om.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
@@ -582,8 +583,11 @@ def build(mat, js):
         if hasattr(om, "use_transparent_shadow"):
             om.use_transparent_shadow = True
         mat["zzz_outline_mat"] = om.name
-    elif "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
+        mat["zzz_keep_outline"] = om
+    else:
+        for k in ("zzz_outline_mat", "zzz_keep_outline"):
+            if k in mat.keys():
+                del mat[k]
     return sorted(imgs)
 
 
@@ -791,8 +795,9 @@ def build_weapon(mat, js):
         om.name = oname
         om["zzz_outline"] = 0
         om["zzz_outline_of"] = mat.name
-        if "zzz_outline_mat" in om.keys():
-            del om["zzz_outline_mat"]
+        for k in ("zzz_outline_mat", "zzz_keep_outline"):
+            if k in om.keys():
+                del om[k]
         og = next(n for n in om.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == SH_WEAPON_GROUP)
         og.inputs["Outline Pass"].default_value = True
         oo = next(n for n in om.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
@@ -802,8 +807,11 @@ def build_weapon(mat, js):
         if hasattr(om, "use_transparent_shadow"):
             om.use_transparent_shadow = True
         mat["zzz_outline_mat"] = om.name
-    elif "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
+        mat["zzz_keep_outline"] = om
+    else:
+        for k in ("zzz_outline_mat", "zzz_keep_outline"):
+            if k in mat.keys():
+                del mat[k]
     return sorted(imgs) + (["reflection"] if ref else [])
 
 
@@ -902,14 +910,16 @@ for o in meshes:
         o["zzz_hs_nocast"] = 0.0 if src in hairs else 1.0
     elif "zzz_hs_nocast" in o.keys():
         del o["zzz_hs_nocast"]
+pairs = []
 if FORMS and os.path.exists(FORMS):
     for fm in json.load(open(FORMS, encoding="utf-8"))["forms"].values():
+        pairs += list(fm["swap"].items())
         for nm in list(fm["swap"].keys()) + list(fm["swap"].values()):
             p = os.path.join(MATS, nm + ".json")
             if nm in done or not os.path.exists(p):
                 continue
             mat = bpy.data.materials.get(nm) or bpy.data.materials.new(nm)
-            mat.use_fake_user = True
+            mat.use_fake_user = False
             with open(p, "rb") as fh:
                 raw = fh.read()
             key = BUILD_KEY + hashlib.sha1(raw).hexdigest()[:16]
@@ -919,6 +929,13 @@ if FORMS and os.path.exists(FORMS):
                 report[nm] = build(mat, fix_textures(normalize(json.loads(raw.decode("utf-8")))))
                 mat["gs_key"] = key
             done.add(nm)
+for o in [o for o in col.all_objects if o.type == "MESH" and not o.get("zzz_outline_of")]:
+    have = {m.name for m in o.data.materials if m}
+    keep = {n: bpy.data.materials[n] for a, b in pairs if a in have or b in have for n in (a, b) if n in bpy.data.materials}
+    if keep:
+        o["zzz_keep"] = keep
+    elif "zzz_keep" in o.keys():
+        del o["zzz_keep"]
 sc = bpy.context.scene
 sc.view_settings.view_transform = "Standard"
 sc.view_settings.look = "None"

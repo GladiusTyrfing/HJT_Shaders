@@ -186,7 +186,8 @@ def ensure_shared(force=False):
     out = {"heads": tidy_heads()}
     hg = src_hash("build_groups.py", "zzz_lib.py")
     g = bpy.data.node_groups.get(SHADER_GROUP)
-    if force or not g or g.get("gs_hash") != hg:
+    lost = bool(g) and any(n not in bpy.data.node_groups for n in g.get("gs_keep", {}).keys())
+    if force or not g or g.get("gs_hash") != hg or lost:
         ns = bpy.app.driver_namespace
         pend = ns.get("hjt_zzz_pending", {"links": [], "values": {}})
         keep = dict(pend["values"])
@@ -225,11 +226,21 @@ def ensure_shared(force=False):
     return out
 
 
+KEPT_MSG = ("This model's game files aren't on this computer, so the shader saved in the file was kept "
+            "and its effect controls were reconnected")
+
+
+def has_game_files(col):
+    md = col.get("gs_model_dir", "") if col else ""
+    return bool(md) and os.path.isdir(md)
+
+
 def build_character(col, force=False):
     playables.tag(col)
     ctx = char_ctx(col)
-    if not ctx["MODEL_DIR"] or not os.path.isdir(ctx["MODEL_DIR"]):
-        return {"skipped": "no model folder stored, apply it once from its folder"}
+    if not has_game_files(col):
+        fx_kit.wire_fx(col, _me())
+        return {"skipped": KEPT_MSG}
     g = bpy.data.node_groups.get(SHADER_GROUP)
     key = src_hash("build_materials.py", "zzz_lib.py") + (g.get("gs_hash", "") if g else "")
     out = {"materials": len(run("build_materials.py", FORCE=force, BUILD_KEY=key, **ctx))}
@@ -430,8 +441,9 @@ def apply(context, folder, then=None):
 
 
 def rebuild(context, hard=False):
-    out = {"shared": ensure_shared(force=hard)}
-    for col in characters():
+    chars = characters()
+    out = {"shared": ensure_shared(force=hard)} if not chars or any(has_game_files(c) for c in chars) else {}
+    for col in chars:
         out[col.name] = build_character(col, force=hard)
     out["check"] = run("check_trees.py")
     return out
@@ -503,7 +515,8 @@ class HJT_OT_zzz_rebuild_char(bpy.types.Operator):
 
     def execute(self, context):
         col = bpy.data.collections.get(self.name)
-        ensure_shared()
+        if has_game_files(col):
+            ensure_shared()
         info = build_character(col, force=True)
         print("[HJT_Shaders] zzz", self.name, info)
         if "skipped" in info:
