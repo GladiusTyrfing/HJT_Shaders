@@ -37,6 +37,10 @@ def current_version():
         return "0.0.0"
 
 
+def beta():
+    return "-" in current_version()
+
+
 def _skip(rel):
     parts = rel.split("/")
     if "__pycache__" in parts or rel.endswith((".pyc", ".pyo")):
@@ -117,13 +121,24 @@ def _diff(remote):
     return changed, removed
 
 
-def _remote_notes(sha):
-    from . import changelog
+def _remote_notes(sha, remote):
+    from . import changelog, core
+    out = []
     try:
         data = net.read_json(config.raw("%s/changelog.json" % SRC, ref=sha))
-        return changelog.new_lines(data.get("entries", []))
+        out.extend(changelog.new_lines(data.get("entries", [])))
     except Exception:
-        return []
+        pass
+    for p in core.profiles():
+        rel = "profiles/%s/%s" % (os.path.basename(os.path.dirname(os.path.realpath(p.__file__))), changelog.NAME)
+        if rel not in remote:
+            continue
+        try:
+            data = net.read_json(config.raw("%s/%s" % (SRC, rel), ref=sha))
+            out.extend(changelog.new_lines(data.get("entries", []), p.ID, p.NAME))
+        except Exception:
+            pass
+    return out[:6]
 
 
 def _check_worker():
@@ -132,7 +147,7 @@ def _check_worker():
         changed, removed = _diff(remote)
         available = bool(changed or removed)
         JOB.files, JOB.removed = changed, removed
-        JOB.notes = _remote_notes(info["sha"]) if available else []
+        JOB.notes = _remote_notes(info["sha"], remote) if available else []
         JOB.set(state="AVAILABLE" if available else "UP_TO_DATE", info=info, error="", checked=time.time())
         _save()
         if available:
@@ -169,6 +184,8 @@ def _reason(exc):
 
 
 def check():
+    if beta():
+        return False
     if not net.online_allowed():
         JOB.set(state="ERROR", error="Online access is off (Preferences > System > Network)")
         return False
@@ -224,6 +241,9 @@ def _apply(stage, changed, removed):
 def _reload():
     import addon_utils
     import sys
+    from . import core
+    if core.file_window_open():
+        return 1.0
     pkg = __package__
     addon_utils.disable(pkg, default_set=False)
     for name in [n for n in sys.modules if n == pkg or n.startswith(pkg + ".")]:
@@ -255,6 +275,9 @@ def _install_release(path):
 
 
 def update():
+    if beta():
+        JOB.set(state="ERROR", error="This is a beta: install the next version from its zip")
+        return False
     if dev():
         JOB.set(state="ERROR", error="This is the development copy: update it with git, not the updater")
         return False
@@ -269,6 +292,8 @@ def update():
 
 def auto_check():
     global _LOADED
+    if beta():
+        return None
     if not _LOADED:
         load()
         _LOADED = True

@@ -10,6 +10,7 @@ from . import config, logs, net
 ROOT = os.path.dirname(os.path.realpath(__file__))
 PACKAGE = __package__
 REPO_DATA = os.path.join(os.path.dirname(ROOT), "data")
+BUNDLED = os.path.join(ROOT, "data")
 MANIFEST = "manifest.json"
 
 
@@ -44,8 +45,12 @@ def installed():
     return PACKAGE.startswith("bl_ext.")
 
 
+def bundled(pid):
+    return os.path.isfile(os.path.join(BUNDLED, pid, MANIFEST))
+
+
 def dev(pid):
-    return os.path.isfile(os.path.join(REPO_DATA, pid, MANIFEST)) and not installed()
+    return bundled(pid) or (os.path.isfile(os.path.join(REPO_DATA, pid, MANIFEST)) and not installed())
 
 
 def user_root():
@@ -58,6 +63,8 @@ def user_root():
 
 
 def root(pid):
+    if bundled(pid):
+        return os.path.join(BUNDLED, pid)
     if not installed() and os.path.isdir(os.path.join(REPO_DATA, pid)):
         return os.path.join(REPO_DATA, pid)
     p = os.path.join(user_root(), pid)
@@ -66,6 +73,8 @@ def root(pid):
 
 
 def _base(pid):
+    if bundled(pid):
+        return os.path.join(BUNDLED, pid)
     if not installed() and os.path.isdir(os.path.join(REPO_DATA, pid)):
         return os.path.join(REPO_DATA, pid)
     return os.path.join(user_root(), pid)
@@ -128,8 +137,16 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def _path(base, rel):
+    root = os.path.realpath(base)
+    full = os.path.realpath(os.path.join(root, *str(rel).split("/")))
+    if not full.startswith(root + os.sep):
+        raise ValueError("The game data list has a bad file path (%s). Click Download to try again later" % rel)
+    return full
+
+
 def _needs(base, rel, info, old):
-    path = os.path.join(base, rel)
+    path = _path(base, rel)
     if not os.path.isfile(path) or os.path.getsize(path) != info["size"]:
         return True
     if old and old.get("files", {}).get(rel, {}).get("sha256") == info["sha256"]:
@@ -139,7 +156,7 @@ def _needs(base, rel, info, old):
 
 GROUPS = (("shared/effects/", "Effect and glow textures"), ("shared/", "Matcaps and other textures"),
           ("luts/", "Colour grading LUTs"), ("tonemap/", "Game tonemap"), ("characters/", "Character data"),
-          ("npc/", "NPC data"), ("", "Agent list and other small files"))
+          ("npc/", "NPC data"), ("runtime/", "Cutscene looks"), ("", "Agent list and other small files"))
 
 
 def group_of(rel):
@@ -185,7 +202,7 @@ def _worker(pid):
                bytes_total=sum(i["size"] for _, i in todo), revision=remote.get("revision", ""))
         got = 0
         for i, (rel, info) in enumerate(todo):
-            path = os.path.join(base, rel)
+            path = _path(base, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
 
             def prog(done, total, start=got):
@@ -203,12 +220,14 @@ def _worker(pid):
         for rel in (old or {}).get("files", {}):
             if rel not in files:
                 try:
-                    os.remove(os.path.join(base, rel))
-                except OSError:
+                    os.remove(_path(base, rel))
+                except (OSError, ValueError):
                     pass
         remote["complete"] = True
         with open(os.path.join(base, MANIFEST), "w", encoding="utf-8") as f:
             json.dump(remote, f, indent=1, sort_keys=True)
+        from . import looks
+        looks.clear_cache(pid)
         st.set(state="READY", changed=len(todo), error="")
     except Exception as exc:
         logs.error("Game data download failed (%s)" % pid, exc)

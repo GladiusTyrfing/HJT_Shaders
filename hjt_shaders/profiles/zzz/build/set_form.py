@@ -17,16 +17,17 @@ for o in col.objects:
     if o.type != "MESH":
         continue
     roles = o.get("zzz_roles", "")
+    src = o.get("hjt_src_name") or o.name
     if "hair_proxy" in roles:
-        o.hide_viewport = o.name in hidden
-        o.hide_render = o.name in hidden
+        o.hide_viewport = src in hidden
+        o.hide_render = src in hidden
         o.visible_camera = False
         o.visible_shadow = False
         o.visible_diffuse = False
         o.visible_glossy = False
     else:
-        o.hide_viewport = o.name in hidden
-        o.hide_render = o.name in hidden
+        o.hide_viewport = src in hidden
+        o.hide_render = src in hidden
     for slot in o.material_slots:
         m = slot.material
         if not m:
@@ -38,7 +39,7 @@ for o in col.objects:
             if tgt:
                 slot.material = tgt
                 swapped += 1
-proxy = bpy.data.objects.get(form.get("proxy", ""))
+proxy = next((o for o in col.all_objects if (o.get("hjt_src_name") or o.name) == form.get("proxy", "")), None)
 for o in col.objects:
     mod = o.modifiers.get("ZZZ Hair Stencil")
     if mod and proxy:

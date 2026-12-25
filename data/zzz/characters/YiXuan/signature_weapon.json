@@ -1,0 +1,171 @@
+{
+ "agent": "YiXuan",
+ "model": "Avatar_Female_Size03_YiXuan",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_YiXuan_MA_Weapon_ScreenImage_01",
+   "layer": "screen",
+   "renderer": "YiXuan_Hair_1",
+   "tex": "Eff_Noise_086",
+   "mask": "Eff_Mask_1150",
+   "color": [
+    5.9922,
+    3.3882,
+    1.5059
+   ],
+   "alpha": 1.0,
+   "multiply": false,
+   "mask_uv2": false,
+   "tex_st": [
+    2.0,
+    1.0,
+    0.0,
+    2.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": null,
+   "screen_scale": true,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size03_YiXuan_MA_Weapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "YiXuan_Body_3",
+   "tex": "Eff_Mask_1146",
+   "mask": null,
+   "color": [
+    1.7208,
+    1.2163,
+    0.6126
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    2.0,
+    2.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_YiXuan_MA_Weapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "YiXuan_Hair_1",
+   "tex": null,
+   "mask": "Eff_Mask_001_ZJ_33",
+   "color": [
+    2.9961,
+    1.2706,
+    0.6431
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    2.0,
+    0.0,
+    -0.85
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_YiXuan_MA_Weapon_SecondaryEmission_04",
+   "layer": "secondary",
+   "renderer": "YiXuan_Hair_2",
+   "tex": null,
+   "mask": "Eff_Mask_1181",
+   "color": [
+    4.0,
+    2.6353,
+    1.302
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

@@ -21,9 +21,17 @@ if tuple(round(c, 3) for c in ld.color) in ((1.0, 0.97, 0.93), (1.0, 1.0, 1.0)):
     ld.color = (0.75473, 0.80521, 0.85)
 ld.angle = 0.0
 ld.use_shadow = True
+ld.use_shadow_jitter = False
 ld.shadow_maximum_resolution = 0.0087
 ld.shadow_filter_radius = 1.5
 sc.eevee.use_shadows = True
+sc.eevee.use_shadow_jitter_viewport = False
+if int(sc.eevee.shadow_pool_size) < 1024:
+    sc.eevee.shadow_pool_size = "1024"
+for lo in sc.objects:
+    if lo.type == "LIGHT" and lo.data.type == "SUN" and (lo == sun or "zzz_rim_color" in lo.data.keys()):
+        lo.data.angle = 0.0
+        lo.data.use_shadow_jitter = False
 for cn in ("ZZZ Hair Shadow Casters", "ZZZ Hair Shadow Receivers"):
     if cn in bpy.data.collections:
         bpy.data.collections.remove(bpy.data.collections[cn])
@@ -75,6 +83,20 @@ for i, expr in enumerate(SUN_DIR):
         t.transform_space = "WORLD_SPACE"
         t.rotation_mode = "XYZ"
     d.expression = expr
+if "zzz_screen_aspect" not in sc.keys():
+    sc["zzz_screen_aspect"] = 1.7777778
+sc.driver_remove('["zzz_screen_aspect"]')
+ad = sc.driver_add('["zzz_screen_aspect"]').driver
+ad.type = "SCRIPTED"
+for vn, path in (("rx", "render.resolution_x"), ("ry", "render.resolution_y"), ("ax", "render.pixel_aspect_x"),
+                 ("ay", "render.pixel_aspect_y")):
+    v = ad.variables.new()
+    v.name = vn
+    v.type = "SINGLE_PROP"
+    v.targets[0].id_type = "SCENE"
+    v.targets[0].id = sc
+    v.targets[0].data_path = path
+ad.expression = "(rx * ax) / max(ry * ay, 1)"
 old = bpy.data.objects.get("ZZZ_HairStencilLight")
 if old:
     bpy.data.objects.remove(old)

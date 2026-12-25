@@ -62,8 +62,17 @@ class HJT_OT_open_github(bpy.types.Operator):
     bl_label = "GitHub"
     bl_description = "Open the HJT Shaders page on GitHub: downloads, source and bug reports"
 
+    page: bpy.props.EnumProperty(items=(("SHADERS", "HJT Shaders", ""), ("IMPORT", "HJT FBX+", "")),
+                                 default="SHADERS", options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.page == "IMPORT":
+            return "Open the %s importer page on GitHub: downloads, source and bug reports" % config.FBX_PLUS_NAME
+        return cls.bl_description
+
     def execute(self, context):
-        bpy.ops.wm.url_open(url=config.page())
+        bpy.ops.wm.url_open(url=config.page(config.FBX_PLUS_REPO) if self.page == "IMPORT" else config.page())
         return {"FINISHED"}
 
 

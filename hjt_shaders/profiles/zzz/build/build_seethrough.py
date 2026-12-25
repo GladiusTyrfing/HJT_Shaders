@@ -25,10 +25,15 @@ g_old = bpy.data.node_groups.get("ZZZ See Through Mask")
 if g_old and g_old.users == 0:
     bpy.data.node_groups.remove(g_old)
 brow_objs = sorted([o for o in agent_col.objects if "brows" in roles(o)], key=lambda o: "face" not in roles(o))
-head = bpy.data.objects.get("ZZZ_Head_" + AGENT)
-if not hairs or not brow_objs or not head:
-    result = {"skipped": "no Hair_T, eyebrows or head", "hairs": [o.name for o in hairs]}
-else:
+MAIN = "ZZZ_Head_" + AGENT
+
+
+def key(o):
+    k = o.get("zzz_head_obj") or MAIN
+    return k if k in bpy.data.objects else MAIN
+
+
+def bake(hairs, brow_objs, head, name):
 
     def find_lc(lc):
         if lc.collection == agent_col:
@@ -119,7 +124,7 @@ else:
         for o in range(-BLUR, BLUR + 1):
             acc += np.roll(mask, o, axis=axis)
         mask = acc / (2 * BLUR + 1)
-    name = "ZZZ See Through Mask " + AGENT
+    pass
     old_img = bpy.data.images.get(name)
     if old_img:
         bpy.data.images.remove(old_img)
@@ -149,7 +154,7 @@ else:
             t = m.node_tree
             for n in [n for n in t.nodes if n.get("zzz_st")]:
                 t.nodes.remove(n)
-            grp = next(n for n in t.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard")
+            grp = next(n for n in t.nodes if n.type == "GROUP" and is_avatar_tree(n.node_tree))
             x, y = grp.location.x - 700, grp.location.y - 700
             fr = t.nodes.new("NodeFrame")
             fr.label = "See-through eyebrow mask (head space, sampled by the shader)"
@@ -176,4 +181,18 @@ else:
             t.links.new(sp.outputs[1], co_.inputs["Depth"])
             t.links.new(co_.outputs[0], grp.inputs["See Through Map"])
         out[h.name] = hard_px
-    result = {"brows": [[o.name for o in brow_objs], len(tris)], "rect_m": [round(float(v), 4) for v in (*lo, *size)], "depth": round(depth, 4), "mask_px": out}
+    return {"brows": [[o.name for o in brow_objs], len(tris)], "rect_m": [round(float(v), 4) for v in (*lo, *size)], "depth": round(depth, 4), "mask_px": out}
+
+
+groups = {}
+for h in hairs:
+    groups.setdefault(key(h), []).append(h)
+result = {}
+if not hairs or not brow_objs or MAIN not in bpy.data.objects:
+    result = {"skipped": "no Hair_T, eyebrows or head", "hairs": [o.name for o in hairs]}
+for k, hs in groups.items():
+    if MAIN not in bpy.data.objects:
+        break
+    bs = [o for o in brow_objs if key(o) == k] or brow_objs
+    img_name = "ZZZ See Through Mask " + AGENT + ("" if k == MAIN else k[len(MAIN):])
+    result[k] = bake(hs, bs, bpy.data.objects[k], img_name)

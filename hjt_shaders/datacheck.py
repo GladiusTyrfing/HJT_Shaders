@@ -2,8 +2,6 @@ import json
 import os
 import re
 
-import bpy
-
 KEY = "hjt_missing"
 IMG_EXT = (".png", ".exr", ".tga", ".jpg", ".jpeg", ".dds", ".tif", ".tiff", ".bmp")
 SKIP_SUFFIX = ("_Outline", "_outline", "_BackFace", "_Backface", "_Extra")
@@ -71,8 +69,9 @@ def scan(col, extra_dirs=(), skip=None, skip_obj=None):
                 jsons[os.path.splitext(f)[0].lower()] = os.path.join(mats_dir, f)
     stems = _image_stems((md,) + tuple(extra_dirs))
     used, no_json, no_tex, no_mat = set(), [], {}, []
-    for o in col.all_objects:
-        if o.type != "MESH" or _helper_object(o) or (skip_obj and skip_obj(o)):
+    from . import core
+    for o in core.part_meshes(col):
+        if _helper_object(o) or (skip_obj and skip_obj(o)):
             continue
         if not any(s.material for s in o.material_slots):
             no_mat.append(o.name)
@@ -82,7 +81,7 @@ def scan(col, extra_dirs=(), skip=None, skip_obj=None):
             if not m:
                 continue
             b = _base(m.name)
-            if b in used or b.endswith(SKIP_SUFFIX) or (skip and skip(m)):
+            if b in used or b.endswith(SKIP_SUFFIX) or _helper_object(m) or m.get("gs_look_of") or (skip and skip(m)):
                 continue
             used.add(b)
             path = _find(jsons, b)
@@ -121,6 +120,9 @@ def store(col, extra_dirs=(), skip=None, skip_obj=None):
 
 
 def get(col):
+    md = col.get("gs_model_dir", "") if col else ""
+    if not md or not os.path.isdir(md):
+        return None
     try:
         return json.loads(col.get(KEY) or "") if col else None
     except ValueError:

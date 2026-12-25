@@ -14,6 +14,10 @@ def nice(code):
     return re.sub(r"\s+", " ", s).strip()
 
 
+def norm(s):
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
 def load(src):
     with open(src, encoding="utf-8") as f:
         prefabs = json.load(f)
@@ -34,18 +38,57 @@ def group(rows):
     return base_of
 
 
-def build(src):
+def english_names(path):
+    with open(path, encoding="utf-8") as f:
+        groups = json.load(f).get("Groups", {})
+    out = {}
+    for p, grp in groups.items():
+        m = re.search(r"/(avatar_(?:fe)?male_size\d+_[a-z0-9]+)/\1\.prefab$", p)
+        if m and grp.startswith("Agents/"):
+            out.setdefault(m.group(1), set()).add(grp.split("/", 1)[1].strip())
+    return out
+
+
+def add_aliases(agents, names):
+    for code, a in agents.items():
+        found = set(a.get("aliases") or ())
+        models = [a.get("model")] + [o.get("model") for o in (a.get("outfits") or {}).values()]
+        for model in models:
+            found |= names.get((model or "").lower(), set())
+        own = {norm(code), norm(a.get("name"))}
+        al = sorted(n for n in found if norm(n) and norm(n) not in own)
+        if al:
+            a["aliases"] = al
+        else:
+            a.pop("aliases", None)
+    return agents
+
+
+def write(agents):
+    out = {"game": "Zenless Zone Zero", "agents": dict(sorted(agents.items()))}
+    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, indent=1, ensure_ascii=False)
+    return out
+
+
+def read():
+    if not os.path.exists(OUT):
+        return {}
+    with open(OUT, encoding="utf-8") as f:
+        return json.load(f).get("agents", {})
+
+
+def build(src, names=None):
     rows = load(src)
     base_of = group(rows)
-    old = {}
-    if os.path.exists(OUT):
-        with open(OUT, encoding="utf-8") as f:
-            old = json.load(f).get("agents", {})
+    old = read()
     agents = {}
     for code, sex, size, full, battle in sorted(rows):
         base = base_of[code]
         a = agents.setdefault(base, {"name": old.get(base, {}).get("name", nice(base)), "body": "%s_%s" % (sex, size),
                                      "model": None, "playable": False, "outfits": {}, "data": {}})
+        if old.get(base, {}).get("aliases"):
+            a["aliases"] = list(old[base]["aliases"])
         if code == base:
             a["model"] = full
             a["playable"] = battle
@@ -57,15 +100,29 @@ def build(src):
         for fn, key in EXTRA.items():
             if os.path.isfile(os.path.join(d, fn)):
                 a["data"][key] = "characters/%s/%s" % (code, fn)
-    out = {"game": "Zenless Zone Zero", "agents": dict(sorted(agents.items()))}
-    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(out, f, indent=1, ensure_ascii=False)
-    return out
+    if names:
+        add_aliases(agents, english_names(names))
+    return write(agents)
+
+
+def main(argv):
+    names = None
+    if "--names" in argv:
+        i = argv.index("--names")
+        names = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    if argv:
+        res = build(argv[0], names)
+    elif names:
+        res = write(add_aliases(read(), english_names(names)))
+    else:
+        print("usage: build_playables.py [prefabs.json] [--names names.json]")
+        return
+    ag = res["agents"]
+    print("%d agents, %d playable, %d outfits, %d with extra data, %d with aliases" % (
+        len(ag), sum(a["playable"] for a in ag.values()), sum(len(a["outfits"]) for a in ag.values()),
+        sum(bool(a["data"]) for a in ag.values()), sum(bool(a.get("aliases")) for a in ag.values())))
 
 
 if __name__ == "__main__":
-    res = build(sys.argv[1])
-    ag = res["agents"]
-    print("%d agents, %d playable, %d outfits, %d with extra data" % (
-        len(ag), sum(a["playable"] for a in ag.values()), sum(len(a["outfits"]) for a in ag.values()),
-        sum(bool(a["data"]) for a in ag.values())))
+    main(sys.argv[1:])

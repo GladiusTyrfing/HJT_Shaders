@@ -45,7 +45,7 @@ def identify(names, mesh_names=()):
     cands = [_norm(n) for n in names if n]
     best = None
     for key, a in ag.items():
-        for label in (key, a.get("name")):
+        for label in [key, a.get("name")] + list(a.get("aliases") or ()):
             n = _norm(label)
             if len(n) >= 3 and n in cands and (best is None or len(n) > best[0]):
                 best = (len(n), key, None)
@@ -59,10 +59,11 @@ def identify(names, mesh_names=()):
     if best is None:
         prefix = Counter(re.split(r"[_\s\-.]+", n)[0] for n in mesh_names if n).most_common(1)
         toks = _tokens(names) | ({_norm(prefix[0][0])} if prefix else set())
-        for key in ag:
-            k = _norm(key)
-            if len(k) >= 3 and k in toks and (best is None or len(k) > best[0]):
-                best = (len(k), key, None)
+        for key, a in ag.items():
+            for label in [key] + list(a.get("aliases") or ()):
+                k = _norm(label)
+                if len(k) >= 3 and k in toks and (best is None or len(k) > best[0]):
+                    best = (len(k), key, None)
     if best is None:
         return None
     key, outfit = best[1], best[2]
@@ -77,7 +78,7 @@ def tag(col):
     names = [col.name, os.path.basename(md.rstrip("/\\")) if md else ""]
     if md and os.path.isdir(md):
         names += [os.path.splitext(f)[0] for f in os.listdir(md) if f.lower().endswith(".fbx")]
-    meshes = [o.name for o in col.all_objects if o.type == "MESH" and not o.get("zzz_outline_of")]
+    meshes = [o.get("hjt_src_name") or o.name for o in col.all_objects if o.type == "MESH" and not o.get("zzz_outline_of")]
     hit = identify(names, meshes)
     for k in ("zzz_agent_key", "zzz_agent_name", "zzz_outfit", "zzz_playable"):
         if k in col.keys():

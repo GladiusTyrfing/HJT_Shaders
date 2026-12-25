@@ -1,0 +1,133 @@
+{
+  "m_Shader": {
+    "m_FileID": 1,
+    "m_PathID": -2142351754057655019,
+    "Name": "miHoYo/Particles/Distortion UVMove_Deprecated",
+    "IsNull": false
+  },
+  "m_ShaderKeywords": "",
+  "m_ValidKeywords": [],
+  "m_SavedProperties": {
+    "m_TexEnvs": {
+      "_DTTex": {
+        "m_Texture": {
+          "m_FileID": 2,
+          "m_PathID": -2325032163594938019,
+          "Name": "Eff_Normal_002",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 0.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 512,
+          "height": 512,
+          "mipCount": 10,
+          "m_ColorSpace": 0,
+          "colorSpace": "Linear",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_DtMaskTex": {
+        "m_Texture": {
+          "m_FileID": 3,
+          "m_PathID": -2836854297262512945,
+          "Name": "Eff_Mask_040",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.24
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 128,
+          "height": 128,
+          "mipCount": 8,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Clamp",
+          "wrapV": "Clamp"
+        }
+      }
+    },
+    "m_Ints": null,
+    "m_Floats": {
+      "_Cull": 0.0,
+      "_DTIntensity": 0.05,
+      "_DTTexClampU": 0.0,
+      "_DTTexClampV": 0.0,
+      "_DTTexFlip": 0.0,
+      "_DTTexRotation": 0.0,
+      "_DTTexUVMode": 0.0,
+      "_Dist_Intensity_PostProcessing": 1.0,
+      "_DistortionMode": 0.0,
+      "_DtMask": 1.0,
+      "_DtMaskTexChannel": 0.0,
+      "_DtMaskTexClampU": 0.0,
+      "_DtMaskTexClampV": 0.0,
+      "_DtMaskTexFlip": 0.0,
+      "_DtMaskTexRotation": 0.0,
+      "_DtMaskTexUVMode": 0.0,
+      "_DtUvMove": 1.0,
+      "_IgnoreTimeScale": 0.0,
+      "_OffsetFactor": 0.0,
+      "_OffsetUnits": 0.0,
+      "_OpaquenessFadeByScript": 1.0,
+      "_RenderOnTop": 0.0,
+      "_SE_Boundary": 0.3,
+      "_SE_BoundaryAspect": 1.0,
+      "_SE_Feather": 1.0,
+      "_SE_Invert": 0.0,
+      "_SE_MaxOpacity": 1.0,
+      "_SE_SquarePixels": 1.0,
+      "_SE_UVMode": 0.0,
+      "_ScreenEffects": 0.0,
+      "_SeparateRGBIntensity": 3.0,
+      "_SoftParticles": 0.0,
+      "_SoftParticlesFarFadeDistance": 1.0,
+      "_SoftParticlesNearFadeDistance": 0.0,
+      "_SoftParticlesRcpDistance": 1.0,
+      "_TimeOffset": 0.0,
+      "_UiPreTransformFix": 0.0,
+      "_ZOffset": 0.0
+    },
+    "m_Colors": {
+      "_DistortionRgbShift": {
+        "r": -1.0,
+        "g": 0.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "_MaskUVSpeed": {
+        "r": 0.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_UVSpeed": {
+        "r": 0.0,
+        "g": -0.62,
+        "b": 0.0,
+        "a": 0.0
+      }
+    }
+  },
+  "m_Name": "Eff_Distortion_Absorb_aq_03",
+  "Name": "Eff_Distortion_Absorb_aq_03"
+}

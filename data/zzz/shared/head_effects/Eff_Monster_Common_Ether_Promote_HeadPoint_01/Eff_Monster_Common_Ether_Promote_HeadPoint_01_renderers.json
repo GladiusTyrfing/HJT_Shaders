@@ -1,0 +1,1062 @@
+{
+  "model": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+  "renderers": [
+    {
+      "object": "MonsterHead_Mesh",
+      "mesh": "Cylinder003",
+      "active": true,
+      "gameObjectActive": true,
+      "rendererEnabled": true,
+      "subMeshes": 1,
+      "materials": [
+        "Eff_MonsterHead_02"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "MonoEffect",
+      "pathId": 5169227777726166287,
+      "enabled": true,
+      "fields": {
+        "OffsetVec3": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "PosOffset": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "AngleOffset": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "IsUseStartTimeOffset": false,
+        "StartTimeOffset": 0,
+        "IgnoreWorldTimeScale": false,
+        "IgnoreOwnerTimeScale": false,
+        "IgnoreWitchTimeScale": false,
+        "ActionWhenAttachedCasterKilled": 1,
+        "CasterKilledType": 2,
+        "IsUseLayeredEffect": false,
+        "LayeredEffectList": [],
+        "TagGoConfigList": [],
+        "IgnoreBlackScreenHide": false,
+        "NeedShowLightInBlackScreen": false,
+        "IgnoreColorAdjustment": false,
+        "IsExcludeFromLevelEndEffectDisappear": true,
+        "EffectTag": {
+          "tagName": ""
+        },
+        "_MonoEffectPluginMask": {
+          "_data1": 18446744073709551615,
+          "_data2": 18446744073709551615,
+          "_data3": 18446744073709551615,
+          "_data4": 18446744073709551615
+        },
+        "_isInactiveCached": true,
+        "_lights": [],
+        "_renderers": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 147181592213215189,
+            "target": "ParticleSystemRenderer"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 7688515933528636549,
+            "target": "ParticleSystemRenderer"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -489542276699327396,
+            "target": "MonsterHead_Mesh"
+          }
+        ],
+        "_particleSys": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 2182698080204413141,
+            "target": "ParticleSystem"
+          }
+        ],
+        "_SimulatorMgr": {
+          "m_FileID": 0,
+          "m_PathID": -35187721010659727,
+          "target": "NapEffectSimulatorMgr"
+        },
+        "_effectAnimation": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_MonoEffectExtensionBehaviour": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectLogicController": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginAudio": {
+          "m_FileID": 0,
+          "m_PathID": 2659540202859212880,
+          "target": "MonoEffectPluginAudio"
+        },
+        "_effectPluginDither": {
+          "m_FileID": 0,
+          "m_PathID": -5534582127630423477,
+          "target": "MonoEffectPluginDither"
+        },
+        "_effectPluginFade": {
+          "m_FileID": 0,
+          "m_PathID": 1429676447427649006,
+          "target": "MonoEffectPluginFade"
+        },
+        "_effectPluginFollow": {
+          "m_FileID": 0,
+          "m_PathID": -6797904946408639969,
+          "target": "MonoEffectPluginFollow"
+        },
+        "_effectPluginDestroy": {
+          "m_FileID": 0,
+          "m_PathID": 2734311803298352329,
+          "target": "MonoEffectPluginDestroy"
+        },
+        "_effectPluginAttachPoint": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginScreenEffect": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginTransform": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectShape": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectWeapontrail": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_pluginHitWall": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_pluginHitWallScratch": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_pluginHitWallBullet": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_deformer": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginGroundLighting": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectSelfAttachPoint": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginLaserLineRenderers": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginAttachToCamera": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginClipPlane": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_dynamicBoneParaSwitches": [],
+        "_effectPluginFollowCamera": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginConstantScreenSize": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginSyncEntityPos": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "_effectPluginStateAnimation": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "IsBehavioursCached": true,
+        "_cacheRenderersToEnable": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 7688515933528636549,
+            "target": "ParticleSystemRenderer"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -489542276699327396,
+            "target": "MonsterHead_Mesh"
+          }
+        ],
+        "_cachedBehaviours": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 5169227777726166287,
+            "target": "MonoEffect"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -6797904946408639969,
+            "target": "MonoEffectPluginFollow"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 2734311803298352329,
+            "target": "MonoEffectPluginDestroy"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 1429676447427649006,
+            "target": "MonoEffectPluginFade"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -5534582127630423477,
+            "target": "MonoEffectPluginDither"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -35187721010659727,
+            "target": "NapEffectSimulatorMgr"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 2659540202859212880,
+            "target": "MonoEffectPluginAudio"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 7670516143966893030,
+            "target": "SceneMechanismEffectLODProxy"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -400046729839671834,
+            "target": "EffectMeshRendererBillboardComponent"
+          }
+        ],
+        "RuntimeDataCache": {
+          "LightCached": true,
+          "LightFaderArray": [],
+          "LightCtrlArray": [],
+          "AlphaFaderCached": true,
+          "AlphaFaderArray": [
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 7688515933528636549,
+                "target": "ParticleSystemRenderer"
+              },
+              "rendererIndex": 1,
+              "_origAlpha": 1,
+              "_startAlpha": 0,
+              "_isOneZero": false
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": -489542276699327396,
+                "target": "MonsterHead_Mesh"
+              },
+              "rendererIndex": 2,
+              "_origAlpha": 1,
+              "_startAlpha": 0,
+              "_isOneZero": false
+            }
+          ],
+          "AlphaFaderTLCached": true,
+          "AlphaFaderTLArray": [],
+          "RendererCtrlArray": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "DitherFaderCached": true,
+          "DitherFaderArray": [
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 7688515933528636549,
+                "target": "ParticleSystemRenderer"
+              },
+              "rendererIndex": 1,
+              "_origAlpha": 1,
+              "_startAlpha": 0,
+              "_isOneZero": false
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": -489542276699327396,
+                "target": "MonsterHead_Mesh"
+              },
+              "rendererIndex": 2,
+              "_origAlpha": 1,
+              "_startAlpha": 0,
+              "_isOneZero": false
+            }
+          ],
+          "DitherMatFaderArray": [
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 1,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "keyWord": "_DITHER_SWITCH",
+              "lastVal": false,
+              "oriVal": false
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 1,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "keyWord": "_FX_CLIP",
+              "lastVal": false,
+              "oriVal": false
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 2,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "keyWord": "_DITHER_SWITCH",
+              "lastVal": false,
+              "oriVal": false
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 2,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "keyWord": "_FX_CLIP",
+              "lastVal": false,
+              "oriVal": false
+            }
+          ],
+          "ColorAdjustmentFadersCached": true,
+          "ColorCorrectionMatFaderArray": [
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 1,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "keyWord": "_COLOR_ADJUSTMETN_ON",
+              "lastVal": false,
+              "oriVal": false
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 2,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "keyWord": "_COLOR_ADJUSTMETN_ON",
+              "lastVal": false,
+              "oriVal": false
+            }
+          ],
+          "ColorCorrectionMatLerpFaderArray": [
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 1,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "lastVal": 0,
+              "oriVal": 1
+            },
+            {
+              "renderer": {
+                "m_FileID": 0,
+                "m_PathID": 0
+              },
+              "rendererIndex": 2,
+              "monoEffect": {
+                "m_FileID": 0,
+                "m_PathID": 5169227777726166287,
+                "target": "MonoEffect"
+              },
+              "lastVal": 0,
+              "oriVal": 1
+            }
+          ],
+          "BuffFadersCached": false
+        }
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "MonoEffectPluginFollow",
+      "pathId": -6797904946408639969,
+      "enabled": true,
+      "fields": {
+        "Option": 2,
+        "posOffsetRelativeOption": 0,
+        "angleOffsetRelativeOption": 0,
+        "lockRotationX": false,
+        "fixedRotationX": 0,
+        "FollowAttachPointScale": false,
+        "OnlyFirstFrame": false,
+        "checkGround": false,
+        "layerMask": "StageCollider",
+        "originHeightOffset": 0.1,
+        "rayDiatance": -1,
+        "raySphereRadius": 0.1,
+        "onlyAdjustGroundPos": false,
+        "isActiveParticleFollow": false,
+        "particleFollowOffset": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "followParticleSystems": [],
+        "particleFollowSpeedFactor": 0
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "MonoEffectPluginDestroy",
+      "pathId": 2734311803298352329,
+      "enabled": true,
+      "fields": {
+        "serializationData": {
+          "SerializedFormat": 0,
+          "SerializedBytes": "<696 bytes>",
+          "ReferencedUnityObjects": [],
+          "SerializedBytesString": "",
+          "Prefab": {
+            "m_FileID": 0,
+            "m_PathID": 0
+          },
+          "PrefabModificationsReferencedUnityObjects": [],
+          "PrefabModifications": [],
+          "SerializationNodes": []
+        },
+        "_config": {
+          "m_FileID": 3,
+          "m_PathID": -8634602164853083008,
+          "target": "Eff_Monster_Common_Ether_Promote_HeadPoint_01"
+        },
+        "EnableHitAnimatorStateDestroy": false,
+        "EnableParryHitDestroyImmediately": false
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "MonoEffectPluginFade",
+      "pathId": 1429676447427649006,
+      "enabled": true,
+      "fields": {
+        "testByte": 0,
+        "UseFadeInCurve": true,
+        "FadeInCurve": {
+          "m_Curve": [
+            {
+              "time": 0,
+              "value": 0,
+              "inSlope": 0,
+              "outSlope": 1,
+              "weightedMode": 0,
+              "inWeight": 0,
+              "outWeight": 0
+            },
+            {
+              "time": 1,
+              "value": 1,
+              "inSlope": 1,
+              "outSlope": 0,
+              "weightedMode": 0,
+              "inWeight": 0,
+              "outWeight": 0
+            }
+          ],
+          "m_PreInfinity": 2,
+          "m_PostInfinity": 2,
+          "m_RotationOrder": 4
+        },
+        "FadeInTime": 0,
+        "HoldTime": 0,
+        "UseFadeOutCurve": true,
+        "FadeOutCurve": {
+          "m_Curve": [
+            {
+              "time": 0,
+              "value": 1,
+              "inSlope": 0,
+              "outSlope": 0,
+              "weightedMode": 0,
+              "inWeight": 0,
+              "outWeight": 0
+            },
+            {
+              "time": 1,
+              "value": 1,
+              "inSlope": 0,
+              "outSlope": 0,
+              "weightedMode": 0,
+              "inWeight": 0,
+              "outWeight": 0
+            }
+          ],
+          "m_PreInfinity": 2,
+          "m_PostInfinity": 2,
+          "m_RotationOrder": 4
+        },
+        "FadeOutTime": 0,
+        "IsDetachFollowWhenFade": false,
+        "fadeOutEffectList": [],
+        "FadeKind": 1,
+        "AffectByOwnerCollider": false
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "MonoEffectPluginDither",
+      "pathId": -5534582127630423477,
+      "enabled": true,
+      "fields": {
+        "mode": 1,
+        "effectKind": 0,
+        "ditherKey": "",
+        "IsIgnoreList": true
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "NapEffectSimulatorMgr",
+      "pathId": -35187721010659727,
+      "enabled": true,
+      "fields": {
+        "fxType": 0,
+        "duration": -1,
+        "autoCalcDuration": true,
+        "autoFadeOutBev": 0,
+        "fadeOutBevCustomTime": 0,
+        "psSimulateSpeedCurve": {
+          "m_Curve": [
+            {
+              "time": 0,
+              "value": 1,
+              "inSlope": 0,
+              "outSlope": 0,
+              "weightedMode": 0,
+              "inWeight": 0,
+              "outWeight": 0
+            },
+            {
+              "time": 1,
+              "value": 1,
+              "inSlope": 0,
+              "outSlope": 0,
+              "weightedMode": 0,
+              "inWeight": 0,
+              "outWeight": 0
+            }
+          ],
+          "m_PreInfinity": 2,
+          "m_PostInfinity": 2,
+          "m_RotationOrder": 4
+        },
+        "runtimeAutoPlay": false,
+        "hasBaked": true,
+        "NESComCache": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 1294042502104195435,
+            "target": "NapEffectSimulatorComponent"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 7549785987848534817,
+            "target": "NapEffectSimulatorComponent"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 1975545011132876344,
+            "target": "NapEffectSimulatorComponent"
+          }
+        ],
+        "Go2ESCom_goCache": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 3328868681060087141,
+            "target": "Eff_Monster_Common_Ether_Promote_HeadPoint_01"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 3917474319543344695,
+            "target": "MonsterHead"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": -493099774116240801,
+            "target": "MonsterHead_Mesh"
+          }
+        ],
+        "Go2ESCom_esComCache": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 1294042502104195435,
+            "target": "NapEffectSimulatorComponent"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 7549785987848534817,
+            "target": "NapEffectSimulatorComponent"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 1975545011132876344,
+            "target": "NapEffectSimulatorComponent"
+          }
+        ],
+        "SelfComCache": {
+          "m_FileID": 0,
+          "m_PathID": 1294042502104195435,
+          "target": "NapEffectSimulatorComponent"
+        },
+        "m_ForkInt0": 0,
+        "m_ForkInt1": 1,
+        "m_ForkString2": "NESNormalFxDataCache",
+        "m_ForkArray3": [
+          1701605197,
+          1701605197,
+          1717978414,
+          1400136549,
+          1819635049,
+          6648929,
+          5,
+          1768386380,
+          99,
+          0,
+          2024463854,
+          332872487,
+          0,
+          8,
+          1836213588,
+          1937075817,
+          16,
+          1953066581,
+          1735279993,
+          778399337,
+          1413565764,
+          8,
+          1162559814
+        ],
+        "m_ForkInt4": 1297301855
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": 1294042502104195435,
+      "enabled": true,
+      "fields": {
+        "isEmptyNode": true,
+        "hideNode": false,
+        "startDelay": 0,
+        "duration": 0,
+        "randomDurationMax": 0,
+        "useRandom": false,
+        "looping": true,
+        "cut": false,
+        "psLeapFinishState": false,
+        "fadeInDuration": 0,
+        "useCustomFadeOutDuration": false,
+        "fadeOutDuration": 0,
+        "lodType": 1,
+        "tagType": -1,
+        "hasBaked": false,
+        "psComCache": {
+          "m_FileID": 1,
+          "m_PathID": -5583917785035046912,
+          "target": "Object"
+        },
+        "m_ForkInt0": 1697027290,
+        "psRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "meshRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "otherRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "matCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "childrenNESComCache": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 7549785987848534817,
+            "target": "NapEffectSimulatorComponent"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 1975545011132876344,
+            "target": "NapEffectSimulatorComponent"
+          }
+        ],
+        "firstChildrenNESComCache": [
+          {
+            "m_FileID": 0,
+            "m_PathID": 7549785987848534817,
+            "target": "NapEffectSimulatorComponent"
+          },
+          {
+            "m_FileID": 0,
+            "m_PathID": 1975545011132876344,
+            "target": "NapEffectSimulatorComponent"
+          }
+        ],
+        "IsPsNodeCache": false,
+        "PSMaxLifeTimeCache": -1,
+        "PSSafeMaxLifeTimeCache": -1,
+        "m_ForkInt1": 0,
+        "FadeOutComCache": {
+          "guid": "",
+          "enabled": false,
+          "customLoopConfig": false,
+          "customLoopDuration": false,
+          "loopDuration": 0,
+          "customLoopCnt": false,
+          "loopCnt": 0,
+          "curveEditMode": 0,
+          "driveChildren": true,
+          "propertyName": "",
+          "overrideMatBase": false,
+          "xBaseVal": 0
+        },
+        "m_ForkArray2": [
+          1836213588,
+          1937075817,
+          16,
+          1953066581,
+          1735279993,
+          778399337,
+          1413565764,
+          8
+        ],
+        "hasMatAnimComCache": true,
+        "m_ForkInt3": 1297301855
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "MonoEffectPluginAudio",
+      "pathId": 2659540202859212880,
+      "enabled": true,
+      "fields": {
+        "serializationData": {
+          "SerializedFormat": 0,
+          "SerializedBytes": "<152 bytes>",
+          "ReferencedUnityObjects": [],
+          "SerializedBytesString": "",
+          "Prefab": {
+            "m_FileID": 0,
+            "m_PathID": 0
+          },
+          "PrefabModificationsReferencedUnityObjects": [],
+          "PrefabModifications": [],
+          "SerializationNodes": []
+        },
+        "sendCasterSize": false,
+        "effectStartAudioList": [],
+        "effectEndAudioList": [
+          "Stop_SFX_Monster_Skill_FrenziedManiac_Dodge_Loop"
+        ],
+        "MpEffectStartAudioList": [],
+        "MpEffectEndAudioList": [],
+        "isMpEffectAudioEnable": false,
+        "adjustPosToApproachAvatar": false,
+        "adjustPosMode": 1,
+        "startPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "endPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "mergeAudioEffect": false,
+        "mergeRadius": 5,
+        "followCasterSyncs": false
+      }
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01",
+      "script": "SceneMechanismEffectLODProxy",
+      "pathId": 7670516143966893030,
+      "enabled": true,
+      "fields": {
+        "visibleDistance": 60,
+        "isOverrideStopTickDistance": false,
+        "overrideStopTickDistance": 0,
+        "isOverrideHalfTickDistance": false,
+        "overrideHalfTickDistance": 0,
+        "isSmallBounds": false
+      }
+    },
+    {
+      "object": "MonsterHead",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01/MonsterHead",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": 7549785987848534817,
+      "enabled": true,
+      "fields": {
+        "isEmptyNode": false,
+        "hideNode": true,
+        "startDelay": 0,
+        "duration": 2,
+        "randomDurationMax": 0,
+        "useRandom": false,
+        "looping": true,
+        "cut": false,
+        "psLeapFinishState": false,
+        "fadeInDuration": 0,
+        "useCustomFadeOutDuration": false,
+        "fadeOutDuration": 0,
+        "lodType": 0,
+        "tagType": -1,
+        "hasBaked": false,
+        "psComCache": {
+          "m_FileID": 1,
+          "m_PathID": -1548436912522395648,
+          "target": "Object"
+        },
+        "m_ForkInt0": 508198998,
+        "psRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 7688515933528636549,
+          "target": "ParticleSystemRenderer"
+        },
+        "meshRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "otherRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "matCache": {
+          "m_FileID": 1,
+          "m_PathID": -6324443821465464180,
+          "target": "Eff_MonsterHead_02"
+        },
+        "childrenNESComCache": [],
+        "firstChildrenNESComCache": [],
+        "IsPsNodeCache": true,
+        "PSMaxLifeTimeCache": 1,
+        "PSSafeMaxLifeTimeCache": 1,
+        "m_ForkInt1": 0,
+        "FadeOutComCache": {
+          "guid": "",
+          "enabled": false,
+          "customLoopConfig": false,
+          "customLoopDuration": false,
+          "loopDuration": 0,
+          "customLoopCnt": false,
+          "loopCnt": 0,
+          "curveEditMode": 0,
+          "driveChildren": true,
+          "propertyName": "",
+          "overrideMatBase": false,
+          "xBaseVal": 0
+        },
+        "m_ForkArray2": [
+          1836213588,
+          1937075817,
+          16,
+          1953066581,
+          1735279993,
+          778399337,
+          1413565764,
+          8
+        ],
+        "hasMatAnimComCache": true,
+        "m_ForkInt3": 1297301855
+      }
+    },
+    {
+      "object": "MonsterHead_Mesh",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01/MonsterHead_Mesh",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": 1975545011132876344,
+      "enabled": true,
+      "fields": {
+        "isEmptyNode": false,
+        "hideNode": false,
+        "startDelay": 0,
+        "duration": 1,
+        "randomDurationMax": 0,
+        "useRandom": false,
+        "looping": true,
+        "cut": false,
+        "psLeapFinishState": false,
+        "fadeInDuration": 0,
+        "useCustomFadeOutDuration": false,
+        "fadeOutDuration": 0,
+        "lodType": 0,
+        "tagType": -1,
+        "hasBaked": false,
+        "psComCache": {
+          "m_FileID": 1,
+          "m_PathID": 0
+        },
+        "m_ForkInt0": 0,
+        "psRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "meshRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": -489542276699327396,
+          "target": "MonsterHead_Mesh"
+        },
+        "otherRendererCache": {
+          "m_FileID": 0,
+          "m_PathID": 0
+        },
+        "matCache": {
+          "m_FileID": 1,
+          "m_PathID": -6324443821465464180,
+          "target": "Eff_MonsterHead_02"
+        },
+        "childrenNESComCache": [],
+        "firstChildrenNESComCache": [],
+        "IsPsNodeCache": false,
+        "PSMaxLifeTimeCache": -1,
+        "PSSafeMaxLifeTimeCache": -1,
+        "m_ForkInt1": 0,
+        "FadeOutComCache": {
+          "guid": "",
+          "enabled": false,
+          "customLoopConfig": false,
+          "customLoopDuration": false,
+          "loopDuration": 0,
+          "customLoopCnt": false,
+          "loopCnt": 0,
+          "curveEditMode": 0,
+          "driveChildren": true,
+          "propertyName": "",
+          "overrideMatBase": false,
+          "xBaseVal": 0
+        },
+        "m_ForkArray2": [
+          1836213588,
+          1937075817,
+          16,
+          1953066581,
+          1735279993,
+          778399337,
+          1413565764,
+          8
+        ],
+        "hasMatAnimComCache": true,
+        "m_ForkInt3": 1297301855
+      }
+    },
+    {
+      "object": "MonsterHead_Mesh",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_01/MonsterHead_Mesh",
+      "script": "EffectMeshRendererBillboardComponent",
+      "pathId": -400046729839671834,
+      "enabled": true,
+      "fields": {
+        "billboardMode": 1,
+        "rotZ": 0,
+        "Stretched_lockAxis": 1,
+        "Stretched_angleOffset": 360
+      }
+    }
+  ]
+}

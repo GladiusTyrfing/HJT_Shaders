@@ -1,0 +1,98 @@
+{
+  "model": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+  "renderers": [
+    {
+      "object": "MonsterHead_Mesh",
+      "mesh": "Cylinder003",
+      "active": true,
+      "gameObjectActive": true,
+      "rendererEnabled": true,
+      "subMeshes": 1,
+      "materials": [
+        "Eff_MonsterHead_03"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "MonoEffect",
+      "pathId": 1015260103787396643,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "MonoEffectPluginFollow",
+      "pathId": -1547331997881299659,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "MonoEffectPluginDestroy",
+      "pathId": 6554497794594662008,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "MonoEffectPluginFade",
+      "pathId": -1825461493232390939,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "MonoEffectPluginDither",
+      "pathId": 2271124219608125330,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "NapEffectSimulatorMgr",
+      "pathId": -9155417880398206781,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": 4754586370551007186,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "MonsterHead",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02/MonsterHead",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": -1860446305139702558,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "MonsterHead_Mesh",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02/MonsterHead_Mesh",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": 4067194963432605483,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "MonsterHead_Mesh",
+      "path": "Eff_Monster_Common_Ether_Promote_HeadPoint_02/MonsterHead_Mesh",
+      "script": "EffectMeshRendererBillboardComponent",
+      "pathId": 886410788161640812,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    }
+  ]
+}

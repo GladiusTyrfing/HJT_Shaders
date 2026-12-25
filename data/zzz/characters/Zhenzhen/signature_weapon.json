@@ -1,0 +1,581 @@
+{
+ "agent": "Zhenzhen",
+ "model": "Avatar_Female_Size02_Zhenzhen",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_05",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Fashi_1",
+   "tex": "Eff_Noise_124",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    23.9686,
+    15.5608,
+    14.8078
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    5.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    -1.5,
+    0.0,
+    1.93
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_05",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Fashi_2",
+   "tex": "Eff_Noise_124",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    23.9686,
+    15.5608,
+    14.8078
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    5.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    -1.5,
+    0.0,
+    1.93
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_05",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Fashi_3",
+   "tex": "Eff_Noise_124",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    23.9686,
+    15.5608,
+    14.8078
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    5.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    -1.5,
+    0.0,
+    1.93
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_06",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Piaodai",
+   "tex": "Eff_Noise_228",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    16.9484,
+    6.9213,
+    5.9452
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    15.0,
+    2.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    1.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_07",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Weapon_5",
+   "tex": "Eff_Noise_098_YK_01",
+   "mask": "Eff_Mask_1400",
+   "color": [
+    766.9961,
+    76.298,
+    40.1569
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    10.25,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    1.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_10",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_2_Hair",
+   "tex": "Eff_Noise_243_YZ_01",
+   "mask": "Eff_Mask_578",
+   "color": [
+    2.1185,
+    2.1185,
+    2.1185
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    0.2,
+    0.3,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.1
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_10",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Hair_1",
+   "tex": "Eff_Noise_243_YZ_01",
+   "mask": "Eff_Mask_578",
+   "color": [
+    2.1185,
+    2.1185,
+    2.1185
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    0.2,
+    0.3,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.1
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_15",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Dawnlight_Fashi_1",
+   "tex": "Eff_Noise_243_YZ_01",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    13.9314,
+    7.8087,
+    7.9861
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    4.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    -1.5,
+    0.0,
+    1.93
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_15",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Dawnlight_Fashi_2",
+   "tex": "Eff_Noise_243_YZ_01",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    13.9314,
+    7.8087,
+    7.9861
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    4.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    -1.5,
+    0.0,
+    1.93
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_15",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Dawnlight_Fashi_3",
+   "tex": "Eff_Noise_243_YZ_01",
+   "mask": "Eff_Mask_032_AQ_01",
+   "color": [
+    13.9314,
+    7.8087,
+    7.9861
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": true,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    4.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    -1.5,
+    0.0,
+    1.93
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_16",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Dawnlight_Body_1",
+   "tex": "Eff_Noise_243_YZ_01",
+   "mask": "Eff_Mask_1607",
+   "color": [
+    8.4742,
+    7.5425,
+    7.5425
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    5.0,
+    0.7,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.05
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_28",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Leg",
+   "tex": "Eff_Noise_208",
+   "mask": "Eff_Mask_1601",
+   "color": [
+    18.785,
+    7.4431,
+    7.4431
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    5.0,
+    5.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    1.0
+   ],
+   "tex_speed": [
+    0.1,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Zhenzhen_MA_Weapon_SecondaryEmission_38",
+   "layer": "secondary",
+   "renderer": "Zhenzhen_Dawnlight_Leg",
+   "tex": "Eff_Noise_208",
+   "mask": "Eff_Mask_1688",
+   "color": [
+    18.785,
+    7.4431,
+    7.4431
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    5.0,
+    5.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    1.0
+   ],
+   "tex_speed": [
+    0.1,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

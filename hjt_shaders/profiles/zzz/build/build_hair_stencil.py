@@ -22,23 +22,27 @@ for gname in ("ZZZ Hair Stencil Mask", "ZZZ Hair Stencil Offset"):
     if gg and gg.users == 0:
         bpy.data.node_groups.remove(gg)
 
-face = next((o for o in agent_col.objects if "face" in roles(o)), None)
+MAIN = "ZZZ_Head_" + AGENT
+
+
+def key(o):
+    k = o.get("zzz_head_obj") or MAIN
+    return k if k in bpy.data.objects else MAIN
+
+
 proxies = [o for o in agent_col.objects if "hair_proxy" in roles(o)]
-proxy = None
+picked = None
 forms = globals().get("FORMS", "")
 if forms and os.path.exists(forms):
     cfg = json.load(open(forms, encoding="utf-8"))
     fm = cfg["forms"].get(str(agent_col.get("zzz_form", "1")))
     if fm:
-        proxy = bpy.data.objects.get(fm.get("proxy", ""))
-if proxy is None and proxies:
-    proxy = next((p for p in proxies if not p.hide_render), proxies[0])
-head = bpy.data.objects.get("ZZZ_Head_" + AGENT)
-receivers = [o for o in agent_col.objects if "face_sdf" in roles(o)]
+        picked = next((o for o in agent_col.all_objects if (o.get("hjt_src_name") or o.name) == fm.get("proxy", "")), None)
+receivers_all = [o for o in agent_col.objects if "face_sdf" in roles(o)]
+faces_all = [o for o in agent_col.objects if "face" in roles(o)]
 
-if not face or not proxy or not head:
-    result = {"skipped": "no face, proxy or head"}
-else:
+
+def bake(face, proxy, head, receivers, name):
     def find_lc(lc):
         if lc.collection == agent_col:
             return lc
@@ -90,7 +94,6 @@ else:
     import hashlib
     key = hashlib.sha1(np.round(pco, 5).tobytes() + ptri.astype(np.int64).tobytes() + np.round(pvr, 4).tobytes()
                        + np.round(center, 5).tobytes() + str(RES).encode()).hexdigest()[:20]
-    name = "ZZZ Hair Shadow Map " + AGENT
     cached = bpy.data.images.get(name)
     if cached is not None and cached.get("gs_key") != key:
         cached = None
@@ -154,7 +157,6 @@ else:
                 acc += np.roll(np.roll(mask, oy, 0), ox, 1)
         mask = acc / 9.0
         fmin, fmax, mean_d = rmin, rmax, mean_r
-        name = "ZZZ Hair Shadow Map " + AGENT
         old_img = bpy.data.images.get(name)
         if old_img:
             bpy.data.images.remove(old_img)
@@ -201,7 +203,7 @@ else:
             if not m or not m.node_tree or m.name in linked:
                 continue
             t = m.node_tree
-            grp = next((n for n in t.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard"), None)
+            grp = next((n for n in t.nodes if n.type == "GROUP" and is_avatar_tree(n.node_tree)), None)
             if not grp or "Hair Shadow Map" not in grp.inputs or not grp.inputs["Face"].default_value:
                 continue
             for n in [n for n in t.nodes if n.get("zzz_hs")]:
@@ -236,7 +238,7 @@ else:
             linked.append(m.name)
 
     def main_group(mat):
-        return next((n for n in mat.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == "ZZZ Avatar Standard"), None)
+        return next((n for n in mat.node_tree.nodes if n.type == "GROUP" and is_avatar_tree(n.node_tree)), None)
 
     main = next((bpy.data.materials[n] for n in linked if face_part(n) == "face"), None)
     CTRL = ("Hair Shadow", "Hair Shadow Screen Space", "Hair Shadow Width")
@@ -259,5 +261,28 @@ else:
                 var.targets[0].id_type = "MATERIAL"
                 var.targets[0].id = main
                 var.targets[0].data_path = 'node_tree.nodes["%s"].inputs[%d].default_value' % (mg.name, list(mg.inputs).index(mg.inputs[sname]))
-    result = {"proxy": proxy.name, "R": [round(float(pvr.min()), 4), round(float(np.median(pvr)), 4), round(float(pvr.max()), 4)], "center": [round(float(v), 4) for v in center], "radius": [round(rmin, 4), round(rmax, 4)],
+    return {"proxy": proxy.name, "R": [round(float(pvr.min()), 4), round(float(np.median(pvr)), 4), round(float(pvr.max()), 4)], "center": [round(float(v), 4) for v in center], "radius": [round(rmin, 4), round(rmax, 4)],
               "proxy_px": cover_px, "cached": cached is not None, "materials": linked}
+
+
+result = {}
+for k in sorted({key(o) for o in faces_all}, key=lambda k: k != MAIN):
+    face = next((o for o in faces_all if key(o) == k), None)
+    own = [o for o in proxies if key(o) == k]
+    if picked is not None and key(picked) == k:
+        proxy = picked
+    elif own:
+        proxy = next((o for o in own if not o.hide_render), own[0])
+    elif k == MAIN and proxies:
+        proxy = next((o for o in proxies if not o.hide_render), proxies[0])
+    else:
+        proxy = None
+    head = bpy.data.objects.get(k)
+    if not face or not proxy or not head:
+        result[k] = {"skipped": "no face, proxy or head"}
+        continue
+    recv = [o for o in receivers_all if key(o) == k]
+    img_name = "ZZZ Hair Shadow Map " + AGENT + ("" if k == MAIN else k[len(MAIN):])
+    result[k] = bake(face, proxy, head, recv, img_name)
+if not result:
+    result = {"skipped": "no face, proxy or head"}

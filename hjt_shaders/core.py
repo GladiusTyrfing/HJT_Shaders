@@ -1,5 +1,6 @@
 import importlib
 import os
+import re
 
 import bpy
 
@@ -104,10 +105,15 @@ def unpack_archive(path):
 
 
 def resolve_source(path):
-    path = os.path.abspath(bpy.path.abspath(path or "")).rstrip("\\/")
     PICKED["file"] = ""
+    if not (path or "").strip():
+        raise RuntimeError("Pick a model folder first")
+    path = os.path.abspath(bpy.path.abspath(path)).rstrip("\\/")
     if os.path.isdir(path):
         return path
+    parent = os.path.dirname(path)
+    if not os.path.exists(path) and not os.path.splitext(path)[1] and os.path.isdir(parent):
+        return parent
     if not os.path.isfile(path):
         raise RuntimeError("Pick a model folder, a model file (.fbx, .uemodel, .obj) or an archive (.zip, .7z, .rar)")
     low = path.lower()
@@ -119,12 +125,7 @@ def resolve_source(path):
     raise RuntimeError("%s is not a model or an archive" % os.path.basename(path))
 
 
-def find_model(folder):
-    picked = PICKED["file"]
-    if picked and os.path.isfile(picked):
-        root = os.path.normcase(os.path.abspath(folder))
-        if os.path.normcase(os.path.abspath(picked)).startswith(root):
-            return picked
+def find_models(folder):
     hits = []
     for dp, dn, fn in os.walk(folder):
         dn[:] = [d for d in dn if d not in SKIP_DIRS]
@@ -133,7 +134,16 @@ def find_model(folder):
                 hits.append(os.path.join(dp, f))
     hits.sort(key=lambda p: (not os.path.isdir(os.path.join(os.path.dirname(p), "Materials")),
                              not p.lower().endswith(".fbx"), len(p)))
-    return hits[0] if hits else None
+    return hits
+
+
+def find_model(folder):
+    picked = PICKED["file"]
+    if picked and os.path.isfile(picked):
+        root = os.path.normcase(os.path.abspath(folder))
+        if os.path.normcase(os.path.abspath(picked)).startswith(root):
+            return picked
+    return next(iter(find_models(folder)), None)
 
 
 def import_model(path, agent, tag, then=None):
@@ -218,6 +228,50 @@ def save_if_saved():
         bpy.ops.wm.save_mainfile()
         return True
     return False
+
+
+ENV_EXCLUDES = "HJT ENV Light Excludes"
+_ENV_OLD = ("ZZZ ENV Light Excludes", "GI ENV Light Excludes")
+_OWN_LIGHT = ("_light_id", "_face_of", "_template")
+
+
+def exclude_env_lights():
+    cols, templates = [], set()
+    for p in profiles():
+        templates.add(getattr(p, "LIGHT_NAME", ""))
+        if hasattr(p, "env_on") and hasattr(p, "char_light"):
+            cols += [c for c in p.characters() if not p.env_on(c) and p.char_light(c) is not None]
+    ex = bpy.data.collections.get(ENV_EXCLUDES)
+    old = [c for c in (bpy.data.collections.get(n) for n in _ENV_OLD) if c is not None]
+    if cols:
+        ex = ex or bpy.data.collections.new(ENV_EXCLUDES)
+        for o in list(ex.objects):
+            ex.objects.unlink(o)
+        for c in list(ex.children):
+            if c not in cols:
+                ex.children.unlink(c)
+        for c in cols:
+            if c.name not in ex.children:
+                ex.children.link(c)
+        for cc in ex.collection_children:
+            cc.light_linking.link_state = "EXCLUDE"
+    n = 0
+    for lo in bpy.data.objects:
+        if lo.type != "LIGHT" or lo.library is not None:
+            continue
+        cur = lo.light_linking.receiver_collection
+        ours = cur is not None and (cur == ex or cur in old)
+        own = lo.name in templates or any(k.endswith(_OWN_LIGHT) and lo.get(k) for k in lo.keys())
+        if own or not cols:
+            if ours:
+                lo.light_linking.receiver_collection = None
+        elif cur is None or ours:
+            if cur != ex:
+                lo.light_linking.receiver_collection = ex
+            n += 1
+    for c in old + ([ex] if ex is not None and not cols else []):
+        bpy.data.collections.remove(c)
+    return n
 
 
 def link_game_lights():
@@ -305,6 +359,44 @@ def set_char_visible(name, on):
         lc.exclude = not on
 
 
+def char_of(col, chars):
+    if col is None:
+        return None
+    if col in chars:
+        return col
+    return next((c for c in chars if col in c.children_recursive), None)
+
+
+def active_character(context, chars):
+    if not chars:
+        return None
+    vl = getattr(context, "view_layer", None)
+    lc = vl.active_layer_collection if vl else None
+    hit = char_of(lc.collection if lc else None, chars)
+    if hit:
+        return hit
+    ob = vl.objects.active if vl else None
+    if ob is not None:
+        hit = next((h for h in (char_of(c, chars) for c in ob.users_collection) if h), None)
+        if hit:
+            return hit
+    s = getattr(context.scene, "hjt_shaders", None)
+    col = bpy.data.collections.get(s.character) if s and s.character else None
+    if col in chars and char_visible(col.name):
+        return col
+    return next((c for c in chars if char_visible(c.name)), None) or (col if col in chars else chars[0])
+
+
+def set_active_character(context, name):
+    s = getattr(context.scene, "hjt_shaders", None)
+    if s is not None and s.character != name:
+        s.character = name
+    vl = getattr(context, "view_layer", None)
+    lc = layer_collection(name)
+    if vl is not None and lc is not None and vl.active_layer_collection != lc:
+        vl.active_layer_collection = lc
+
+
 def target_collection(context):
     sel = [o for o in context.selected_objects if o.type in ("MESH", "ARMATURE", "EMPTY")]
     if not sel:
@@ -341,11 +433,20 @@ def detect(folder):
     return None
 
 
+def file_window_open():
+    wm = bpy.context.window_manager
+    for w in (wm.windows if wm else ()):
+        for a in w.screen.areas:
+            if a.type == "FILE_BROWSER" and (w.screen.is_temporary or a.spaces.active.active_operator is not None):
+                return True
+    return False
+
+
 def registered(c):
     if issubclass(c, bpy.types.Operator) and "." in getattr(c, "bl_idname", ""):
         mod, fn = c.bl_idname.split(".", 1)
         return getattr(bpy.types, "%s_OT_%s" % (mod.upper(), fn), None)
-    return getattr(bpy.types, c.__name__, None)
+    return getattr(bpy.types, c.__name__, None) or (c if getattr(c, "is_registered", False) else None)
 
 
 def register_fresh(c):
@@ -356,6 +457,298 @@ def register_fresh(c):
         except RuntimeError:
             pass
     bpy.utils.register_class(c)
+
+
+NAME_KEY = "gs_name"
+NAME_TYPES = ("objects", "lights", "collections", "images", "node_groups", "materials")
+EXTRA_MODEL_NAMES = []
+_RENAME_OWNER = object()
+
+
+def rename_model(p, old, new):
+    done = {old: new}
+    for fmt in tuple(getattr(p, "MODEL_NAMES", ())) + tuple(EXTRA_MODEL_NAMES):
+        a, b = fmt.replace("{}", old), fmt.replace("{}", new)
+        for attr in NAME_TYPES:
+            data = getattr(bpy.data, attr)
+            idb = data.get(a)
+            if idb is not None and idb.library is None and data.get(b) is None:
+                idb.name = b
+                done[a] = idb.name
+    for data in (bpy.data.objects, bpy.data.collections, bpy.data.lights):
+        for idb in data:
+            if idb.library is not None:
+                continue
+            for k in list(idb.keys()):
+                v = idb.get(k)
+                if isinstance(v, str) and v in done and k != SRC_KEY:
+                    idb[k] = done[v]
+    for sc in bpy.data.scenes:
+        gs = getattr(sc, "hjt_shaders", None)
+        if gs is not None and gs.character == old:
+            gs.character = new
+    return done
+
+
+def rig_widgets(col):
+    out = set()
+    for o in (col.all_objects if col else ()):
+        if o.type == "ARMATURE" and o.pose:
+            out.update(pb.custom_shape for pb in o.pose.bones if pb.custom_shape)
+    return out
+
+
+def part_meshes(col):
+    skip = rig_widgets(col)
+    return [o for o in (col.all_objects if col else ()) if o.type == "MESH" and o not in skip]
+
+
+SRC_KEY = "hjt_src_name"
+SUB_KEY = "hjt_sub"
+_HEX = re.compile(r"[0-9a-f]{6,8}")
+_DROP = {"separatemesh", "model", "avatar", "monster", "npc", "male", "female", "mesh"}
+
+
+def src_name(o):
+    return o.get(SRC_KEY) or o.name
+
+
+def unclear_name(name):
+    return bool(re.match(r"^Armature(\.\d+)?$", name) or name.startswith("SeparateMesh_") or "_Model_" in name
+                or re.search(r"\.\d{3,}$", name))
+
+
+def rename_collection(p, col, new):
+    old = col.name
+    if not new or new == old or re.sub(r"\.\d+$", "", old) == new:
+        return old
+    if SRC_KEY not in col.keys():
+        col[SRC_KEY] = old
+    col.name = new
+    rename_model(p, old, col.name)
+    col[NAME_KEY] = col.name
+    return col.name
+
+
+def part_label(src, col):
+    tail = re.sub(r"\.\d+$", "", src).rsplit("_Model_", 1)[-1]
+    get = getattr(col, "get", None)
+    orig = get(SRC_KEY) if get else None
+    names = [col.name] + ([re.sub(r"\.\d+$", "", orig)] if isinstance(orig, str) and orig else [])
+    words = {w.lower() for n in names for w in re.split(r"[\s_\-]+", n) if w}
+    squashes = [re.sub(r"[\s_\-]", "", n).lower() for n in names]
+    keep = []
+    for t in tail.split("_"):
+        lo = t.lower()
+        if not t or _HEX.fullmatch(lo) or lo in words or lo in _DROP or re.fullmatch(r"size\d+", lo):
+            continue
+        if len(lo) >= 3 and any(s.startswith(lo) for s in squashes):
+            continue
+        keep.append(t)
+    return "_".join(keep) or "Body"
+
+
+def owned(o):
+    return any(k.endswith("_of") and isinstance(o.get(k), str) for k in o.keys())
+
+
+def tidy_names(col, skip=None, every=False):
+    done = {}
+    widgets = rig_widgets(col)
+    objs = [o for o in col.all_objects if o.type in ("MESH", "ARMATURE") and o not in widgets
+            and not owned(o) and not (skip and skip(o))]
+    for o in sorted(objs, key=src_name):
+        src = src_name(o)
+        if not (every or unclear_name(src)):
+            continue
+        want = col.name + ("_Armature" if o.type == "ARMATURE" else "_" + part_label(src, col))
+        if re.sub(r"\.\d+$", "", o.name) == want:
+            continue
+        old = o.name
+        o[SRC_KEY] = src
+        o.name = want
+        if o.data and o.data.users == 1 and o.data.library is None:
+            o.data.name = o.name
+        done[old] = o.name
+    if done:
+        for o in col.all_objects:
+            owner = next((o.get(k) for k in o.keys() if k.endswith("_of") and o.get(k) in done), None)
+            if owner and o.name.startswith(owner + "_"):
+                old = o.name
+                o.name = done[owner] + o.name[len(owner):]
+                if o.data and o.data.users == 1 and o.data.library is None:
+                    o.data.name = o.name
+                done[old] = o.name
+        for data in (bpy.data.objects, bpy.data.collections, bpy.data.lights):
+            for idb in data:
+                if idb.library is not None:
+                    continue
+                for k in list(idb.keys()):
+                    v = idb.get(k)
+                    if isinstance(v, str) and v in done and k != SRC_KEY:
+                        idb[k] = done[v]
+    return done
+
+
+def sub_col(col, kind):
+    c = next((c for c in col.children if c.get(SUB_KEY) == kind), None)
+    if c is None:
+        c = bpy.data.collections.get(col.name + " " + kind) or bpy.data.collections.new(col.name + " " + kind)
+        col.children.link(c)
+    c[SUB_KEY] = kind
+    return c
+
+
+SUB_ORDER = ("Outlines", "Lights")
+
+
+def subs_last(col, order=None):
+    order = tuple(order or SUB_ORDER)
+    pos = lambda c: order.index(c[SUB_KEY]) if c[SUB_KEY] in order else len(order)
+    links = getattr(col, "collection_children", None)
+    olinks = getattr(col, "collection_objects", None)
+    if links is None or olinks is None or not hasattr(links[0] if len(links) else None, "sort_index"):
+        return [c.name for c in sorted((c for c in col.children if c.get(SUB_KEY)), key=pos)]
+    rank = lambda v: v if v >= 0 else 1 << 30
+    tops = [l for o, l in zip(col.objects, olinks) if o.parent is None or o.parent.name not in col.objects]
+    kids = list(zip(col.children, links))
+    rest = [l for c, l in kids if not c.get(SUB_KEY)]
+    subs = sorted(((c, l) for c, l in kids if c.get(SUB_KEY)), key=lambda x: pos(x[0]))
+    for i, l in enumerate(sorted(tops + rest, key=lambda l: rank(l.sort_index)) + [l for c, l in subs]):
+        if l.sort_index != i:
+            l.sort_index = i
+    return [c.name for c, l in subs]
+
+
+def move_to(o, dst):
+    if o.name not in dst.objects:
+        dst.objects.link(o)
+    for c in list(o.users_collection):
+        if c != dst:
+            c.objects.unlink(o)
+
+
+HIDDEN_KEY = "gs_game_hidden"
+
+
+def show_game_hidden(col):
+    shown = []
+    parts = part_meshes(col)
+    for o in parts:
+        if HIDDEN_KEY not in o.keys():
+            continue
+        if o[HIDDEN_KEY]:
+            o.hide_viewport = False
+            o.hide_render = False
+            shown.append(o.name)
+        del o[HIDDEN_KEY]
+    for h in parts:
+        src = next((h[k] for k in h.keys() if "outline_of" in k and isinstance(h[k], str)), None)
+        if src in shown:
+            h.hide_viewport = False
+            h.hide_render = False
+    return shown
+
+
+_FOLLOW_TRIED = set()
+
+
+def _master(c):
+    return any(c == sc.collection for sc in bpy.data.scenes)
+
+
+def follow_moved_models(retry=True):
+    if retry:
+        _FOLLOW_TRIED.clear()
+    out = []
+    for col in [c for c in bpy.data.collections if c.get("gs_game") and c.library is None]:
+        if col.name in _FOLLOW_TRIED or any(o.type == "MESH" for o in col.all_objects):
+            continue
+        p = get(col["gs_game"])
+        names = {col.name, col.get(NAME_KEY) or col.name}
+        count = {}
+        for o in bpy.data.objects:
+            if o.library is not None or not any(k.endswith("_agent") and o.get(k) in names for k in o.keys()):
+                continue
+            for c in o.users_collection:
+                if c != col and c.library is None and not c.get("gs_game") and not _master(c):
+                    count[c] = count.get(c, 0) + 1
+        if p is None or not count:
+            _FOLLOW_TRIED.add(col.name)
+            continue
+        target = max(count, key=count.get)
+        old = col.name
+        keys = list(col.keys())
+        for k in keys:
+            if k != NAME_KEY:
+                target[k] = col[k]
+            del col[k]
+        target[NAME_KEY] = target.name
+        if target.name != old:
+            rename_model(p, old, target.name)
+        prefix = getattr(p, "FX_PREFIX", "")
+        rk = prefix + "root"
+        if prefix and rk in target.keys() and target[rk] not in target.all_objects:
+            del target[rk]
+            from . import fx_kit
+            fx_kit.wire_fx(target, p)
+        out.append((old, target.name))
+    return out
+
+
+def _follow_later():
+    try:
+        if follow_moved_models(retry=False):
+            sync_names(follow=False)
+    except Exception as e:
+        from . import logs
+        logs.error("Following a moved model failed", e)
+    return None
+
+
+@bpy.app.handlers.persistent
+def hjt_shaders_models_moved(*_):
+    if bpy.app.timers.is_registered(_follow_later):
+        return
+    for c in bpy.data.collections:
+        if c.get("gs_game") and c.library is None and c.name not in _FOLLOW_TRIED \
+                and not any(o.type == "MESH" for o in c.all_objects):
+            bpy.app.timers.register(_follow_later, first_interval=0.2)
+            return
+
+
+def sync_names(follow=True):
+    if follow:
+        follow_moved_models()
+    chars = {}
+    for p in profiles():
+        fn = getattr(p, "characters", None)
+        for c in (fn() if fn else ()):
+            chars.setdefault(c, p)
+    out = []
+    for col, p in chars.items():
+        if col.library is not None:
+            continue
+        old = col.get(NAME_KEY)
+        if old == col.name:
+            continue
+        if old and bpy.data.collections.get(old) not in chars:
+            out.append(rename_model(p, old, col.name))
+        col[NAME_KEY] = col.name
+    return out
+
+
+def _on_rename(*_):
+    try:
+        sync_names()
+    except Exception as e:
+        from . import logs
+        logs.error("Following a model rename failed", e)
+
+
+def watch_renames():
+    bpy.msgbus.clear_by_owner(_RENAME_OWNER)
+    bpy.msgbus.subscribe_rna(key=(bpy.types.Collection, "name"), owner=_RENAME_OWNER, args=(), notify=_on_rename)
 
 
 MODEL_COPY = "gs_model"
@@ -462,22 +855,26 @@ def relink_all():
 @bpy.app.handlers.persistent
 def hjt_shaders_relink(*_):
     relink_all()
+    watch_renames()
     recover_and_keep()
+    _on_rename()
 
 
 def _relink_once():
     relink_all()
+    watch_renames()
     recover_and_keep()
+    _on_rename()
     return None
 
 
 def _drop_handler():
-    for h in list(bpy.app.handlers.load_post):
-        if getattr(h, "__name__", "") == "hjt_shaders_relink":
-            bpy.app.handlers.load_post.remove(h)
-    for h in list(bpy.app.handlers.save_pre):
-        if getattr(h, "__name__", "") == "hjt_shaders_save":
-            bpy.app.handlers.save_pre.remove(h)
+    for lst, name in ((bpy.app.handlers.load_post, "hjt_shaders_relink"),
+                      (bpy.app.handlers.depsgraph_update_post, "hjt_shaders_models_moved"),
+                      (bpy.app.handlers.save_pre, "hjt_shaders_save")):
+        for h in list(lst):
+            if getattr(h, "__name__", "") == name:
+                lst.remove(h)
 
 
 def register():
@@ -489,6 +886,7 @@ def register():
             p.register_extra()
     _drop_handler()
     bpy.app.handlers.load_post.append(hjt_shaders_relink)
+    bpy.app.handlers.depsgraph_update_post.append(hjt_shaders_models_moved)
     bpy.app.handlers.save_pre.append(hjt_shaders_save)
     if not bpy.app.timers.is_registered(_relink_once):
         bpy.app.timers.register(_relink_once, first_interval=0.5)
@@ -496,6 +894,9 @@ def register():
 
 def unregister():
     _drop_handler()
+    bpy.msgbus.clear_by_owner(_RENAME_OWNER)
+    if bpy.app.timers.is_registered(_follow_later):
+        bpy.app.timers.unregister(_follow_later)
     if bpy.app.timers.is_registered(_relink_once):
         bpy.app.timers.unregister(_relink_once)
     for p in reversed(profiles()):

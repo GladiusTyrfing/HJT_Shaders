@@ -1,6 +1,15 @@
+import os
+
 import bpy
 
 from . import core
+
+
+def _model_dir_changed(self, context):
+    raw = self.model_dir
+    path = bpy.path.abspath(raw)
+    if raw and not raw.endswith(("\\", "/")) and os.path.isdir(path):
+        self.model_dir = raw + os.sep
 
 
 class HJT_Prefs(bpy.types.AddonPreferences):
@@ -119,11 +128,13 @@ class HJT_Settings(bpy.types.PropertyGroup):
     model_dir: bpy.props.StringProperty(name="Model", subtype="FILE_PATH",
                                         description="The exported character: its folder (model, materials, textures), a model file "
                                                     "(.fbx, .uemodel, .obj) or an archive (.zip, .7z, .rar, unpacked next to it). "
-                                                    "Imported with HJT FBX+")
+                                                    "Imported with HJT FBX+",
+                                        update=_model_dir_changed)
     save_after: bpy.props.BoolProperty(name="Save after apply", default=True,
                                        description="Save the .blend after applying (only if it has a file path)")
     character: bpy.props.StringProperty(name="Character")
     char_tab: bpy.props.StringProperty(name="Character Group")
+    ui_tab: bpy.props.StringProperty(name="Settings Tab")
     light_game: bpy.props.BoolProperty(name="Game Lighting", default=False, update=_light_game_changed,
                                        description="On: the area, weather and time of day set the light the way the game "
                                                    "does. Off: your own light settings come back and the game lighting "

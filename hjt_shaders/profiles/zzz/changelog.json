@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {
+      "id": "2026-12-13-3",
+      "title": "Zenless Zone Zero shader",
+      "date": "2026-12-13",
+      "fixed": [
+        "Speed: faster close-ups, and Rebuild no longer freezes Blender.",
+        "Shadows: no more grain or blocky steps. Self Shadow replaces Cast Shadow.",
+        "Outlines: steady width in renders and animation, thinner by default.",
+        "Separated parts: split, copied or added meshes no longer turn dark.",
+        "Exports: models from other tools now get face, eye and hair shading.",
+        "Effects and W-Engines: right colours, placement and brightness."
+      ],
+      "new": [
+        "Looks: switch monsters to glitch, burning or VR, with fade sliders.",
+        "Head effect: give monsters the game's glowing Ether head.",
+        "Effects: added for Sunbringer, Truvia, Geppetto, Orphie & Magus and more.",
+        "W-Engine glow: 8 more agents, like Yi Xuan, Lucia and Seed.",
+        "Own light: one for each model. Turn on ENV Lights to let others in.",
+        "Outline colour: pick one for each model, next to Outline width.",
+        "To get all this: update the game data, then Rebuild your models."
+      ]
+    }
+  ]
+}

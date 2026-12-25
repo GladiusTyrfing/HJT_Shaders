@@ -24,7 +24,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Anbi/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Anby"
+   ]
   },
   "Anton": {
    "name": "Anton",
@@ -44,7 +47,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Aokaku/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Soukaku"
+   ]
   },
   "AriaIdol": {
    "name": "Aria Idol",
@@ -61,7 +67,12 @@
      "model": "Avatar_Female_Size01_AriaIdolNote"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/AriaIdol/signature_weapon.json"
+   },
+   "aliases": [
+    "Aria"
+   ]
   },
   "AriaRobot": {
    "name": "Aria Robot",
@@ -89,7 +100,10 @@
    },
    "data": {
     "signature_weapon": "characters/Astra/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Astra Yao"
+   ]
   },
   "Azural": {
    "name": "Azural",
@@ -99,7 +113,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Azural/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Dialyn"
+   ]
   },
   "BanYue": {
    "name": "Ban Yue",
@@ -158,7 +175,12 @@
    "model": "Avatar_Female_Size02_Brujas",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Brujas/signature_weapon.json"
+   },
+   "aliases": [
+    "Orphie & Magus"
+   ]
   },
   "Burnice": {
    "name": "Burnice",
@@ -199,7 +221,9 @@
    "model": "Avatar_Female_Size02_Cissia",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Cissia/signature_weapon.json"
+   }
   },
   "Clara": {
    "name": "Clara",
@@ -209,7 +233,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Clara/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Piper"
+   ]
   },
   "Claret": {
    "name": "Claret",
@@ -272,7 +299,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/HugoVlad/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Hugo"
+   ]
   },
   "JaneDoe": {
    "name": "Jane Doe",
@@ -287,7 +317,10 @@
    },
    "data": {
     "signature_weapon": "characters/JaneDoe/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Jane"
+   ]
   },
   "Jufufu": {
    "name": "Jufufu",
@@ -340,7 +373,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Lisa/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Grace"
+   ]
   },
   "Longinus": {
    "name": "Longinus",
@@ -350,7 +386,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Longinus/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Soldier 11"
+   ]
   },
   "Lucia": {
    "name": "Lucia",
@@ -358,7 +397,9 @@
    "model": "Avatar_Female_Size02_Lucia",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Lucia/signature_weapon.json"
+   }
   },
   "Lucy": {
    "name": "Lucy",
@@ -421,7 +462,10 @@
    },
    "data": {
     "signature_weapon": "characters/Norano/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Manato"
+   ]
   },
   "Norma": {
    "name": "Norma",
@@ -446,7 +490,10 @@
    },
    "data": {
     "signature_weapon": "characters/Nostradamus/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Nicole"
+   ]
   },
   "OokumaMari": {
    "name": "Ookuma Mari",
@@ -456,7 +503,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/OokumaMari/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Koleda"
+   ]
   },
   "PanYinhu": {
    "name": "Pan Yinhu",
@@ -479,7 +529,10 @@
    "model": "Avatar_Female_Size02_Pheony",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {},
+   "aliases": [
+    "Phoenix"
+   ]
   },
   "Promeia": {
    "name": "Promeia",
@@ -497,7 +550,10 @@
    "model": "Avatar_Female_Size01_Pryce",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {},
+   "aliases": [
+    "Roxy"
+   ]
   },
   "Pulchra": {
    "name": "Pulchra",
@@ -538,7 +594,10 @@
    "data": {
     "signature_weapon": "characters/RemielleOrigin/signature_weapon.json",
     "story_effects": "characters/RemielleOrigin/story_effects.json"
-   }
+   },
+   "aliases": [
+    "Remielle"
+   ]
   },
   "RemiellePasSeul": {
    "name": "Remielle Pas Seul",
@@ -574,7 +633,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/SPBilly/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Starlight - Billy"
+   ]
   },
   "Seed": {
    "name": "Seed",
@@ -582,7 +644,9 @@
    "model": "Avatar_Female_Size02_Seed",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Seed/signature_weapon.json"
+   }
   },
   "Seth": {
    "name": "Seth",
@@ -615,7 +679,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/SilverAnby/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Soldier 0 - Anby"
+   ]
   },
   "Summer": {
    "name": "Summer",
@@ -634,7 +701,10 @@
    },
    "data": {
     "signature_weapon": "characters/Summer/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Sunna"
+   ]
   },
   "Sunbringer": {
    "name": "Sunbringer",
@@ -662,7 +732,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/Tsubaki/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Nekomata"
+   ]
   },
   "Unagi": {
    "name": "Unagi",
@@ -677,7 +750,10 @@
    },
    "data": {
     "signature_weapon": "characters/Unagi/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Miyabi"
+   ]
   },
   "Velina": {
    "name": "Velina",
@@ -738,7 +814,10 @@
    "outfits": {},
    "data": {
     "signature_weapon": "characters/XiaoZhao/signature_weapon.json"
-   }
+   },
+   "aliases": [
+    "Zhao"
+   ]
   },
   "Yanagi": {
    "name": "Yanagi",
@@ -761,7 +840,9 @@
      "model": "Avatar_Female_Size03_YiXuanTrailsofInk"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/YiXuan/signature_weapon.json"
+   }
   },
   "Yidhari": {
    "name": "Yidhari",
@@ -769,7 +850,9 @@
    "model": "Avatar_Female_Size03_Yidhari",
    "playable": true,
    "outfits": {},
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Yidhari/signature_weapon.json"
+   }
   },
   "Yuzuha": {
    "name": "Yuzuha",
@@ -805,7 +888,12 @@
      "model": "Avatar_Female_Size02_ZhenzhenDawnlight"
     }
    },
-   "data": {}
+   "data": {
+    "signature_weapon": "characters/Zhenzhen/signature_weapon.json"
+   },
+   "aliases": [
+    "Ye Shunguang"
+   ]
   },
   "ZhuYuan": {
    "name": "Zhu Yuan",

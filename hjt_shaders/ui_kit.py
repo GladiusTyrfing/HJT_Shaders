@@ -2,14 +2,14 @@ import os
 
 import bpy
 
-from . import core, fx_kit, icons
+from . import core, fx_kit, icons, looks
 
 CE = "Custom Emission"
 
 
 def section(layout, pid, sid, title, icon="NONE", closed=False, info="", card=False):
     head, body = layout.panel("gs_%s_%s" % (pid, sid), default_closed=closed)
-    ic = icons.get("sec_" + sid)
+    ic = icons.get("sec_" + sid) or (icon if isinstance(icon, int) else 0)
     if ic:
         head.label(text=title, icon_value=ic)
     else:
@@ -39,6 +39,29 @@ def draw_forms(body, col, forms, cur, op_id):
         op.form = k
 
 
+def draw_icon_choices(body, col, items, cur, op_id, prop, columns=7, scale=2.0):
+    grid = body.grid_flow(row_major=True, columns=columns, even_columns=True, even_rows=True, align=False)
+    for k, label, ic in items:
+        cell = grid.column(align=True)
+        if ic:
+            cell = cell.row()
+            cell.alignment = "CENTER"
+            cell = cell.column(align=True)
+            cell.ui_units_x = scale
+            cell.template_icon(icon_value=ic, scale=scale)
+        r = cell.column(align=True)
+        r.scale_y = 0.6 if ic else 1.0
+        op = r.operator(op_id, text="" if ic else label, depress=(k == cur),
+                        icon="CHECKMARK" if ic and k == cur else "NONE")
+        op.name = col.name
+        setattr(op, prop, k)
+    name = next((label for k, label, ic in items if k == cur), "")
+    if name:
+        r = body.row()
+        r.alignment = "CENTER"
+        r.label(text=name)
+
+
 def material_node(m):
     if not m or not m.node_tree:
         return None
@@ -63,18 +86,13 @@ def _char_rows(layout, cs, act, p):
         on = c == act
         row = col.row(align=True)
         vis = core.char_visible(c.name)
-        q = row.row(align=True)
-        q.emboss = "NONE"
-        q.operator("hjt_shaders.char_visible", text="", icon="HIDE_OFF" if vis else "HIDE_ON").name = c.name
-        n = row.row(align=True)
-        if not on:
-            n.emboss = "NONE"
-        op = n.operator(p.SHOW_OP, text=c.name, depress=on, icon="LAYER_ACTIVE" if on else "LAYER_USED")
+        row.operator("hjt_shaders.char_visible", text="", icon="HIDE_OFF" if vis else "HIDE_ON").name = c.name
+        op = row.operator(p.SHOW_OP, text=c.name, depress=on, icon="LAYER_ACTIVE" if on else "LAYER_USED")
         op.name = c.name
         q = row.row(align=True)
-        q.emboss = "NONE"
         if not c.get("gs_model_dir"):
             q.label(text="", icon="ERROR")
+        q.operator("hjt_shaders.char_report", text="", icon="FILE_TEXT").name = c.name
         q.operator(p.REBUILD_OP, text="", icon="FILE_REFRESH").name = c.name
         if hasattr(p, "char_kind"):
             q.context_pointer_set("hjt_char", c)
@@ -267,16 +285,20 @@ def draw_outline(body, context, p):
     col.prop(root.hjt_fx, "outline_mix", text="Outline color mix", slider=True)
 
 
+def outline_part(idb):
+    return any("outline_of" in k for k in idb.keys())
+
+
 def emission_materials(context, p):
     act = p.active(context)
     if not act:
         return []
     out, seen = [], set()
     for o in act.all_objects:
-        if o.type != "MESH" or o.get("zzz_outline_of") or o.get("gs_outline_of"):
+        if o.type != "MESH" or outline_part(o):
             continue
         for m in o.data.materials:
-            if not m or m.name in seen or m.get("zzz_outline_of") or m.get("gs_outline_of"):
+            if not m or m.name in seen or outline_part(m):
                 continue
             seen.add(m.name)
             n = material_node(m)
@@ -372,12 +394,34 @@ def draw_bloom(body, context, p):
         col.prop(tn.inputs["Exposure"], "default_value", text="Exposure")
 
 
+def draw_props(body, context, p):
+    act = p.active(context)
+    rows = p.prop_rows(act)
+    if len(rows) > 1:
+        r = body.row(align=True)
+        for text, value in (("All on", True), ("All off", False)):
+            op = r.operator("hjt_shaders.prop_show", text=text)
+            op.name = act.name
+            op.value = value
+    col = body.column(align=True)
+    for i in range(0, len(rows), 2):
+        line = col.row(align=True)
+        for part, label, on in rows[i:i + 2]:
+            op = line.operator("hjt_shaders.prop_show", text=label, depress=on, icon="HIDE_OFF" if on else "HIDE_ON")
+            op.name = act.name
+            op.part = part
+            op.value = not on
+
+
 SHARED = {
     "characters": ("Characters", "OUTLINER_COLLECTION", False, draw_characters),
     "light": ("Light", "LIGHT_SUN", False, draw_light),
     "emission": ("Custom emission", "LIGHT", None, draw_emission),
     "fx_speed": ("Effect animation speed", "TIME", False, fx_kit.draw_fx_speed),
     "fx_editor": ("Effects", "SHADERFX", False, fx_kit.draw_fx_only),
+    "status": ("Status effect", "FREEZE", False, fx_kit.draw_status),
+    "looks": ("Looks", "MATERIAL", False, looks.draw),
+    "props": ("Props", "OBJECT_DATA", False, draw_props),
     "grade": ("Character LUT grade", "COLOR", True, draw_grade),
     "bloom": ("Bloom + tonemap (game)", "LIGHT_SUN", True, draw_bloom),
 }
@@ -448,32 +492,190 @@ def draw_needs_rebuild(layout, col, p):
         body.label(text="+%d more" % (len(miss) - 12))
 
 
-def draw_profile(layout, context, p):
-    act = p.active(context) if hasattr(p, "active") else None
-    col = layout.column()
-    for spec in p.ui_sections(context):
-        if isinstance(spec, str):
-            title, icon, closed, fn = SHARED[spec]
-            if not act and spec not in ALWAYS:
-                continue
-            if closed is None:
-                closed = not emission_open(context, p)
-            info = ""
-            if spec == "characters":
-                info = str(len(p.characters()))
-                if hasattr(p, "char_kind"):
-                    title = "Models"
-            body = section(col, p.ID, spec, title, icon, closed, info=info, card=spec != "characters")
-            if body:
-                fn(body, context, p)
-            if spec == "characters" and act:
-                draw_missing(col, act)
-                draw_needs_rebuild(col, act, p)
+EXTRA = {}
+
+TABS = (("look", "Look", "MATERIAL"), ("light", "Light", "LIGHT_SUN"), ("face", "Face", "USER"),
+        ("fx", "FX", "SHADERFX"), ("post", "Post", "NODE_COMPOSITING"))
+TAB_OF = {"forms": "look", "outfits": "look", "looks": "look", "props": "look", "features": "look",
+          "light": "light", "rim": "light",
+          "head_fx": "face", "face_target": "face", "screen": "face", "expression": "face", "bangboo": "face",
+          "hair_shadow": "face", "see_through": "face",
+          "fx_speed": "fx", "fx_editor": "fx", "status": "fx", "emission": "fx", "gun_eye": "fx", "wengine": "fx",
+          "grade": "post", "bloom": "post"}
+
+FEATURE_GROUPS = (("Surface", ("Specular", "Metal", "SSS", "MatCap", "Cloth Shading")),
+                  ("Shadow", ("Self Shadow", "Soft Shadows", "Shadow Ramp", "Hair Shadow", "See Through")),
+                  ("Edges", ("Rim", "Outline", "Nose Line")),
+                  ("Glow", ("Emission",)))
+
+
+def add_section(sid, title, icon, closed, draw, show, tab=""):
+    EXTRA[sid] = (title, icon, closed, draw, show, tab)
+
+
+def remove_section(sid):
+    EXTRA.pop(sid, None)
+
+
+def tab_of(p, sid, tab=""):
+    return tab or (getattr(p, "UI_TAB_OF", None) or {}).get(sid) or TAB_OF.get(sid, "look")
+
+
+def feature_cells(layout, p, names):
+    group_of = {n: g for g, ns in FEATURE_GROUPS for n in ns}
+    group_of.update(getattr(p, "FEATURE_GROUP_OF", None) or {})
+    rank = {n: i for g, ns in FEATURE_GROUPS for i, n in enumerate(ns)}
+    present = {}
+    for n in names:
+        present.setdefault(group_of.get(n, "Other"), []).append(n)
+    cells = {}
+    for g in [g for g, ns in FEATURE_GROUPS] + ["Other"]:
+        if g not in present:
             continue
-        sid, title, icon, closed, fn = spec
+        box = layout.box()
+        box.label(text=g)
+        col = box.column(align=True)
+        ns = sorted(present[g], key=lambda n: rank.get(n, 99))
+        for i in range(0, len(ns), 2):
+            pair = ns[i:i + 2]
+            if len(pair) == 1:
+                cells[pair[0]] = col.row(align=True)
+                continue
+            sp = col.split(factor=0.5, align=True)
+            for n in pair:
+                cells[n] = sp.row(align=True)
+    return cells
+
+
+def _entries(context, p, act, specs):
+    out, extra_done = [], False
+
+    def extras():
+        for sid, (title, icon, closed, draw, show, tab) in list(EXTRA.items()):
+            try:
+                if show(context, p, act):
+                    out.append((sid, tab_of(p, sid, tab), ("extra", title, icon, closed, draw)))
+            except Exception:
+                continue
+
+    for spec in specs:
+        if spec == "light" and not extra_done:
+            extras()
+            extra_done = True
+        if isinstance(spec, str):
+            if spec == "characters" or (not act and spec not in ALWAYS):
+                continue
+            out.append((spec, tab_of(p, spec), ("shared", spec)))
+        elif act:
+            out.append((spec[0], tab_of(p, spec[0]), ("profile",) + tuple(spec[1:])))
+    if not extra_done:
+        extras()
+    return out
+
+
+def _draw_entry(col, context, p, act, sid, what):
+    if what[0] == "shared":
+        title, icon, closed, fn = SHARED[sid]
+        if closed is None:
+            closed = not emission_open(context, p)
+        body = section(col, p.ID, sid, title, icon, closed, card=True)
+        if body:
+            fn(body, context, p)
+    elif what[0] == "extra":
+        title, icon, closed, draw = what[1:]
+        body = section(col, p.ID, sid, title, icon, closed, card=True)
+        if body:
+            draw(body, context, p, act)
+    else:
+        title, icon, closed, fn = what[1:5]
         body = section(col, p.ID, sid, title, icon, closed, card=True)
         if body:
             fn(body, context)
+
+
+def draw_tabs(layout, context, present):
+    gs = context.scene.hjt_shaders
+    cur = gs.ui_tab if gs.ui_tab in present else present[0]
+    bar = layout.row(align=True)
+    bar.scale_y = 1.3
+    for tid, title, icon in TABS:
+        if tid in present:
+            ic = icons.get("tab_" + tid)
+            kw = {"icon_value": ic} if ic else {"icon": icon}
+            bar.operator("hjt_shaders.ui_tab", text=title, depress=tid == cur, **kw).tab = tid
+    return cur
+
+
+def draw_models(col, context, p, act, notes=True):
+    title, icon, closed, fn = SHARED["characters"]
+    if hasattr(p, "char_kind"):
+        title = "Models"
+    body = section(col, p.ID, "characters", title, icon, closed, info=str(len(p.characters())))
+    if body:
+        fn(body, context, p)
+    if act and notes:
+        draw_missing(col, act)
+        draw_needs_rebuild(col, act, p)
+
+
+def draw_profile(layout, context, p):
+    act = p.active(context) if hasattr(p, "active") else None
+    col = layout.column()
+    specs = list(p.ui_sections(context))
+    if "characters" in specs:
+        draw_models(col, context, p, act)
+    entries = _entries(context, p, act, specs)
+    present = [t for t, ti, ic in TABS if any(e[1] == t for e in entries)]
+    if not present:
+        return
+    col.separator(factor=0.5)
+    cur = draw_tabs(col, context, present)
+    for sid, tab, what in entries:
+        if tab == cur:
+            _draw_entry(col, context, p, act, sid, what)
+
+
+class HJT_OT_ui_tab(bpy.types.Operator):
+    bl_idname = "hjt_shaders.ui_tab"
+    bl_label = "Show Tab"
+    bl_options = {"INTERNAL"}
+    tab: bpy.props.StringProperty()
+
+    @classmethod
+    def description(cls, context, props):
+        return {"look": "Shader features, looks and forms of the active model",
+                "light": "The model's own light, rim light and shadow",
+                "face": "Face, head and expression settings",
+                "fx": "Effects, status effects and custom emission",
+                "post": "Color grade, bloom and tonemap"}.get(props.tab, "")
+
+    def execute(self, context):
+        context.scene.hjt_shaders.ui_tab = self.tab
+        return {"FINISHED"}
+
+
+class HJT_OT_prop_show(bpy.types.Operator):
+    bl_idname = "hjt_shaders.prop_show"
+    bl_label = "Show Prop"
+    bl_options = {"REGISTER", "UNDO"}
+    name: bpy.props.StringProperty(options={"SKIP_SAVE"})
+    part: bpy.props.StringProperty(options={"SKIP_SAVE"})
+    value: bpy.props.BoolProperty(options={"SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, props):
+        return "%s %s. The game only shows it during a skill. Rebuild keeps your choice" % (
+            "Show" if props.value else "Hide", props.part or "every prop of this model")
+
+    def execute(self, context):
+        col = bpy.data.collections.get(self.name)
+        p = core.get(col.get("gs_game", "")) if col else None
+        if p is None or not hasattr(p, "set_props"):
+            return {"CANCELLED"}
+        parts = [part for part, label, on in p.prop_rows(col) if on != self.value and self.part in ("", part)]
+        if parts:
+            p.set_props(col, parts, self.value)
+        return {"FINISHED"}
 
 
 class HJT_OT_select_light(bpy.types.Operator):
@@ -559,7 +761,7 @@ class HJT_OT_emission_mask(bpy.types.Operator):
 
 
 classes = (HJT_OT_select_light, HJT_OT_emission_add, HJT_OT_emission_remove, HJT_OT_emission_mask, HJT_OT_char_kind,
-           HJT_OT_char_tab, HJT_MT_char_kind)
+           HJT_OT_char_tab, HJT_MT_char_kind, HJT_OT_ui_tab, HJT_OT_prop_show)
 
 
 def register():

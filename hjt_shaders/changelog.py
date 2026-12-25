@@ -9,13 +9,43 @@ from . import releases
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 FILE = os.path.join(HERE, "changelog.json")
+NAME = "changelog.json"
 SEEN_FILE = "changelog_seen.json"
+ADDON = "ADDON"
+TAB_PROP = "hjt_whats_new_tab"
 WRAP = 74
 
 
-def entries():
+def _files():
+    from . import core
+    out = [(ADDON, "HJT Shaders", FILE, "hjt_badge")]
+    for p in core.profiles():
+        f = os.path.join(os.path.dirname(os.path.realpath(p.__file__)), NAME)
+        if os.path.isfile(f):
+            out.append((p.ID, p.NAME, f, "game_" + getattr(p, "ICON", p.ID)))
+    return out
+
+
+def sources():
+    from . import icons
+    return [(sid, name, f, icons.get(ic)) for sid, name, f, ic in _files()]
+
+
+def _source(src):
+    return next((s for s in _files() if s[0] == src), None)
+
+
+def title(src=ADDON):
+    s = _source(src)
+    return s[1] if s else "HJT Shaders"
+
+
+def entries(src=ADDON):
+    s = _source(src) if src != ADDON else (ADDON, "", FILE, 0)
+    if s is None:
+        return []
     try:
-        with open(FILE, encoding="utf-8") as f:
+        with open(s[2], encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError):
         return []
@@ -26,32 +56,68 @@ def _seen_path():
     return os.path.join(releases.work_dir("state"), SEEN_FILE)
 
 
-def seen():
+def _seen_all():
     try:
         with open(_seen_path(), encoding="utf-8") as f:
-            return json.load(f).get("id")
+            return json.load(f)
     except (OSError, ValueError):
         return None
 
 
+def seen(src=ADDON):
+    d = _seen_all()
+    if d is None:
+        return None
+    return d.get("id") if src == ADDON else d.get("games", {}).get(src)
+
+
 def mark_seen():
-    ents = entries()
-    if not ents or not releases.installed():
+    if not releases.installed():
         return
+    d = {"games": {}}
+    for sid, _n, _f, _i in _files():
+        ents = entries(sid)
+        if not ents:
+            continue
+        if sid == ADDON:
+            d["id"] = ents[0]["id"]
+        else:
+            d["games"][sid] = ents[0]["id"]
     try:
         with open(_seen_path(), "w", encoding="utf-8") as f:
-            json.dump({"id": ents[0]["id"]}, f)
+            json.dump(d, f)
     except OSError:
         pass
 
 
-def unseen():
-    ents = entries()
-    s = seen()
+def unseen(src=ADDON):
+    ents = entries(src)
+    s = seen(src)
     ids = [e["id"] for e in ents]
     if s in ids:
         return ents[:ids.index(s)]
     return ents[:3]
+
+
+def _tab_items(self, context):
+    out = []
+    for i, (sid, name, _f, ic) in enumerate(sources()):
+        out.append((sid, name, "What's new in %s" % name, ic or "NONE", i) if ic else (sid, name, "", "NONE", i))
+    _ITEMS["items"] = out
+    return out
+
+
+_ITEMS = {"items": []}
+
+
+def _pick_tab(context, unseen_only):
+    ids = [s[0] for s in _files()]
+    if unseen_only:
+        return next((sid for sid in ids if unseen(sid)), ADDON)
+    scene = getattr(context, "scene", None)
+    gs = getattr(scene, "hjt_shaders", None) if scene else None
+    game = getattr(gs, "game", "") if gs else ""
+    return game if game in ids else ADDON
 
 
 IMAGES = os.path.join(HERE, "whatsnew")
@@ -121,11 +187,11 @@ def draw_entry(layout, e):
             _item(box, e, t, "ADD")
 
 
-def as_text(ents):
+def as_text(ents, name="HJT_Shaders"):
     out = []
     for e in ents:
-        title = e.get("title") or e.get("id", "")
-        out.append(("HJT_Shaders %s %s" % (title, e.get("date", ""))).strip())
+        t = e.get("title") or e.get("id", "")
+        out.append(("%s %s %s" % (name, t, e.get("date", ""))).strip())
         for key, head in (("fixed", "Fixed"), ("new", "New")):
             if e.get(key):
                 out.append("")
@@ -140,19 +206,21 @@ class HJT_OT_copy_whats_new(bpy.types.Operator):
     bl_label = "Copy What's New"
     bl_description = "Copy these release notes as plain text, ready to paste anywhere"
     show_all: bpy.props.BoolProperty(default=True, options={"SKIP_SAVE"})
+    source: bpy.props.StringProperty(default=ADDON, options={"HIDDEN", "SKIP_SAVE"})
 
     def execute(self, context):
-        ents = entries() if self.show_all else unseen()
+        ents = entries(self.source) if self.show_all else unseen(self.source)
         if not ents:
             self.report({"WARNING"}, "No release notes to copy")
             return {"CANCELLED"}
-        context.window_manager.clipboard = as_text(ents[:6])
+        name = "HJT_Shaders" if self.source == ADDON else "HJT_Shaders %s" % title(self.source)
+        context.window_manager.clipboard = as_text(ents[:6], name)
         self.report({"INFO"}, "Release notes copied")
         return {"FINISHED"}
 
 
-def new_lines(remote):
-    local = {e["id"]: e for e in entries()}
+def new_lines(remote, src=ADDON, label=""):
+    local = {e["id"]: e for e in entries(src)}
     out = []
     for e in remote:
         if not isinstance(e, dict) or not e.get("id"):
@@ -161,7 +229,9 @@ def new_lines(remote):
         fixed = [t for t in e.get("fixed", []) if t not in old.get("fixed", [])]
         new = [t for t in e.get("new", []) if t not in old.get("new", [])]
         if fixed or new:
-            out.append(dict(e, fixed=fixed, new=new, images=e.get("images", [])))
+            t = e.get("title") or e["id"]
+            out.append(dict(e, fixed=fixed, new=new, images=e.get("images", []),
+                            title=("%s: %s" % (label, t)) if label else t))
     return out[:3]
 
 
@@ -172,17 +242,32 @@ class HJT_OT_whats_new(bpy.types.Operator):
     show_all: bpy.props.BoolProperty(default=False, options={"SKIP_SAVE"})
 
     def invoke(self, context, event):
-        return context.window_manager.invoke_popup(self, width=560)
+        wm = context.window_manager
+        if hasattr(wm, TAB_PROP):
+            try:
+                setattr(wm, TAB_PROP, _pick_tab(context, not self.show_all))
+            except TypeError:
+                pass
+        return wm.invoke_popup(self, width=560)
 
     def draw(self, context):
-        ents = entries() if self.show_all else unseen()
+        wm = context.window_manager
+        src = getattr(wm, TAB_PROP, ADDON) or ADDON
         layout = self.layout
+        if len(_files()) > 1:
+            row = layout.row(align=True)
+            row.scale_y = 1.2
+            row.prop(wm, TAB_PROP, expand=True)
+        ents = entries(src) if self.show_all else unseen(src)
         if not ents:
-            layout.label(text="No release notes yet", icon="INFO")
+            layout.label(text="Nothing new in %s yet" % title(src) if not self.show_all else "No release notes yet",
+                         icon="INFO")
             return
         row = layout.row()
-        row.label(text="HJT_Shaders: what's new", icon="INFO")
-        row.operator("hjt_shaders.copy_whats_new", text="Copy", icon="COPYDOWN").show_all = self.show_all
+        row.label(text="%s: what's new" % title(src), icon="INFO")
+        op = row.operator("hjt_shaders.copy_whats_new", text="Copy", icon="COPYDOWN")
+        op.show_all = self.show_all
+        op.source = src
         for e in ents[:6]:
             draw_entry(layout, e)
 
@@ -194,14 +279,10 @@ class HJT_OT_whats_new(bpy.types.Operator):
 def _startup():
     if bpy.app.background or not releases.installed():
         return None
-    ents = entries()
-    if not ents:
-        return None
-    s = seen()
-    if s is None:
+    if _seen_all() is None:
         mark_seen()
         return None
-    if s == ents[0]["id"]:
+    if not any(unseen(s[0]) for s in _files()):
         return None
     wm = bpy.context.window_manager
     if not wm or not wm.windows:
@@ -213,6 +294,9 @@ def _startup():
 
 
 def register():
+    setattr(bpy.types.WindowManager, TAB_PROP,
+            bpy.props.EnumProperty(name="What's New", items=_tab_items,
+                                   description="Show the release notes of the add-on or of one game"))
     bpy.utils.register_class(HJT_OT_copy_whats_new)
     bpy.utils.register_class(HJT_OT_whats_new)
     bpy.app.timers.register(_startup, first_interval=2.5)
@@ -223,6 +307,8 @@ def unregister():
         bpy.app.timers.unregister(_startup)
     bpy.utils.unregister_class(HJT_OT_whats_new)
     bpy.utils.unregister_class(HJT_OT_copy_whats_new)
+    if hasattr(bpy.types.WindowManager, TAB_PROP):
+        delattr(bpy.types.WindowManager, TAB_PROP)
     if _PC["pc"] is not None:
         bpy.utils.previews.remove(_PC["pc"])
         _PC["pc"] = None

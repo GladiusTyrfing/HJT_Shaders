@@ -1,4 +1,5 @@
 import inspect
+import os
 import traceback
 
 import bpy
@@ -154,10 +155,139 @@ class HJT_OT_detect(bpy.types.Operator):
         return {"FINISHED"}
 
 
+SETUP_STEPS = {}
+_FOUND = {"folder": "", "files": [], "items": []}
+MAX_FOUND = 200
+
+
+def add_setup_step(sid, step):
+    SETUP_STEPS[sid] = step
+
+
+def remove_setup_step(sid):
+    SETUP_STEPS.pop(sid, None)
+
+
+def _found_items(self, context):
+    return _FOUND["items"] or [("0", "No model", "")]
+
+
+def _set_found(folder, files):
+    files = files[:MAX_FOUND]
+    _FOUND.update(folder=folder, files=files,
+                  items=[(str(i), os.path.relpath(f, folder), f) for i, f in enumerate(files)])
+
+
+def _popup(text, title="Set up Model", icon="ERROR"):
+    wm = bpy.context.window_manager
+    if not wm or not wm.windows:
+        return
+    lines = [x for x in text.strip().splitlines() if x.strip()]
+
+    def draw(self, context):
+        for x in lines:
+            self.layout.label(text=x)
+    with bpy.context.temp_override(window=bpy.context.window or wm.windows[0]):
+        wm.popup_menu(draw, title=title, icon=icon)
+
+
+class HJT_OT_pick_model(bpy.types.Operator):
+    bl_idname = "hjt_shaders.pick_model"
+    bl_label = "Use This Folder"
+    bl_description = "Pick the model's folder, a model file or an archive, then set the model up"
+    bl_options = {"INTERNAL"}
+    filepath: bpy.props.StringProperty(subtype="FILE_PATH", options={"SKIP_SAVE"})
+    directory: bpy.props.StringProperty(subtype="DIR_PATH")
+    filter_folder: bpy.props.BoolProperty(default=True, options={"HIDDEN"})
+    filter_glob: bpy.props.StringProperty(default=";".join("*" + e for e in core.MODEL_EXT + core.ARCHIVE_EXT),
+                                          options={"HIDDEN"})
+    window = 0
+
+    def invoke(self, context, event):
+        HJT_OT_pick_model.window = context.window.as_pointer()
+        start = self.directory if os.path.isdir(self.directory) else os.path.dirname(bpy.data.filepath) or os.path.expanduser("~")
+        self.filepath = os.path.join(start, "")
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        path = self.filepath
+        if not os.path.isdir(path) and not (os.path.isfile(path) and path.lower().endswith(core.MODEL_EXT + core.ARCHIVE_EXT)):
+            path = self.directory
+        if not path or not os.path.exists(path):
+            self.report({"ERROR"}, "Pick a model folder")
+            return {"CANCELLED"}
+        ptr = HJT_OT_pick_model.window
+
+        def go():
+            wins = list(bpy.context.window_manager.windows)
+            win = next((w for w in wins if w.as_pointer() == ptr), wins[0] if wins else None)
+            if win is None:
+                return None
+            with bpy.context.temp_override(window=win):
+                win.scene.hjt_shaders.model_dir = path
+                try:
+                    bpy.ops.hjt_shaders.apply("INVOKE_DEFAULT")
+                except RuntimeError as e:
+                    _popup(str(e).replace("Error: ", ""))
+            return None
+        bpy.app.timers.register(go, first_interval=0.1)
+        return {"FINISHED"}
+
+
 class HJT_OT_apply(bpy.types.Operator):
     bl_idname = "hjt_shaders.apply"
     bl_label = "Import + Apply Shader"
-    bl_description = "Import the model in the folder (if not already in the scene) and apply the game's shader"
+    bl_description = ("Import the model in the folder or its sub folders (if not already in the scene) and apply the game's "
+                      "shader. Asks for the folder when none is set")
+    choice: bpy.props.EnumProperty(name="Model", items=_found_items, options={"SKIP_SAVE"},
+                                   description="The model to set up")
+    asked: bpy.props.BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        s = _settings(context)
+        p = core.get(s.game)
+        if not p:
+            self.report({"ERROR"}, "Pick a game")
+            return {"CANCELLED"}
+        if _missing_data(self, p):
+            return {"CANCELLED"}
+        try:
+            folder = core.resolve_source(s.model_dir)
+        except Exception as e:
+            if s.model_dir.strip() and os.path.exists(bpy.path.abspath(s.model_dir)):
+                self.report({"ERROR"}, str(e))
+                return {"CANCELLED"}
+            bpy.ops.hjt_shaders.pick_model("INVOKE_DEFAULT")
+            return {"CANCELLED"}
+        picked = core.PICKED["file"]
+        files = [picked] if picked else core.find_models(folder)
+        if not files:
+            self.report({"ERROR"}, "No model (%s) in %s or its sub folders" % (", ".join(core.MODEL_EXT), folder))
+            return {"CANCELLED"}
+        _set_found(folder, files)
+        self.choice = "0"
+        self.asked = True
+        if len(files) == 1 and not self._steps(p):
+            return self.execute(context)
+        return context.window_manager.invoke_props_dialog(self, width=340, title="Set up Model", confirm_text="Set up")
+
+    def _steps(self, p):
+        return [x for x in SETUP_STEPS.values() if x.ready(p)]
+
+    def draw(self, context):
+        p = core.get(_settings(context).game)
+        l = self.layout
+        box = l.box()
+        box.label(text=p.NAME, icon="OUTLINER_COLLECTION")
+        n = len(_FOUND["files"])
+        if n > 1:
+            box.label(text="%d models found, pick one:" % n)
+            box.prop(self, "choice", text="")
+        else:
+            box.label(text=os.path.basename(_FOUND["files"][0]), icon="CHECKMARK")
+        for x in self._steps(p):
+            x.draw(l, context)
 
     def execute(self, context):
         s = _settings(context)
@@ -172,9 +302,21 @@ class HJT_OT_apply(bpy.types.Operator):
             return {"CANCELLED"}
         if _missing_data(self, p):
             return {"CANCELLED"}
+        jobs = []
+        if self.asked:
+            if _FOUND["files"]:
+                core.PICKED["file"] = _FOUND["files"][int(self.choice)]
+            jobs = [j for j in (x.job(context) for x in self._steps(p)) if j]
+        core.sync_names()
+
+        def later(name, info):
+            notes = []
+            _finish_apply(name, info, jobs, notes)
+            if notes:
+                _popup("\n".join(notes), title=name, icon="INFO")
         try:
             if "then" in inspect.signature(p.apply).parameters:
-                name, info = p.apply(context, folder, then=_finish_apply)
+                name, info = p.apply(context, folder, then=later)
             else:
                 name, info = p.apply(context, folder)
         except Exception as e:
@@ -185,15 +327,26 @@ class HJT_OT_apply(bpy.types.Operator):
         if info and info.get("pending"):
             self.report({"INFO"}, "%s: %s, the shader is applied when it finishes" % (name, info["pending"]))
             return {"FINISHED"}
-        saved = _finish_apply(name, info)
-        self.report({"INFO"}, "%s: %s%s" % (p.NAME, name, " (saved)" if saved else ""))
+        notes = []
+        saved = _finish_apply(name, info, jobs, notes)
+        self.report({"WARNING"} if notes else {"INFO"},
+                    "%s: %s%s%s" % (p.NAME, name, " (saved)" if saved else "", "".join(". " + n for n in notes)))
         return {"FINISHED"}
 
 
-def _finish_apply(name, info):
+def _finish_apply(name, info, jobs=(), notes=None):
     s = bpy.context.scene.hjt_shaders
-    s.character = name
+    core.set_active_character(bpy.context, name)
     _after(info)
+    for job in jobs:
+        try:
+            note = job(bpy.context, bpy.data.collections.get(name))
+        except Exception as e:
+            traceback.print_exc()
+            logs.error("A step after Set up Model failed (%s)" % name, e)
+            note = "%s: %s" % (type(e).__name__, e)
+        if note and notes is not None:
+            notes.append(note)
     saved = s.save_after and core.save_if_saved()
     for k, v in (info or {}).items():
         print("[HJT_Shaders]", k, v)
@@ -231,6 +384,7 @@ class HJT_OT_apply_existing(bpy.types.Operator):
             return {"CANCELLED"}
         if _missing_data(self, p):
             return {"CANCELLED"}
+        core.sync_names()
         col = core.target_collection(context)
         if not col:
             self.report({"ERROR"}, "Select the model's objects first")
@@ -242,7 +396,7 @@ class HJT_OT_apply_existing(bpy.types.Operator):
             logs.error("%s failed (%s)" % (self.bl_label, getattr(_settings(context), "model_dir", "")), e)
             self.report({"ERROR"}, "%s: %s" % (type(e).__name__, e))
             return {"CANCELLED"}
-        s.character = name
+        core.set_active_character(context, name)
         _after(info)
         saved = s.save_after and core.save_if_saved()
         self.report({"INFO"}, "%s: %s%s" % (p.NAME, name, " (saved)" if saved else ""))
@@ -287,10 +441,11 @@ class HJT_OT_rebuild(bpy.types.Operator):
         p = core.get(_settings(context).game)
         if not p or _missing_data(self, p):
             return {"CANCELLED"}
+        core.sync_names()
         try:
-            try:
+            if "hard" in inspect.signature(p.rebuild).parameters:
                 info = p.rebuild(context, hard=self.hard)
-            except TypeError:
+            else:
                 info = p.rebuild(context)
         except Exception as e:
             traceback.print_exc()
@@ -398,9 +553,22 @@ class HJT_OT_fbx_plus_install(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (HJT_OT_data_sync, HJT_OT_popup_close, HJT_OT_detect, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_char_visible, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
+class HJT_OT_fbx_plus_enable(bpy.types.Operator):
+    bl_idname = "hjt_shaders.fbx_plus_enable"
+    bl_label = "Turn on HJT FBX+"
+    bl_description = "Turn on the installed HJT FBX+ importer, which HJT_Shaders uses to import game models"
+    module: bpy.props.StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def execute(self, context):
+        if not self.module:
+            return {"CANCELLED"}
+        res = bpy.ops.preferences.addon_enable(module=self.module)
+        return {"FINISHED"} if "FINISHED" in res else {"CANCELLED"}
+
+
+classes = (HJT_OT_data_sync, HJT_OT_popup_close, HJT_OT_detect, HJT_OT_pick_model, HJT_OT_apply, HJT_OT_apply_existing, HJT_OT_char_visible, HJT_OT_cleanup, HJT_OT_rebuild, HJT_OT_reload,
            HJT_OT_open_folder, HJT_OT_update_check, HJT_OT_update_install, HJT_OT_update_popup,
-           HJT_OT_fbx_plus_install)
+           HJT_OT_fbx_plus_install, HJT_OT_fbx_plus_enable)
 
 
 def register():

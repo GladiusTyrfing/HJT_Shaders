@@ -24,6 +24,7 @@
 - [Models and website](#models-and-website)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [Choosing the model you work on](#choosing-the-model-you-work-on)
 - [The panel at a glance](#the-panel-at-a-glance)
 - [Zenless Zone Zero](#zenless-zone-zero)
   - [Playable agents](#playable-agents)
@@ -87,15 +88,15 @@ The website is also the home of HJT Studio's other projects and news.
 **Requirements**
 
 - [Blender **5.3**](https://www.blender.org/download/) or newer
-- [HJT FBX+](https://github.com/Jideeh1/HJT-FBX-PLUS), the companion importer for game FBX files. HJT_Shaders offers to install it for you.
+- [HJT FBX+](https://github.com/Jideeh1/HJT-FBX-PLUS), the companion importer for game FBX files. HJT_Shaders installs it for you.
 - Online access enabled in Blender (`Edit > Preferences > System > Network > Allow Online Access`), for the game data, HJT FBX+ and updates
 
 **Steps**
 
 1. Download `hjt_shaders-<version>.zip` from the [latest release](https://github.com/GladiusTyrfing/HJT_Shaders/releases/latest).
 2. In Blender: `Edit > Preferences > Get Extensions`, open the menu at the top right and choose **Install from Disk**, then pick the zip.
-3. Open the 3D viewport sidebar (`N`) and select the **HJT_Shaders** tab.
-4. If HJT FBX+ is not installed yet, the add-on asks for it. Press **Install HJT FBX+**: the latest release is downloaded from its GitHub page and installed.
+3. Open the 3D viewport sidebar (`N`) and select the **HJT_Studios** tab. The two buttons at the top switch between **HJT_Shaders** (the shaders) and **HJT_Import** (the HJT FBX+ importer).
+4. If HJT FBX+ is not installed yet, it is downloaded from its GitHub page and installed automatically when Blender starts. With online access off, the add-on asks instead; press **Install HJT FBX+** after turning it on.
 5. In **Character Setup**, tap your game, then press **Download Game Data**. This is needed only once. The data (LUTs, matcaps, reflection panoramas, tonemap LUTs, effect textures and per-agent data) is fetched from this repository and checked file by file.
 
 ---
@@ -106,11 +107,29 @@ The website is also the home of HJT Studio's other projects and news.
 
 1. **Game**: tap your game.
 2. **Model**: pick the folder of an exported model (the FBX, its `materials` and its `textures`). The magnifier button next to it picks the game for you.
-3. **Shader**: press **Set up Model**. The model is imported with HJT FBX+ and gets the game's shader, outlines and effects. For a model that is already in your scene, select it and press **Apply Shader** (under *Set up Model*) instead.
+3. **Shader**: press **Set up Model**. If no model is picked yet, it asks for the folder first; sub folders are searched too, and you choose when several models are found. The model is imported with HJT FBX+ and gets the game's shader, outlines and effects. For a model that is already in your scene, select it and press **Apply Shader** (under *Set up Model*) instead.
 
 The model then appears in the **Models** list under *Settings*. Use the eye button to show it and the refresh button to rebuild it. Rotate the sun with **Light > Rotation**; everything else is a toggle or a slider.
 
 Nothing in the panel recompiles the shader: rotating the light, switching features, changing effect speed and moving sliders update instantly.
+
+---
+
+## Choosing the model you work on
+
+Every model the add-on sets up lives in **its own collection**, named after the model. The *Settings* panel always works on one model at a time, so **pick the model first, then turn on effects or change settings**.
+
+**Pick a model in either of two ways:**
+
+- **Outliner**: click the model's **collection** (not one of its objects). The panel switches to that model straight away.
+- **Models list**: click the model's name in the list under *Settings*. Its collection is selected in the Outliner too, so the two always match.
+
+Once a model is picked, every control in *Settings* (shader features, forms, effects, effect speed, outlines, lights) works on **all parts of that model**: every object inside its collection, including parts in sub-collections and parts that are hidden right now, like effect meshes or the meshes of another form. You do not need to select its objects in the viewport.
+
+- If no model collection is selected in the Outliner, the panel uses the model of the selected object.
+- A hidden model (its collection unchecked in the Outliner) can't be selected in the Outliner: pick it from the **Models** list instead, which shows it again.
+- You can **rename a model's collection** any time. Everything the add-on made for that model (its list entry, head helper, own lights and masks) is renamed with it, and the model keeps working.
+- **Rigging a model** (or moving its parts into another collection) is fine too: the add-on follows the parts, and the collection that now holds them becomes the model. Bone shapes the rig adds are ignored. Press the model's refresh button once afterwards to rebuild anything the rig tool removed.
 
 ---
 
@@ -120,12 +139,12 @@ Nothing in the panel recompiles the shader: rotating the light, switching featur
 | :-- | :-- |
 | **HJT Studio** | Discord, GitHub and **What's New** buttons, the add-on version, and one line showing whether you are up to date |
 | **Character Setup** | The three steps above: game, model, set up model |
-| **Settings** | The game's own settings: the **Models** list, shader features, W-Engine glow, effects, light, hair shadow, grading, bloom and tonemap |
+| **Settings** | The game's own settings for the picked model (see [Choosing the model you work on](#choosing-the-model-you-work-on)): the **Models** list, shader features, W-Engine glow, effects, light, hair shadow, grading, bloom and tonemap |
 | **Utilities** | **Rebuild** and **Force Rebuild** for every model, import options, **Logs & reports** and **Help & community** |
 
 The **Models** list has a tab per group (**Agents**, **Bangboo**, **NPC**, **Monsters**, **Weapons**, **Props**) with a count on each tab. The add-on works out the group from the model itself; the small arrow on each row moves a model to another group.
 
-After an update, the **What's New** window shows what changed. It can be opened again any time from the HJT Studio part, and its **Copy** button copies the notes as plain text to paste anywhere.
+After an update, the **What's New** window shows what changed. It has a tab for the add-on itself and one for each game, and opens on the game picked in Character Setup. It can be opened again any time from the HJT Studio part, and its **Copy** button copies the notes of the open tab as plain text to paste anywhere.
 
 ---
 
@@ -137,12 +156,12 @@ The ZZZ profile rebuilds the game's character, weapon and scene shaders node for
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/Playables_4.webp" width="300"><br><sub>Ellen</sub></td>
-    <td align="center"><img src="assets/renders/Playables_3.webp" width="300"><br><sub>Zhu Yuan</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Playables_4.webp" width="300"><br><sub>Ellen</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Playables_3.webp" width="300"><br><sub>Zhu Yuan</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/Playables_2.webp" width="300"><br><sub>Evelyn</sub></td>
-    <td align="center"><img src="assets/renders/Playables_1.webp" width="300"><br><sub>Ban Yue</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Playables_2.webp" width="300"><br><sub>Evelyn</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Playables_1.webp" width="300"><br><sub>Ban Yue</sub></td>
   </tr>
 </table>
 
@@ -167,8 +186,8 @@ The add-on ships a list of every playable agent and outfit. Imported models are 
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/See_Through_Dithered.webp" width="300"><br><sub>Dithered</sub></td>
-    <td align="center"><img src="assets/renders/See_Through_Blend.webp" width="300"><br><sub>Blend (F12 renders)</sub></td>
+    <td align="center"><img src="assets/renders_zzz/See_Through_Dithered.webp" width="300"><br><sub>Dithered</sub></td>
+    <td align="center"><img src="assets/renders_zzz/See_Through_Blend.webp" width="300"><br><sub>Blend (F12 renders)</sub></td>
   </tr>
 </table>
 
@@ -182,8 +201,8 @@ The eyes, eyelashes and eyebrows show through the fringe like in the game, with 
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/Metalics_1.webp" width="300"><br><sub>Leather and latex</sub></td>
-    <td align="center"><img src="assets/renders/Metalics_2.webp" width="300"><br><sub>Metal armour</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Metalics_1.webp" width="300"><br><sub>Leather and latex</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Metalics_2.webp" width="300"><br><sub>Metal armour</sub></td>
   </tr>
 </table>
 
@@ -194,8 +213,8 @@ The eyes, eyelashes and eyebrows show through the fringe like in the game, with 
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/RimLight_Soft.webp" width="300"><br><sub>Soft</sub></td>
-    <td align="center"><img src="assets/renders/RimLight_Sharp.webp" width="300"><br><sub>Hard</sub></td>
+    <td align="center"><img src="assets/renders_zzz/RimLight_Soft.webp" width="300"><br><sub>Soft</sub></td>
+    <td align="center"><img src="assets/renders_zzz/RimLight_Sharp.webp" width="300"><br><sub>Hard</sub></td>
   </tr>
 </table>
 
@@ -227,8 +246,8 @@ Switching the type and moving the sliders never recompiles the shader.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/W-Engines_2.webp" width="300"><br><sub>Joyau Doré</sub></td>
-    <td align="center"><img src="assets/renders/W-Engines_1.webp" width="300"><br><sub>Qingming Birdcage</sub></td>
+    <td align="center"><img src="assets/renders_zzz/W-Engines_2.webp" width="300"><br><sub>Joyau Doré</sub></td>
+    <td align="center"><img src="assets/renders_zzz/W-Engines_1.webp" width="300"><br><sub>Qingming Birdcage</sub></td>
   </tr>
 </table>
 
@@ -238,8 +257,8 @@ Switching the type and moving the sliders never recompiles the shader.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/With_W-Engine_Off.webp" width="300"><br><sub>Off</sub></td>
-    <td align="center"><img src="assets/renders/With_W-Engine_On.webp" width="300"><br><sub>On</sub></td>
+    <td align="center"><img src="assets/renders_zzz/With_W-Engine_Off.webp" width="300"><br><sub>Off</sub></td>
+    <td align="center"><img src="assets/renders_zzz/With_W-Engine_On.webp" width="300"><br><sub>On</sub></td>
   </tr>
 </table>
 
@@ -249,27 +268,30 @@ Switching the type and moving the sliders never recompiles the shader.
 
 ### Effects
 
+Select the model's collection in the Outliner (or click it in the **Models** list) before changing its effects, so they reach every part of that model. See [Choosing the model you work on](#choosing-the-model-you-work-on).
+
 - **Built-in glows and sparkles** that are part of a model (for example the spirit bird in the Qingming Birdcage W-Engine, Ye Shunguang's white-hair form and Pyrois) show all the time, like in the game.
 - **Effect animation speed**: characters and W-Engines with moving glows get a speed control: **Stop**, **Half**, **Game** or **Double**, or any value on the slider. It changes instantly without recompiling, and it can be keyframed so effects slow down, stop or speed up during an animation, easing smoothly between keys.
+- **Looks**: monsters that switch to another look in cutscenes (glitch looks, Geppetto's cutscene look and more) get a **Looks** section: pick the look, or **Game look** to go back. These materials are not part of a model export; they come with the game data download, so a model downloaded from the website gets them too. The look stays through Rebuild and form changes.
 - **Material Preview**: the **Open Material Preview** button opens an editor for a character's glows and sparkles. Change the direction they move in, the pattern size, the brightness and the colour, all keyframeable. Each material's own effect settings can be edited too: with *Live view* on every change shows in the viewport straight away; with it off, change freely and press **Apply** once, so Blender recompiles only once.
 
 ### Bangboo
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/Bangboo_Normal.webp" width="200"><br><sub>Normal</sub></td>
-    <td align="center"><img src="assets/renders/Bangboo_Happy.webp" width="200"><br><sub>Happy</sub></td>
-    <td align="center"><img src="assets/renders/Bangboo_Angry.webp" width="200"><br><sub>Angry</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Normal.webp" width="200"><br><sub>Normal</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Happy.webp" width="200"><br><sub>Happy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Angry.webp" width="200"><br><sub>Angry</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/Bangboo_Angry2.webp" width="200"><br><sub>Angry 2</sub></td>
-    <td align="center"><img src="assets/renders/Bangboo_Sad.webp" width="200"><br><sub>Sad</sub></td>
-    <td align="center"><img src="assets/renders/Bangboo_Sluggish.webp" width="200"><br><sub>Sluggish</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Angry2.webp" width="200"><br><sub>Angry 2</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Sad.webp" width="200"><br><sub>Sad</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Sluggish.webp" width="200"><br><sub>Sluggish</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/Bangboo_Surprise.webp" width="200"><br><sub>Surprise</sub></td>
-    <td align="center"><img src="assets/renders/Bangboo_Fear.webp" width="200"><br><sub>Fear</sub></td>
-    <td align="center"><img src="assets/renders/Bangboo_XX.webp" width="200"><br><sub>Knocked out</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Surprise.webp" width="200"><br><sub>Surprise</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_Fear.webp" width="200"><br><sub>Fear</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Bangboo_XX.webp" width="200"><br><sub>Knocked out</sub></td>
   </tr>
 </table>
 
@@ -279,12 +301,12 @@ Switching the type and moving the sliders never recompiles the shader.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/Crowd_NPC_1.webp" width="300"><br><sub>Crowd NPC</sub></td>
-    <td align="center"><img src="assets/renders/Crowd_NPC_2.webp" width="300"><br><sub>Crowd NPC</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Crowd_NPC_1.webp" width="300"><br><sub>Crowd NPC</sub></td>
+    <td align="center"><img src="assets/renders_zzz/Crowd_NPC_2.webp" width="300"><br><sub>Crowd NPC</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/NPC_1.webp" width="300"><br><sub>Bertha</sub></td>
-    <td align="center"><img src="assets/renders/NPC_2.webp" width="300"><br><sub>Orange Tabby</sub></td>
+    <td align="center"><img src="assets/renders_zzz/NPC_1.webp" width="300"><br><sub>Bertha</sub></td>
+    <td align="center"><img src="assets/renders_zzz/NPC_2.webp" width="300"><br><sub>Orange Tabby</sub></td>
   </tr>
 </table>
 
@@ -296,8 +318,8 @@ Switching the type and moving the sliders never recompiles the shader.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/With_Bloom_Off.webp" width="300"><br><sub>Bloom off</sub></td>
-    <td align="center"><img src="assets/renders/With_Bloom_On.webp" width="300"><br><sub>Bloom on</sub></td>
+    <td align="center"><img src="assets/renders_zzz/With_Bloom_Off.webp" width="300"><br><sub>Bloom off</sub></td>
+    <td align="center"><img src="assets/renders_zzz/With_Bloom_On.webp" width="300"><br><sub>Bloom on</sub></td>
   </tr>
 </table>
 
@@ -317,10 +339,10 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_1.webp" width="150"><br><sub>MainCityWorkshop</sub></td>
-    <td align="center"><img src="assets/renders/LUT_2.webp" width="150"><br><sub>AnimePalette lut</sub></td>
-    <td align="center"><img src="assets/renders/LUT_3.webp" width="150"><br><sub>GeppettoBossFight sRGB LUT</sub></td>
-    <td align="center"><img src="assets/renders/LUT_4.webp" width="150"><br><sub>NavMapColorCorrection0418</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_1.webp" width="150"><br><sub>MainCityWorkshop</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_2.webp" width="150"><br><sub>AnimePalette lut</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_3.webp" width="150"><br><sub>GeppettoBossFight sRGB LUT</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_4.webp" width="150"><br><sub>NavMapColorCorrection0418</sub></td>
   </tr>
 </table>
 
@@ -332,28 +354,28 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_5.webp" width="150"><br><sub>Concert</sub></td>
-    <td align="center"><img src="assets/renders/LUT_6.webp" width="150"><br><sub>ConstructionSite</sub></td>
-    <td align="center"><img src="assets/renders/LUT_7.webp" width="150"><br><sub>MainCity 01</sub></td>
-    <td align="center"><img src="assets/renders/LUT_8.webp" width="150"><br><sub>MainCity 02</sub></td>
-    <td align="center"><img src="assets/renders/LUT_9.webp" width="150"><br><sub>MainCity 03</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_5.webp" width="150"><br><sub>Concert</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_6.webp" width="150"><br><sub>ConstructionSite</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_7.webp" width="150"><br><sub>MainCity 01</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_8.webp" width="150"><br><sub>MainCity 02</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_9.webp" width="150"><br><sub>MainCity 03</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_10.webp" width="150"><br><sub>MainCity 04</sub></td>
-    <td align="center"><img src="assets/renders/LUT_11.webp" width="150"><br><sub>MainCity 05</sub></td>
-    <td align="center"><img src="assets/renders/LUT_12.webp" width="150"><br><sub>MainCity 06</sub></td>
-    <td align="center"><img src="assets/renders/LUT_13.webp" width="150"><br><sub>MainCity 07</sub></td>
-    <td align="center"><img src="assets/renders/LUT_14.webp" width="150"><br><sub>MainCity 08</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_10.webp" width="150"><br><sub>MainCity 04</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_11.webp" width="150"><br><sub>MainCity 05</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_12.webp" width="150"><br><sub>MainCity 06</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_13.webp" width="150"><br><sub>MainCity 07</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_14.webp" width="150"><br><sub>MainCity 08</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_15.webp" width="150"><br><sub>MainCity 10</sub></td>
-    <td align="center"><img src="assets/renders/LUT_16.webp" width="150"><br><sub>MainCity 11</sub></td>
-    <td align="center"><img src="assets/renders/LUT_17.webp" width="150"><br><sub>Metro</sub></td>
-    <td align="center"><img src="assets/renders/LUT_18.webp" width="150"><br><sub>OuterRing</sub></td>
-    <td align="center"><img src="assets/renders/LUT_19.webp" width="150"><br><sub>SkyScraper</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_15.webp" width="150"><br><sub>MainCity 10</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_16.webp" width="150"><br><sub>MainCity 11</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_17.webp" width="150"><br><sub>Metro</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_18.webp" width="150"><br><sub>OuterRing</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_19.webp" width="150"><br><sub>SkyScraper</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_20.webp" width="150"><br><sub>port</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_20.webp" width="150"><br><sub>port</sub></td>
   </tr>
 </table>
 
@@ -365,44 +387,44 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_21.webp" width="150"><br><sub>12 RTX</sub></td>
-    <td align="center"><img src="assets/renders/LUT_22.webp" width="150"><br><sub>Beach DuskSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_23.webp" width="150"><br><sub>Beach MidnightSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_24.webp" width="150"><br><sub>Beach MorningSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_25.webp" width="150"><br><sub>Beach NoonSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_21.webp" width="150"><br><sub>12 RTX</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_22.webp" width="150"><br><sub>Beach DuskSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_23.webp" width="150"><br><sub>Beach MidnightSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_24.webp" width="150"><br><sub>Beach MorningSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_25.webp" width="150"><br><sub>Beach NoonSunny</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_26.webp" width="150"><br><sub>DataCenter</sub></td>
-    <td align="center"><img src="assets/renders/LUT_27.webp" width="150"><br><sub>HandOffice Noon 01 2</sub></td>
-    <td align="center"><img src="assets/renders/LUT_28.webp" width="150"><br><sub>HiveLord Part1</sub></td>
-    <td align="center"><img src="assets/renders/LUT_29.webp" width="150"><br><sub>HivelordPart1 03</sub></td>
-    <td align="center"><img src="assets/renders/LUT_30.webp" width="150"><br><sub>Port ExtrmeRain 3</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_26.webp" width="150"><br><sub>DataCenter</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_27.webp" width="150"><br><sub>HandOffice Noon 01 2</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_28.webp" width="150"><br><sub>HiveLord Part1</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_29.webp" width="150"><br><sub>HivelordPart1 03</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_30.webp" width="150"><br><sub>Port ExtrmeRain 3</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_31.webp" width="150"><br><sub>ReverbArena</sub></td>
-    <td align="center"><img src="assets/renders/LUT_32.webp" width="150"><br><sub>ReverbArena Dusk CC 4</sub></td>
-    <td align="center"><img src="assets/renders/LUT_33.webp" width="150"><br><sub>Roscaelifer DuskRainy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_34.webp" width="150"><br><sub>Roscaelifer DuskSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_35.webp" width="150"><br><sub>Roscaelifer MidnightRainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_31.webp" width="150"><br><sub>ReverbArena</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_32.webp" width="150"><br><sub>ReverbArena Dusk CC 4</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_33.webp" width="150"><br><sub>Roscaelifer DuskRainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_34.webp" width="150"><br><sub>Roscaelifer DuskSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_35.webp" width="150"><br><sub>Roscaelifer MidnightRainy</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_36.webp" width="150"><br><sub>Roscaelifer MidnightSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_37.webp" width="150"><br><sub>Roscaelifer MorningRainy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_38.webp" width="150"><br><sub>Roscaelifer MorningSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_39.webp" width="150"><br><sub>Roscaelifer NoonRainy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_40.webp" width="150"><br><sub>Roscaelifer NoonSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_36.webp" width="150"><br><sub>Roscaelifer MidnightSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_37.webp" width="150"><br><sub>Roscaelifer MorningRainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_38.webp" width="150"><br><sub>Roscaelifer MorningSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_39.webp" width="150"><br><sub>Roscaelifer NoonRainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_40.webp" width="150"><br><sub>Roscaelifer NoonSunny</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_41.webp" width="150"><br><sub>Suburbs DuskSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_42.webp" width="150"><br><sub>Suburbs NoonSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_43.webp" width="150"><br><sub>WhitField Underground</sub></td>
-    <td align="center"><img src="assets/renders/LUT_44.webp" width="150"><br><sub>WhitField Underground Cloudy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_45.webp" width="150"><br><sub>Whitfield DuskSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_41.webp" width="150"><br><sub>Suburbs DuskSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_42.webp" width="150"><br><sub>Suburbs NoonSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_43.webp" width="150"><br><sub>WhitField Underground</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_44.webp" width="150"><br><sub>WhitField Underground Cloudy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_45.webp" width="150"><br><sub>Whitfield DuskSunny</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_46.webp" width="150"><br><sub>Whitfield MidnightSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_47.webp" width="150"><br><sub>Whitfield MorningSunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_48.webp" width="150"><br><sub>Whitfield NoonSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_46.webp" width="150"><br><sub>Whitfield MidnightSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_47.webp" width="150"><br><sub>Whitfield MorningSunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_48.webp" width="150"><br><sub>Whitfield NoonSunny</sub></td>
   </tr>
 </table>
 
@@ -414,29 +436,29 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_49.webp" width="150"><br><sub>Afternoon Fog</sub></td>
-    <td align="center"><img src="assets/renders/LUT_50.webp" width="150"><br><sub>Afternoon Overcast</sub></td>
-    <td align="center"><img src="assets/renders/LUT_51.webp" width="150"><br><sub>Afternoon Rainy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_52.webp" width="150"><br><sub>Afternoon Storm</sub></td>
-    <td align="center"><img src="assets/renders/LUT_53.webp" width="150"><br><sub>Afternoon Sunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_49.webp" width="150"><br><sub>Afternoon Fog</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_50.webp" width="150"><br><sub>Afternoon Overcast</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_51.webp" width="150"><br><sub>Afternoon Rainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_52.webp" width="150"><br><sub>Afternoon Storm</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_53.webp" width="150"><br><sub>Afternoon Sunny</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_54.webp" width="150"><br><sub>Evening Fog</sub></td>
-    <td align="center"><img src="assets/renders/LUT_55.webp" width="150"><br><sub>Evening Overcast</sub></td>
-    <td align="center"><img src="assets/renders/LUT_56.webp" width="150"><br><sub>Evening Rainy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_57.webp" width="150"><br><sub>Evening Sunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_58.webp" width="150"><br><sub>Event</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_54.webp" width="150"><br><sub>Evening Fog</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_55.webp" width="150"><br><sub>Evening Overcast</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_56.webp" width="150"><br><sub>Evening Rainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_57.webp" width="150"><br><sub>Evening Sunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_58.webp" width="150"><br><sub>Event</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_59.webp" width="150"><br><sub>Night Fog</sub></td>
-    <td align="center"><img src="assets/renders/LUT_60.webp" width="150"><br><sub>Night Overcast</sub></td>
-    <td align="center"><img src="assets/renders/LUT_61.webp" width="150"><br><sub>Night Rainy</sub></td>
-    <td align="center"><img src="assets/renders/LUT_62.webp" width="150"><br><sub>Night Sunny</sub></td>
-    <td align="center"><img src="assets/renders/LUT_63.webp" width="150"><br><sub>Zero Lv1</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_59.webp" width="150"><br><sub>Night Fog</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_60.webp" width="150"><br><sub>Night Overcast</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_61.webp" width="150"><br><sub>Night Rainy</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_62.webp" width="150"><br><sub>Night Sunny</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_63.webp" width="150"><br><sub>Zero Lv1</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/renders/LUT_64.webp" width="150"><br><sub>Zero Lv2</sub></td>
-    <td align="center"><img src="assets/renders/LUT_65.webp" width="150"><br><sub>Zero Lv3</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_64.webp" width="150"><br><sub>Zero Lv2</sub></td>
+    <td align="center"><img src="assets/renders_zzz/LUT_65.webp" width="150"><br><sub>Zero Lv3</sub></td>
   </tr>
 </table>
 
@@ -485,7 +507,7 @@ Everything happens on the [HJT Studio Discord](https://discord.gg/J4p9EmasYF): q
 - What you did, what you expected and what you saw
 - A screenshot or render
 - If something went wrong: press **Copy Last Error** under *Utilities > Logs & reports* and paste it
-- If a model looks wrong: press **Character Report** in the same place and paste it. It lists the model's parts, materials, textures and shader settings, and marks any texture missing from the model folder
+- If a model looks wrong: press **Character Report** in the same place and paste it. It lists the model's parts, why any are hidden, materials, textures and shader settings, and marks any texture missing from the model folder
 
 The error log never includes your name, PC details or folder locations, and it can be turned off in the add-on's preferences.
 

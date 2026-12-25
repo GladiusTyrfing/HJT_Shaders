@@ -1,7 +1,7 @@
 bl_info = {
     "name": "HJT_Shaders",
     "author": "GladiusTyrfing, HJT Studio",
-    "version": (1, 1, 1),
+    "version": (1, 2, 0),
     "blender": (5, 3, 0),
     "location": "View3D > Sidebar (N) > HJT Shaders",
     "description": "Game toon shaders: pick a game, pick a model folder, apply the game's shader and data",
@@ -11,8 +11,16 @@ bl_info = {
 }
 
 import importlib
+import os
 
-_SUBMODULES = ("core", "fx_kit", "props", "ops", "ui", "changelog", "logs", "reports", "dev_reload")
+_SUBMODULES = ("core", "fx_kit", "looks", "props", "ops", "ui", "changelog", "logs", "reports", "dev_reload")
+_NOT_OPTIONAL = ("profiles",)
+
+
+def _optional():
+    here = os.path.dirname(__file__)
+    return [d for d in sorted(os.listdir(here))
+            if d not in _NOT_OPTIONAL and not d.startswith(("_", ".")) and os.path.isfile(os.path.join(here, d, "__init__.py"))]
 
 
 def _modules():
@@ -23,6 +31,14 @@ def _modules():
         except ModuleNotFoundError:
             if m != "dev_reload":
                 raise
+    for d in _optional():
+        try:
+            m = importlib.import_module(f"{__name__}.{d}")
+        except Exception as e:
+            print("[HJT_Shaders] optional package %s not loaded: %s" % (d, e))
+            continue
+        if hasattr(m, "register") and hasattr(m, "unregister"):
+            out.append(m)
     return out
 
 

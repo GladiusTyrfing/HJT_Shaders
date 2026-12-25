@@ -1,0 +1,185 @@
+{
+ "agent": "Yidhari",
+ "model": "Avatar_Female_Size03_Yidhari",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size03_Yidhari_MA_Attack_Common_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Yidhari_Body_2",
+   "tex": "Eff_Noise_031_LKJ_01",
+   "mask": "Eff_Mask_1299",
+   "color": [
+    14.5569,
+    42.1647,
+    95.8745
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 1,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.5,
+    1.5,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.1,
+    0.1
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Yidhari_MA_Attack_Common_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Yidhari_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_1297",
+   "color": [
+    1.0039,
+    16.8157,
+    47.9373
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": true,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Yidhari_MA_Attack_Common_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Yidhari_Weapon_1",
+   "tex": null,
+   "mask": "Eff_Mask_1300",
+   "color": [
+    0.7377,
+    1.7396,
+    3.6886
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size03_Yidhari_MA_Attack_Common_SecondaryEmission_04",
+   "layer": "secondary",
+   "renderer": "Yidhari_Hair",
+   "tex": "Eff_Mask_1298",
+   "mask": null,
+   "color": [
+    0.75,
+    0.75,
+    0.75
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

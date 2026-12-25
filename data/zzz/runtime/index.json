@@ -1,0 +1,114 @@
+{
+ "Eff_Materials_XCK_GUIDb22a1ee6eef90b84ca6ce6358e943a6f": {
+  "base": null,
+  "label": "Glitch",
+  "owners": [
+   "Monster_GreedyGunner"
+  ]
+ },
+ "MAT_Monster_ClaymoreGrey_RuntimeCsVR": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_Claymore"
+  ]
+ },
+ "MAT_Monster_FrenziedManiacPro_RuntimeCs": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_FrenziedManiac"
+  ]
+ },
+ "MAT_Monster_FrenziedManiacPro_RuntimeCsGlitch": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_FrenziedManiac"
+  ]
+ },
+ "MAT_Monster_FrenziedManiacPro_RuntimeCsGlitch_02": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_FrenziedManiac"
+  ]
+ },
+ "MAT_Monster_FrenziedManiacPro_RuntimeCsGlitch_03": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_FrenziedManiac"
+  ]
+ },
+ "MAT_Monster_Geppetto_Body_01_RuntimeCs": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_Geppetto"
+  ]
+ },
+ "MAT_Monster_Geppetto_Body_02_RuntimeCs": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_Geppetto"
+  ]
+ },
+ "MAT_Monster_Geppetto_Body_03_RuntimeCs": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_Geppetto"
+  ]
+ },
+ "MAT_Monster_StrikeJaegerPro_RuntimeCsVR": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_StrikeJaeger"
+  ]
+ },
+ "MAT_Monster_StrikeJaegerPro_RuntimeCsVR_02": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_StrikeJaeger"
+  ]
+ },
+ "MAT_Monster_WickedWrathPro_RuntimeCsGlitch_01": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_WickedWrath"
+  ]
+ },
+ "MAT_Monster_WickedWrathPro_RuntimeCsGlitch_02": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_WickedWrath"
+  ]
+ },
+ "MAT_ViciousStrikerPro_RuntimeCsGlitch_01": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_GreedyGunner"
+  ]
+ },
+ "MAT_ViciousStrikerPro_RuntimeCsGlitch_02": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_GreedyGunner"
+  ]
+ },
+ "Mat_LAAndroid_RuntimeCsVR": {
+  "base": null,
+  "label": null,
+  "owners": [
+   "Monster_LAAndroid"
+  ]
+ }
+}

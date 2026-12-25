@@ -26,6 +26,12 @@ def _snapshot():
 
 
 def do_reload():
+    from . import core
+    if core.file_window_open():
+        print("[HJT_Shaders] reload waits until the file window is closed")
+        if not bpy.app.timers.is_registered(do_reload):
+            bpy.app.timers.register(do_reload, first_interval=1.0)
+        return 1.0
     addon_utils.disable(PKG, default_set=False)
     for name in [n for n in sys.modules if n == PKG or n.startswith(PKG + ".")]:
         del sys.modules[name]

@@ -1,0 +1,181 @@
+{
+ "agent": "Cissia",
+ "model": "Avatar_Female_Size02_Cissia",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Cissia_MA_Weapon_SecondaryEmission_01",
+   "layer": "secondary",
+   "renderer": "Cissia_Tail",
+   "tex": null,
+   "mask": "Eff_Mask_2043",
+   "color": [
+    4.1092,
+    0.1551,
+    0.405
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Cissia_MA_Weapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Cissia_Weapon",
+   "tex": null,
+   "mask": "Eff_Mask_2041",
+   "color": [
+    2.2147,
+    0.0627,
+    0.0627
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Cissia_MA_Weapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Cissia_Weapon_2",
+   "tex": null,
+   "mask": "Eff_Mask_2041",
+   "color": [
+    2.2147,
+    0.0627,
+    0.0627
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Cissia_MA_Weapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Cissia_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_2042",
+   "color": [
+    14.6824,
+    0.7529,
+    0.7529
+   ],
+   "color2": null,
+   "two_colors": null,
+   "tex_rgb": false,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

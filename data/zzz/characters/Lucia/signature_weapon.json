@@ -1,0 +1,132 @@
+{
+ "agent": "Lucia",
+ "model": "Avatar_Female_Size02_Lucia",
+ "source": "MaterialPropertyModifier maps + SignatureWeapon abilities",
+ "material_overrides": [
+  {
+   "tag": "Avatar_Female_Size02_Lucia_MA_Weapon_ScreenImage_01",
+   "layer": "screen",
+   "renderer": "Lucia_Body_1",
+   "tex": null,
+   "mask": "Eff_Mask_1312",
+   "color": [
+    5.5016,
+    4.9692,
+    33.8968
+   ],
+   "alpha": 1.0,
+   "multiply": false,
+   "mask_uv2": false,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "uv_move": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "screen_scale": false,
+   "blink": false
+  },
+  {
+   "tag": "Avatar_Female_Size02_Lucia_MA_Weapon_SecondaryEmission_02",
+   "layer": "secondary",
+   "renderer": "Lucia_Hair",
+   "tex": "Eff_Mask_1304",
+   "mask": "Eff_Mask_1303",
+   "color": [
+    2.16,
+    1.7987,
+    3.4015
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  },
+  {
+   "tag": "Avatar_Female_Size02_Lucia_MA_Weapon_SecondaryEmission_03",
+   "layer": "secondary",
+   "renderer": "Lucia_Weapon_1",
+   "tex": "Eff_Noise_018_YC_01",
+   "mask": "Eff_Mask_1306",
+   "color": [
+    19.0398,
+    10.1839,
+    69.6447
+   ],
+   "color2": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "two_colors": true,
+   "tex_rgb": true,
+   "mask_channel": 0,
+   "uv2": false,
+   "mask_follows_tex_uv": null,
+   "tex_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mask_st": [
+    1.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "tex_speed": [
+    0.0,
+    0.0
+   ],
+   "mask_speed": [
+    0.0,
+    0.0
+   ],
+   "multiply_albedo": false,
+   "blend_mode": 0
+  }
+ ],
+ "other_effects": [],
+ "attached_effects": []
+}

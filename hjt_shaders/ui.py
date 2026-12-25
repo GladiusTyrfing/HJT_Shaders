@@ -4,7 +4,43 @@ import bpy
 
 from . import config, core, deps, gamedata, icons, logs, ui_kit, updater
 
-CATEGORY = "HJT_Shaders"
+CATEGORY = "HJT_Studios"
+TAB_PROP = "hjt_studio_tab"
+TABS = (("SHADERS", "HJT_Shaders", "Game shaders, looks and effects for your models", "MATERIAL", 0),
+        ("IMPORT", "HJT_Import", "Import game models with HJT FBX+", "IMPORT", 1))
+PAGES = {}
+
+
+def studio_tab(context):
+    return getattr(context.window_manager, TAB_PROP, "SHADERS")
+
+
+def _tab_items():
+    extra = tuple((tid, v[0], v[1], v[2], v[3]) for tid, v in sorted(PAGES.items(), key=lambda kv: kv[1][3]))
+    return TABS[:1] + extra + TABS[1:]
+
+
+def _set_tab_prop(items):
+    ids = [i[0] for i in items]
+    wm = getattr(bpy.context, "window_manager", None)
+    try:
+        if wm is not None and getattr(wm, TAB_PROP, "SHADERS") not in ids:
+            setattr(wm, TAB_PROP, "SHADERS")
+    except (AttributeError, TypeError):
+        pass
+    setattr(bpy.types.WindowManager, TAB_PROP,
+            bpy.props.EnumProperty(name="HJT Studios tab", items=items, default="SHADERS",
+                                   description="Which HJT Studios tools the sidebar shows"))
+
+
+def add_page(tid, label, description, icon, number, draw):
+    PAGES[tid] = (label, description, icon, number, draw)
+    _set_tab_prop(_tab_items())
+
+
+def remove_page(tid):
+    if PAGES.pop(tid, None) is not None:
+        _set_tab_prop(_tab_items())
 
 
 def _prefs():
@@ -66,18 +102,28 @@ def draw_brand(layout):
         r = hero.row()
         r.alignment = "CENTER"
         r.template_icon(icon_value=logo, scale=5.0)
-    r = hero.split(factor=0.25)
-    r.separator()
-    _md(r.column(), "# HJT Shaders", "HJT Shaders")
+    r = hero.row()
+    r.alignment = "CENTER"
+    t = r.column()
+    t.ui_units_x = 5.3
+    _md(t, "# HJT Studios", "HJT Studios")
     r = hero.row()
     r.alignment = "CENTER"
     r.enabled = False
-    r.label(text="by HJT Studio  ·  v%s%s" % (updater.current_version(), "  dev" if updater.dev() else ""))
+    if studio_tab(bpy.context) == "IMPORT":
+        v = deps.fbx_plus_version()
+        r.label(text="%s  ·  %s" % (config.FBX_PLUS_NAME, ("v" + v) if v else "not installed"))
+    else:
+        r.label(text="HJT Shaders  ·  v%s%s" % (updater.current_version(), "  dev" if updater.dev() else ""))
     layout.separator(type="LINE")
     links = layout.row(align=True)
     _link(links, "hjt_shaders.open_discord", "discord", "COMMUNITY", "Discord")
-    _link(links, "hjt_shaders.open_github", "github", "URL", "GitHub")
-    links.operator("hjt_shaders.whats_new", text="What's New", icon="INFO").show_all = True
+    _link(links, "hjt_shaders.open_github", "github", "URL", "GitHub").page = (
+        "IMPORT" if studio_tab(bpy.context) == "IMPORT" else "SHADERS")
+    if studio_tab(bpy.context) == "IMPORT" and deps.fbx_plus_available():
+        links.operator("hjt_fbx_plus.whats_new", text="What's New", icon="INFO")
+    else:
+        links.operator("hjt_shaders.whats_new", text="What's New", icon="INFO").show_all = True
     j = updater.JOB
     if j.state == "DOWNLOADING":
         layout.progress(factor=j.progress, type="BAR", text="Updating HJT Shaders")
@@ -88,6 +134,9 @@ def draw_brand(layout):
         row.scale_y = 1.4
         row.alert = True
         row.operator("hjt_shaders.update_install", text="Install the new update", icon="IMPORT")
+    if updater.beta():
+        layout.label(text="Beta test version", icon="EXPERIMENTAL")
+        return
     strip = layout.row(align=True)
     when = time.strftime("%H:%M", time.localtime(j.checked)) if j.checked else ""
     strip.label(text=("%s  ·  checked %s" % (text, when)) if text and when else (text or "Updates not checked yet"),
@@ -126,10 +175,41 @@ class _Base:
     bl_region_type = "UI"
     bl_category = CATEGORY
 
+    @classmethod
+    def poll(cls, context):
+        return studio_tab(context) == "SHADERS"
 
-class HJT_PT_main(_Base, bpy.types.Panel):
+
+def draw_tabs(layout, context):
+    if not hasattr(context.window_manager, TAB_PROP):
+        return
+    row = layout.row(align=True)
+    row.scale_y = 1.3
+    row.prop(context.window_manager, TAB_PROP, expand=True)
+
+
+class HJT_PT_import(_Base, bpy.types.Panel):
+    bl_label = "HJT_Import"
+    bl_order = 1
+
+    @classmethod
+    def poll(cls, context):
+        return studio_tab(context) == "IMPORT" and not deps.importer_in_tab(CATEGORY)
+
+    def draw_header(self, context):
+        self.layout.label(text="", icon="IMPORT")
+
+    def draw(self, context):
+        deps.draw_import(self.layout, CATEGORY)
+
+
+class HJT_PT_studio(_Base, bpy.types.Panel):
     bl_label = "HJT Studio"
     bl_order = 0
+
+    @classmethod
+    def poll(cls, context):
+        return True
 
     def draw_header(self, context):
         ic = icons.get("hjt_badge")
@@ -139,6 +219,30 @@ class HJT_PT_main(_Base, bpy.types.Panel):
     def draw(self, context):
         draw_brand(self.layout)
         deps.draw_status(self.layout)
+        draw_tabs(self.layout, context)
+
+
+class HJT_PT_page(_Base, bpy.types.Panel):
+    bl_label = ""
+    bl_order = 2
+
+    @classmethod
+    def poll(cls, context):
+        return studio_tab(context) in PAGES
+
+    def draw_header(self, context):
+        pg = PAGES.get(studio_tab(context))
+        if pg:
+            self.layout.label(text=pg[0].replace("HJT_", ""), icon=pg[2])
+
+    def draw(self, context):
+        pg = PAGES.get(studio_tab(context))
+        if not pg:
+            return
+        try:
+            pg[4](self.layout, context)
+        except Exception as e:
+            self.layout.label(text="Draw error: %s" % e, icon="ERROR")
 
 
 def _step(layout, n, title):
@@ -149,7 +253,7 @@ def _step(layout, n, title):
 
 class HJT_PT_setup(_Base, bpy.types.Panel):
     bl_label = "Character Setup"
-    bl_order = 1
+    bl_order = 2
 
     def draw_header(self, context):
         ic = icons.get("hjt_star")
@@ -183,11 +287,11 @@ class HJT_PT_setup(_Base, bpy.types.Panel):
 
 class HJT_PT_profile(_Base, bpy.types.Panel):
     bl_label = "Settings"
-    bl_order = 2
+    bl_order = 3
 
     @classmethod
     def poll(cls, context):
-        return core.get(context.scene.hjt_shaders.game) is not None
+        return super().poll(context) and core.get(context.scene.hjt_shaders.game) is not None
 
     def draw_header(self, context):
         p = core.get(context.scene.hjt_shaders.game)
@@ -212,7 +316,7 @@ class HJT_PT_profile(_Base, bpy.types.Panel):
 
 class HJT_PT_tools(_Base, bpy.types.Panel):
     bl_label = "Utilities"
-    bl_order = 3
+    bl_order = 4
 
     def draw_header(self, context):
         self.layout.label(text="", icon="TOOL_SETTINGS")
@@ -250,13 +354,13 @@ class HJT_PT_tools(_Base, bpy.types.Panel):
 
 class HJT_PT_dev(_Base, bpy.types.Panel):
     bl_label = "Developer"
-    bl_order = 4
+    bl_order = 5
     bl_options = {"DEFAULT_CLOSED"}
 
     @classmethod
     def poll(cls, context):
         from . import dev_reload
-        return dev_reload.DEV
+        return super().poll(context) and dev_reload.DEV
 
     def draw_header(self, context):
         self.layout.label(text="", icon="CONSOLE")
@@ -270,12 +374,13 @@ class HJT_PT_dev(_Base, bpy.types.Panel):
         l.label(text=core.ROOT)
 
 
-classes = (HJT_PT_main, HJT_PT_setup, HJT_PT_profile, HJT_PT_tools, HJT_PT_dev)
+classes = (HJT_PT_studio, HJT_PT_import, HJT_PT_page, HJT_PT_setup, HJT_PT_profile, HJT_PT_tools, HJT_PT_dev)
 
 
 def register():
     icons.register()
     ui_kit.register()
+    _set_tab_prop(_tab_items())
     for c in classes:
         bpy.utils.register_class(c)
 
@@ -283,5 +388,11 @@ def register():
 def unregister():
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
+    PAGES.clear()
+    if hasattr(bpy.types.WindowManager, TAB_PROP):
+        if deps.fbx_plus_available():
+            _set_tab_prop(TABS)
+        else:
+            delattr(bpy.types.WindowManager, TAB_PROP)
     ui_kit.unregister()
     icons.unregister()

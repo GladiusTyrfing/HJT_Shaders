@@ -57,7 +57,40 @@ def shader_name(js):
     return "NapAvatarStandard" + (v.group(2) or "") if v else name
 
 
-FACE_PARTS = (("brows", ("eyebrow", "eyebrows", "ebr", "brow", "brows")), ("eye", ("eye", "eyes")), ("face", ("face",)))
+PROP_SHADERS = (("NapAvatarShadowProxy", ("_ShadowPartsIDs",), ()),
+                ("NapAvatarScreen", ("_ScreenSequenceSrcBlend",), ()),
+                ("NapAvatarScreen", ("_ScreenMap", "_TurnOffScreen"), ()),
+                ("NapAvatarStandardEnergyHead", ("_Electric", "_FireColor"), ()),
+                ("NapAvatarStandardGunEye", ("_GunEyeState",), ()),
+                ("NapAvatarStandardEye", ("_EyeColorMap", "_UseFaceShadowPoint"), ()),
+                ("NapAvatarStandardFace", ("_NoseLineScale", "_NoseSpecularScale"), ()))
+AVATAR_PROPS = ("_LightMap", "_OtherDataTex")
+
+
+def mat_props(js):
+    p = normalize(js).get("m_SavedProperties", {})
+    out = set()
+    for k in ("m_TexEnvs", "m_Floats", "m_Colors", "m_Ints"):
+        out.update((p.get(k) or {}).keys())
+    return out
+
+
+def data_shader(js, known=()):
+    name = shader_name(js)
+    if name and name in known:
+        return name
+    m = mat_props(js)
+    if not m:
+        return name
+    for sh, keys, nots in PROP_SHADERS:
+        if all(k in m for k in keys) and not any(k in m for k in nots):
+            return sh
+    if any(k in m for k in AVATAR_PROPS):
+        return "NapAvatarStandard"
+    return name
+
+
+FACE_PARTS =(("brows", ("eyebrow", "eyebrows", "ebr", "brow", "brows")), ("eye", ("eye", "eyes")), ("face", ("face",)))
 
 
 def face_part(name):
@@ -692,6 +725,8 @@ def value_barrier(tree, b, skip=BARRIER_SKIP):
         fs, ts = l.from_socket, l.to_socket
         if fs.type not in BARRIER_TYPES or ts.type not in BARRIER_TYPES or fs.name in skip:
             continue
+        if ts.node.type == "GROUP" and ts.node.node_tree is not None and ts.node.node_tree.get("zzz_barrier"):
+            continue
         fr = ts.node.parent
         x, y = _loc(ts.node)
         key = fr.name if fr is not None else ""
@@ -734,17 +769,46 @@ def value_barrier(tree, b, skip=BARRIER_SKIP):
             adds[k] = next(o for o in n.outputs if o.enabled)
         tree.links.remove(l)
         tree.links.new(adds[k], ts)
+    tree["zzz_barrier"] = 1
     return len(adds)
 
 
+SWAP_KEY = "zzz_swap_of"
+TEMP_PREFIX = "zzz_tmp_"
+
+
 def fresh_group(name):
-    g = bpy.data.node_groups.get(name)
-    if g:
-        g.nodes.clear()
-        g.interface.clear()
-    else:
-        g = bpy.data.node_groups.new(name, "ShaderNodeTree")
+    if bpy.data.node_groups.get(name) is None:
+        return bpy.data.node_groups.new(name, "ShaderNodeTree")
+    i = 0
+    while bpy.data.node_groups.get("%s%04d" % (TEMP_PREFIX, i)) is not None:
+        i += 1
+    g = bpy.data.node_groups.new("%s%04d" % (TEMP_PREFIX, i), "ShaderNodeTree")
+    g[SWAP_KEY] = name
     return g
+
+
+def swap_in(g):
+    name = g.get(SWAP_KEY)
+    if not name:
+        return g
+    del g[SWAP_KEY]
+    old = bpy.data.node_groups.get(name)
+    if old is not None and old != g:
+        old.user_remap(g)
+        bpy.data.node_groups.remove(old)
+    g.name = name
+    return g
+
+
+def swap_all():
+    n = 0
+    for g in [g for g in bpy.data.node_groups if g.get(SWAP_KEY)]:
+        swap_in(g)
+        n += 1
+    for g in [g for g in bpy.data.node_groups if g.name.startswith(TEMP_PREFIX) and g.users == 0]:
+        bpy.data.node_groups.remove(g)
+    return n
 
 
 def sock(g, name, io, typ, default=None, parent=None, lo=None, hi=None):
@@ -767,3 +831,28 @@ def place_io(g, b, y=0):
     set_loc(gi, -400, y)
     set_loc(go, b.next_x + 100, y)
     return gi, go
+
+
+AV_STAGES = (("face", "Face"), ("nose", "Nose"), ("eye", "Eye"), ("matcap", "MatCap"), ("dye", "Dye"), ("cheeks", "Cheeks"),
+             ("gun eye", "Gun Eye"), ("transparent", "Transparent"), ("see through", "See Through"), ("glow", "Glow"),
+             ("glow b", "Glow B"), ("screen", "Screen"), ("rim glow", "Rim Glow"), ("outline glow", "Glow Outline"),
+             ("electro", "Electro"), ("burn", "Burn"), ("ui", "UI"))
+AV_KEYS = tuple(k for k, l in AV_STAGES)
+AV_OUTLINE_KEYS = ("face", "dye", "gun eye", "transparent", "see through", "outline glow", "electro", "burn")
+AV_LEGACY = "ZZZ Avatar Standard"
+AV_BASE = "ZZZ Avatar"
+AV_OUTLINE = "ZZZ Avatar Outline"
+AV_ANCHOR = "ZZZ Shared"
+
+
+def avatar_name(stages, outline=False):
+    import hashlib
+    keys = [k for k in AV_KEYS if k in stages and (not outline or k in AV_OUTLINE_KEYS)]
+    name = (AV_OUTLINE if outline else AV_BASE) + "".join(" + " + l for k, l in AV_STAGES if k in keys)
+    if len(name) > 63:
+        name = name[:54] + " #" + hashlib.sha1(name.encode()).hexdigest()[:6]
+    return name, tuple(keys)
+
+
+def is_avatar_tree(tree):
+    return tree is not None and (tree.name == AV_LEGACY or bool(tree.get("zzz_avatar")))

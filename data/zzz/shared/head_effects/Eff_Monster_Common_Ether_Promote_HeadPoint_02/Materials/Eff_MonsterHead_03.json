@@ -1,0 +1,612 @@
+{
+  "m_Shader": {
+    "m_FileID": 1,
+    "m_PathID": 8418263600845193195,
+    "Name": "miHoYo/Character/NapAvatarStandardEnergyHead",
+    "IsNull": false
+  },
+  "m_ShaderKeywords": "_SECONDSTAGE_ON",
+  "m_ValidKeywords": [
+    "_SECONDSTAGE_ON"
+  ],
+  "m_SavedProperties": {
+    "m_TexEnvs": {
+      "_ColorMask": {
+        "m_Texture": {
+          "m_FileID": 2,
+          "m_PathID": 7064005568812128151,
+          "Name": "Eff_Mask_477",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 1,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Clamp",
+          "wrapV": "Clamp"
+        }
+      },
+      "_DTTex": {
+        "m_Texture": {
+          "m_FileID": 0,
+          "m_PathID": 0,
+          "Name": "",
+          "IsNull": true
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        }
+      },
+      "_Electric": {
+        "m_Texture": {
+          "m_FileID": 3,
+          "m_PathID": 8199836163723686912,
+          "Name": "Eff_Lightning_025",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_FireHitTex": {
+        "m_Texture": {
+          "m_FileID": 4,
+          "m_PathID": -2091922241745307806,
+          "Name": "Eff_Noise_058",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 256,
+          "height": 256,
+          "mipCount": 9,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_FireNoise": {
+        "m_Texture": {
+          "m_FileID": 5,
+          "m_PathID": 641931459959403554,
+          "Name": "Eff_Noise_077",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 256,
+          "height": 256,
+          "mipCount": 9,
+          "m_ColorSpace": 0,
+          "colorSpace": "Linear",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_FlowLight": {
+        "m_Texture": {
+          "m_FileID": 6,
+          "m_PathID": -461811627793701275,
+          "Name": "Eff_Noise_099_YZ_02",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 0.6
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 512,
+          "height": 512,
+          "mipCount": 1,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_FlowMap": {
+        "m_Texture": {
+          "m_FileID": 7,
+          "m_PathID": 4243938768970292006,
+          "Name": "Eff_Noise_103",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 2048,
+          "height": 2048,
+          "mipCount": 1,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_IceNormal": {
+        "m_Texture": {
+          "m_FileID": 8,
+          "m_PathID": -2529073131814172770,
+          "Name": "Eff_Normal_010",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 0,
+          "colorSpace": "Linear",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_LineMask": {
+        "m_Texture": {
+          "m_FileID": 9,
+          "m_PathID": -3955589371333891339,
+          "Name": "Eff_Noise_045",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_MainTex": {
+        "m_Texture": {
+          "m_FileID": 10,
+          "m_PathID": -9126474065071014068,
+          "Name": "Eff_Ice_011",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_RingTex": {
+        "m_Texture": {
+          "m_FileID": 11,
+          "m_PathID": -8311234795914214605,
+          "Name": "Eff_Flare_143",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 512,
+          "height": 512,
+          "mipCount": 1,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_texcoord": {
+        "m_Texture": {
+          "m_FileID": 0,
+          "m_PathID": 0,
+          "Name": "",
+          "IsNull": true
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        }
+      }
+    },
+    "m_Ints": null,
+    "m_Floats": {
+      "_AlphaCutoff": 0.0,
+      "_BlendMode": 0.0,
+      "_Cull": 0.0,
+      "_DTIntensity": 0.0,
+      "_DisableColorSaturation": 0.0,
+      "_Dist_Intensity_PostProcessing": 1.0,
+      "_Distortion": 0.0,
+      "_DitherAlpha": 1.0,
+      "_DitherAlpha2": 1.0,
+      "_Dither_Switch": 0.0,
+      "_DstFactor": 10.0,
+      "_DtUSpeed": 1.0,
+      "_DtUvMove": 0.0,
+      "_DtVSpeed": 1.0,
+      "_ElectricSpeed": 20.0,
+      "_Electric_Speed": 60.0,
+      "_FireSmoothstep": 0.891,
+      "_Fire_Speed": 30.0,
+      "_Float2": 0.8,
+      "_FlowSpeed": 0.5,
+      "_Flow_Speed": 0.12,
+      "_Fre_Normar_Scale": 0.126,
+      "_Fresnel_Intensity": 5.0,
+      "_Fresnel_Power": 2.35,
+      "_HalfResDstAlphaFactor": 0.0,
+      "_HalfResDstFactor": 5.0,
+      "_HalfResSrcAlphaFactor": 7.0,
+      "_HalfResSrcFactor": 1.0,
+      "_Ice_Speed": 0.0,
+      "_IgnoreTimeScale": 0.0,
+      "_LineMaskFlipSpeed": 50.0,
+      "_Normar_Scale": 0.354,
+      "_OpaquenessFadeByScript": 1.0,
+      "_OpendElectric": 0.0,
+      "_OpendElectric1": 0.0,
+      "_OpendElectric2": 0.0,
+      "_OpendElectric3": 0.0,
+      "_OpendFire": 0.0,
+      "_OpendFire1": 0.0,
+      "_OpendFire2": 0.0,
+      "_OpendFire3": 0.0,
+      "_OpendIce": 0.0,
+      "_OpendIce1": 0.0,
+      "_OpendIce2": 0.0,
+      "_OpendIce3": 0.0,
+      "_RingTex01Dis": -0.08,
+      "_RingTex02Dis": 0.05,
+      "_RingTex_Rot_01": -0.8,
+      "_RingTex_Rot_02": -0.3,
+      "_Ring_Scale": 0.85,
+      "_Saturation": 1.0,
+      "_Scale": 0.9,
+      "_Scale_UV": 1.2,
+      "_SecondStage": 1.0,
+      "_SeparateRGBIntensity": 0.0,
+      "_Size": 1.0,
+      "_SoftParticles": 0.0,
+      "_SoftParticlesFarFadeDistance": 1.0,
+      "_SoftParticlesNearFadeDistance": 0.0,
+      "_SoftParticlesRcpDistance": 1.0,
+      "_Speed": 60.0,
+      "_Sphere_Scale": 100.0,
+      "_SrcFactor": 1.0,
+      "_USE_UV4": 0.0,
+      "_ZOffset": 0.0,
+      "_ZTest": 4.0,
+      "_ZWrite": 1.0
+    },
+    "m_Colors": {
+      "_CharacterTempV0104": {
+        "r": 0.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_ElectricColor": {
+        "r": 1.0542616,
+        "g": 2.5520954,
+        "b": 15.964538,
+        "a": 0.0
+      },
+      "_ElectricFlip": {
+        "r": 3.0,
+        "g": 3.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_ElectricFresnelTiling": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_ElectricOutLineMinMax": {
+        "r": 2.36,
+        "g": 9.19,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_Electric_Incolor_01": {
+        "r": 4.7098246,
+        "g": 0.12329383,
+        "b": 1.2082796,
+        "a": 1.0
+      },
+      "_Electric_Incolor_02": {
+        "r": 0.0,
+        "g": 0.7512804,
+        "b": 3.776172,
+        "a": 0.0
+      },
+      "_EmissionColor": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "_FireColor": {
+        "r": 44.544952,
+        "g": 3.194459,
+        "b": 1.4197595,
+        "a": 0.0
+      },
+      "_FireFresnel_Tiling": {
+        "r": 1.0,
+        "g": 1.93,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_FireHitTexSpeed": {
+        "r": 0.0,
+        "g": -0.09,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_FireNoiseSpeed": {
+        "r": 0.0,
+        "g": -0.21,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_FireOutLineMinMax": {
+        "r": 2.4,
+        "g": 13.4,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_Fire_Incolor_01": {
+        "r": 14.807841,
+        "g": 1.2586662,
+        "b": 2.464617,
+        "a": 1.0
+      },
+      "_Fire_Incolor_02": {
+        "r": 0.0,
+        "g": 1.6014781,
+        "b": 7.8431363,
+        "a": 0.0
+      },
+      "_FlowStrength": {
+        "r": -0.85,
+        "g": 0.52,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_Flow_Color": {
+        "r": 0.5748096,
+        "g": 0.4479034,
+        "b": 1.425826,
+        "a": 0.0
+      },
+      "_FresnelColor": {
+        "r": 4.867144,
+        "g": 4.867144,
+        "b": 4.867144,
+        "a": 0.0
+      },
+      "_Fresnel_Color": {
+        "r": 3.5713778,
+        "g": 4.7431836,
+        "b": 6.6415095,
+        "a": 1.0
+      },
+      "_Fresnel_Tiling": {
+        "r": 1.0,
+        "g": 1.86,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_HitColor": {
+        "r": 57.833733,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_IceColor": {
+        "r": 0.2735849,
+        "g": 0.61632997,
+        "b": 1.0,
+        "a": 0.0
+      },
+      "_IceOutLineMinMax": {
+        "r": 3.3,
+        "g": 5.7,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_Ice_Incolor_01": {
+        "r": 9.835504,
+        "g": 0.0,
+        "b": 2.298513,
+        "a": 1.0
+      },
+      "_Ice_Incolor_02": {
+        "r": 0.0,
+        "g": 1.2862746,
+        "b": 7.5607843,
+        "a": 0.0
+      },
+      "_Incolor_01": {
+        "r": 7.4039216,
+        "g": 1.1294118,
+        "b": 2.6039217,
+        "a": 1.0
+      },
+      "_Incolor_02": {
+        "r": 2.9960785,
+        "g": 0.0,
+        "b": 0.7729208,
+        "a": 0.0
+      },
+      "_LineColor": {
+        "r": 0.0,
+        "g": 1.865712,
+        "b": 7.0603595,
+        "a": 0.0
+      },
+      "_LineMaskFlip_ColumsRows": {
+        "r": 8.0,
+        "g": 2.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_MainColor": {
+        "r": 0.6698113,
+        "g": 0.85160065,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "_RingTexColor_01": {
+        "r": 0.624,
+        "g": 3.0183036,
+        "b": 7.999999,
+        "a": 1.0
+      },
+      "_RingTexColor_02": {
+        "r": 4.4915423,
+        "g": 1.051021,
+        "b": 3.929825,
+        "a": 1.0
+      },
+      "_RingTexSpeed": {
+        "r": 0.3,
+        "g": 0.3,
+        "b": 0.05,
+        "a": 0.0
+      },
+      "_Scale_Point": {
+        "r": 0.5,
+        "g": 0.5,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_SphereMinMax": {
+        "r": 1.4064703,
+        "g": 5.0,
+        "b": 0.0,
+        "a": 0.0
+      }
+    }
+  },
+  "m_Name": "Eff_MonsterHead_03",
+  "Name": "Eff_MonsterHead_03"
+}

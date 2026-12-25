@@ -82,16 +82,7 @@ def install_zip(path, repo=None):
 
 
 def on_main(fn):
-    def tick():
-        wm = bpy.context.window_manager
-        win = wm.windows[0] if wm and wm.windows else None
-        if win is not None:
-            with bpy.context.temp_override(window=win):
-                fn()
-        else:
-            fn()
-        return None
-    bpy.app.timers.register(tick, first_interval=0.1)
+    net.call_main(fn)
 
 
 class Job:

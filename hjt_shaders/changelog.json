@@ -1,14 +1,47 @@
 {
   "entries": [
     {
-      "id": "2026-12-13-2",
-      "title": "Update 2026-12-13 (2)",
-      "date": "2026-12-13",
+      "id": "2026-12-13-3",
+      "title": "HJT Shaders 1.2",
+      "date": "2026-12-22",
       "fixed": [
-        "Rebuild no longer fails with a 'not found' error in new files. Shared shader parts that no model used yet were dropped when the file was saved and reopened.",
-        "Deleting a model and using Purge Unused Data now really removes its materials, outlines and textures. Before, they stayed hidden in the file. Press Rebuild on models imported before this update.",
-        "Files you share keep working: when a model's collection was deleted or emptied (for example after cutting a file down to one part), the add-on finds the model again when the file is opened or saved, and its effect controls work again.",
-        "Rebuild on a model whose game files aren't on your computer (for example in a file someone sent you) now keeps the shader saved in the file and reconnects its effect controls, instead of stopping or replacing the shader."
+        "The rows in the model list are now normal buttons, so they light up when you hover over them and show when you click them. Before, they stayed dark and you could not tell what the mouse was on.",
+        "The HJT Shaders title at the top of the panel is now centred under the logo, however wide the panel is. Before, it sat to one side.",
+        "Importing a model now hides the other models right away, before the import starts, instead of only after it finished.",
+        "Characters no longer turn black when the lighting collection gets switched off, for example by Ctrl+clicking another collection in the Outliner. While a character is shown, its game's lighting collection now switches itself back on.",
+        "Effects you turned off with the eye button in the Effects list now stay off after pressing Rebuild. Before, Rebuild switched them back on while the list still showed them as off.",
+        "Blender no longer lags while the add-on panel shows a model with effects. The panel kept redrawing itself in a loop and used a whole CPU core even when you did nothing.",
+        "The Character LUT grade and Bloom + tonemap sections are now built the same way for every game, so they look and work alike everywhere. They look and behave just as before.",
+        "Picking a model folder with the folder button now always works. Before, after one model had been picked, choosing the next model's folder could add the old folder's name to the end of the path and fail with \"Pick a model folder\".",
+        "The Settings panel no longer shows a \"Draw error\" before your first model is set up. Before, the Light, LUT grade and Bloom sections were missing until a model was imported.",
+        "Blender no longer risks crashing while game data, an add-on update or HJT FBX+ is downloading.",
+        "The Character Report no longer lists the game's own shared textures as missing, and no longer takes very long on some models.",
+        "Force Rebuild now shows the real error when something goes wrong. Before, it could quietly do a normal rebuild instead.",
+        "Long animations with a keyframed effect speed no longer get slower to play the further you are in the timeline.",
+        "A game data download that stops halfway no longer leaves broken leftover files behind.",
+        "The live effect sliders (speed, direction, pattern size, brightness, tint and outline colour) now always change the model straight away. Before, a change could stay invisible until something else made Blender refresh the model, also right after opening a file.",
+        "The red Missing game data box no longer shows in a file someone sent you. It was an old result from the sender's computer, and without the game files the add-on can't check it.",
+        "Purge now also removes the outlines and textures that older versions left behind for models you had already deleted. In an older file, press Rebuild on any model once before you purge.",
+        "Set up Model: if the shader step fails after an import, a message now tells you."
+      ],
+      "new": [
+        "The Effects section now lists every material of the model that has effects, with the effects it uses. Click one to open the Material Preview editor on it and change its colours, strengths, speeds and sizes for your own look.",
+        "Every material in the Effects list now has an eye button to turn its effects off and on, and All on / All off buttons switch the whole model at once. Effects that are separate parts of the model, like a glowing veil, are hidden while off. Long lists get a search box.",
+        "If a model's export is missing a material or texture its materials need, a red Missing game data box under the model list now says which ones, so you know to export it again instead of wondering why an effect looks plain. The Character Report lists them too, at the top as warnings. Parts of a model that came without any material are listed there as well.",
+        "Pick the model to work on by clicking its collection in the Outliner: the add-on panel switches to it straight away. Clicking a model in the add-on's list selects its collection in the Outliner too, so both always match. If no model collection is selected, the model of the selected object is used. Every control now works on all parts inside the model's collection, also parts in sub-collections and hidden parts.",
+        "Renaming a model's collection now renames everything the add-on made for it too (its list entry, head helper, own lights and masks), so the model keeps working under its new name. Duplicating a collection leaves the original's names alone.",
+        "Rigging a model, or moving its parts into another collection, no longer loses it: the add-on follows the parts to their new collection, which becomes the model (with its name, forms, effects and settings). Bone shapes from the rig are left alone.",
+        "The Settings panel is tidier: under the model list, tabs (Look, Light, Face, FX, Post) show one group of settings at a time instead of one long list. Shader features are sorted into small boxes (Surface, Shadow, Edges, Glow), and the outline settings have their own box.",
+        "Each model in the model list now has its own report button, so you can make a character report for any model with one click.",
+        "The sidebar tab is now called HJT_Studios. Two buttons at the top switch between HJT_Shaders (the shaders) and HJT_Import (the HJT FBX+ importer), so both tools sit in one tab. The GitHub and What's New buttons and the version under the logo follow the tool you are looking at.",
+        "HJT FBX+, the importer this add-on needs, is now installed automatically the first time Blender starts with HJT Shaders, when online access is on. If it is installed but turned off, the HJT_Import tab and the warning at the top have a button to turn it on, instead of offering to install it again.",
+        "The effect settings window is easier to read: in each effect, the sliders come first in pairs, then the colours and X / Y values in one lined-up column, then the on/off switches as buttons.",
+        "Model parts that only had Blender's copy numbers (like Body.011) now also get clear names on Rebuild, and their outline copies are renamed with them.",
+        "Each model's Outlines and Lights collections now always show below its armature and parts in the Outliner after a Rebuild.",
+        "Press Rebuild on models you already imported to get these changes.",
+        "What's New has a tab for the add-on and one for each game, so you can read the changes of the game you work on. It opens on the game picked in Character Setup.",
+        "Set up Model: asks for the model folder when none is set, looks in its sub folders, and lets you choose when it finds several models.",
+        "Character Report: starts with a summary (form, expression, status, lights, rig) and says what each part is and why it is hidden."
       ]
     }
   ]

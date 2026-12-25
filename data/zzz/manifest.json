@@ -16,6 +16,10 @@
    "sha256": "db91f330f6a74dd90c9b8afddc4428ceac553189c61a22ad79fa827ce3ee5f61",
    "size": 1466
   },
+  "characters/AriaIdol/signature_weapon.json": {
+   "sha256": "c8c9a30b83e46d0ce556243739303404b68dfc9c8541825ff01b842563e27819",
+   "size": 4146
+  },
   "characters/Astra/signature_weapon.json": {
    "sha256": "51db1e40694b55d23fdd70233b5a5bd6bc98662a6a721669b49d7602c6eb66f8",
    "size": 2105
@@ -40,6 +44,10 @@
    "sha256": "8462b654e11787f1910222b190c146ca416c22defd3ccb078f40a4d77eab638a",
    "size": 827
   },
+  "characters/Brujas/signature_weapon.json": {
+   "sha256": "6cd1df630634ad9b52454c79b24523a7faa7eb1b27d66451376f14e828160161",
+   "size": 2143
+  },
   "characters/Burnice/signature_weapon.json": {
    "sha256": "ad993b346a4cd37773fee886a1cb7091dad04102cdaace2ac387d93c4849527f",
    "size": 2907
@@ -47,6 +55,10 @@
   "characters/Caesar/signature_weapon.json": {
    "sha256": "aebda13de666c46dc8b4318ad7dd1411fa0f174df8b613ea8db7fddf550d9e01",
    "size": 888
+  },
+  "characters/Cissia/signature_weapon.json": {
+   "sha256": "aa63a7cbced04e2d8e037b161ca534592e536b6bd5212d32942b4b9baf2af407",
+   "size": 2754
   },
   "characters/Clara/signature_weapon.json": {
    "sha256": "f6c0f46cb642fe993ef758cbbf232cc9d2afc2e9869682328147e6dc24f02eb7",
@@ -95,6 +107,10 @@
   "characters/Longinus/signature_weapon.json": {
    "sha256": "5b273aba2ae6fc08bb76609c5fb40fbadb905ad789416dbb69fe24ee0b13f6a0",
    "size": 897
+  },
+  "characters/Lucia/signature_weapon.json": {
+   "sha256": "128b128e83f56c208cc26a766d54c0e3cefd01aafb573c8dc66da3151a3ee36b",
+   "size": 2019
   },
   "characters/Lucy/signature_weapon.json": {
    "sha256": "181ed6dc3746799278532d9a74d658c0cd775ccb206c647854288f6cd3ca6a26",
@@ -160,6 +176,10 @@
    "sha256": "88a35b85db7d3992e5afafe522ef62ce44e16161cafd9a9b1db85bc9412bae69",
    "size": 2795
   },
+  "characters/Seed/signature_weapon.json": {
+   "sha256": "1c10de764772bafe352e750e2890864a075d457e971cbd4c746bb9589876f1c0",
+   "size": 2141
+  },
   "characters/Seth/signature_weapon.json": {
    "sha256": "02ccf5a6b67e649ca76b264c5334f82347d017b23c9ca02528b1964dcfa4572d",
    "size": 857
@@ -212,9 +232,21 @@
    "sha256": "21113ccbff4dd5768adcdecc2bf49d895c69ca7d5620ca97a86854ad33de8994",
    "size": 845
   },
+  "characters/YiXuan/signature_weapon.json": {
+   "sha256": "afc0a8612a6708bdb3de98defb08de10db8440464e1e981c9b6223b42dde25bc",
+   "size": 2615
+  },
+  "characters/Yidhari/signature_weapon.json": {
+   "sha256": "600addf6e2e0f8748b96c6366928acd0b9e2669ae7fc659d28da847248a6ea35",
+   "size": 2834
+  },
   "characters/Yuzuha/signature_weapon.json": {
    "sha256": "33968d30e304305de943e389509ab74c80e7af86123a828d72b3fe7bb1086cd3",
    "size": 4650
+  },
+  "characters/Zhenzhen/signature_weapon.json": {
+   "sha256": "7fc33adddfa6289d3480fe666c1cf900a6601ed1a9c1dae3610236d9047c852c",
+   "size": 8906
   },
   "characters/ZhuYuan/signature_weapon.json": {
    "sha256": "21ee56089fd84c70c99e5cbf36f0f438846b52ae69a45cd14bcacd2d19d6e59d",
@@ -501,8 +533,76 @@
    "size": 412978
   },
   "playables.json": {
-   "sha256": "540499825d13ba7b6b129e61c0b3c9bb69808f354e62642232cb8c86714f43c4",
-   "size": 18916
+   "sha256": "4569b113e960c8925014d423a2f916b0c3f6d76bf83542a50f15c5f6617f1eba",
+   "size": 20351
+  },
+  "runtime/Eff_Materials_XCK_GUIDb22a1ee6eef90b84ca6ce6358e943a6f.json": {
+   "sha256": "d9182361472bffc926f6e51387b24dfd6d7c63032be10705c46fbcc07d93d819",
+   "size": 35301
+  },
+  "runtime/MAT_Monster_ClaymoreGrey_RuntimeCsVR.json": {
+   "sha256": "f6b2b839fff9896a18eb9cdeb1588c50dcfe8c8c404b4cda8923956e49c1d6ee",
+   "size": 35908
+  },
+  "runtime/MAT_Monster_FrenziedManiacPro_RuntimeCs.json": {
+   "sha256": "573fba8b831edde4593aa8cf908598d33e60fa7a8a0ce4288248a7ce5c11b749",
+   "size": 35828
+  },
+  "runtime/MAT_Monster_FrenziedManiacPro_RuntimeCsGlitch.json": {
+   "sha256": "7c3b0f6d34f1676a457ccd68cd95eb06726dca160f627f9a8c2ba4c77582b3d0",
+   "size": 33515
+  },
+  "runtime/MAT_Monster_FrenziedManiacPro_RuntimeCsGlitch_02.json": {
+   "sha256": "c8589a6b0b62d24b42060779b70a5d716ee1370a6fb5b9b1d29a086065f852cd",
+   "size": 35828
+  },
+  "runtime/MAT_Monster_FrenziedManiacPro_RuntimeCsGlitch_03.json": {
+   "sha256": "c366dc29a7ab42c6a8ca6a453381eac4d5ac4412849df1f027c114673e1bb173",
+   "size": 33595
+  },
+  "runtime/MAT_Monster_Geppetto_Body_01_RuntimeCs.json": {
+   "sha256": "48bc8a53294787b6b938c6116b0539caa92030bf9ee1e6f397e9ecf65f9f7428",
+   "size": 37219
+  },
+  "runtime/MAT_Monster_Geppetto_Body_02_RuntimeCs.json": {
+   "sha256": "4095abb49733c85ed4ad0d9a29a2c9926de5547f702ab52849201dece096d72f",
+   "size": 37328
+  },
+  "runtime/MAT_Monster_Geppetto_Body_03_RuntimeCs.json": {
+   "sha256": "0ce369d585cc710d2bf3ec06dd03bf1799ddfec6470a3ae528d87f9e797c9cd1",
+   "size": 36854
+  },
+  "runtime/MAT_Monster_StrikeJaegerPro_RuntimeCsVR.json": {
+   "sha256": "7052873020ad1617805fb759d9e1747df2852fc0f1ab39067f86564ac207df5b",
+   "size": 34360
+  },
+  "runtime/MAT_Monster_StrikeJaegerPro_RuntimeCsVR_02.json": {
+   "sha256": "c293e0329995c8d3cdafe0cb7c26d7085b8562c3b27073680a76d430f97214db",
+   "size": 33947
+  },
+  "runtime/MAT_Monster_WickedWrathPro_RuntimeCsGlitch_01.json": {
+   "sha256": "f5fe37aeefa3b0a79244ce6fbd33060451115f35904b471e2ce93c0147f8384f",
+   "size": 36965
+  },
+  "runtime/MAT_Monster_WickedWrathPro_RuntimeCsGlitch_02.json": {
+   "sha256": "a11258583e8078243dc80b8ea96ce0d1a75d7b8e69fe5098428421e5677e7141",
+   "size": 34704
+  },
+  "runtime/MAT_ViciousStrikerPro_RuntimeCsGlitch_01.json": {
+   "sha256": "3dd30c4e2a847ee99569f9d5301637a10986869d02ed115eae5e06bdd766ed6c",
+   "size": 35816
+  },
+  "runtime/MAT_ViciousStrikerPro_RuntimeCsGlitch_02.json": {
+   "sha256": "cd3e48525524ec293296c100d8a2f8703cc7a73f71e561014aa698eac0b086a8",
+   "size": 33547
+  },
+  "runtime/Mat_LAAndroid_RuntimeCsVR.json": {
+   "sha256": "34efcacd646f1af93733dd65cd1fb8a961bf838931f66cdb3a074ce076eb17f4",
+   "size": 35981
+  },
+  "runtime/index.json": {
+   "sha256": "bbf215091b92daf7417a284295c6f72e39f494584cf48faf3bcaa367ce2e713d",
+   "size": 2061
   },
   "shared/Eff_Mask_1452.png": {
    "sha256": "9405d71bf789723990b9a50bbbe5d5ccab98aba63db3055c4c907034b1fcda24",
@@ -1244,13 +1344,29 @@
    "sha256": "a3f85c32ef08d41c0868f756669dd04d9a1afd2a181b003c43d8541211b01c73",
    "size": 69219
   },
+  "shared/effects/Eff_Distortion_023.png": {
+   "sha256": "81af5e0d5f6b0702bd2040d9586f94dec6ccb8940169a6e88085b56a49dd5abc",
+   "size": 1550
+  },
   "shared/effects/Eff_Fire_039.png": {
    "sha256": "891ea7658a461a9064c42b58da5d1023a494a7f03655b1588634725466a24874",
    "size": 1504814
   },
+  "shared/effects/Eff_Flare_016.png": {
+   "sha256": "2123299d845938107a28ef63d951ee36efd204a01c128f292373e01485efdc20",
+   "size": 11198
+  },
+  "shared/effects/Eff_Flare_143.png": {
+   "sha256": "91c7f2fb0592b964532fb6626634440573a15fc315aa43d2198d0e30ad81934f",
+   "size": 57386
+  },
   "shared/effects/Eff_Ice_011.png": {
    "sha256": "9f2ce1b8e38266cd4dc7f782cb6ee9a29783fccede8ee7fb7aa05d4b9f9b9042",
    "size": 578656
+  },
+  "shared/effects/Eff_Lightning_025.png": {
+   "sha256": "d157d9aecd68db11d5b268fb63ea9dc54c7b875898f061dd386f08f8fab8c9fb",
+   "size": 325678
   },
   "shared/effects/Eff_Mask_001_LD_05.png": {
    "sha256": "a2afdb763c7abbe16fa40628d5141450f1ecae7e0d2a47a5e35caedeb293ed81",
@@ -1476,6 +1592,10 @@
    "sha256": "b7017a21c04fb98710b330e23018622ff161f8f6e4ba296ea341c4ef88814694",
    "size": 753
   },
+  "shared/effects/Eff_Mask_032_AQ_01.png": {
+   "sha256": "b1f94823506c4f4e3b6d897d9002d6d2e5c70c47220856bae31439c551a5ae00",
+   "size": 792
+  },
   "shared/effects/Eff_Mask_032_LWJ_01.png": {
    "sha256": "aee54f1d6093692ad5de17e7a8dc56cd6db80e15a82cdf52d929697dfef2a7dd",
    "size": 789
@@ -1520,6 +1640,18 @@
    "sha256": "2a27e0c6147d597477a1a1d3e7b7a1d8fa3bda02515a7116b36587954bfc6997",
    "size": 2612
   },
+  "shared/effects/Eff_Mask_039.png": {
+   "sha256": "7468a2bc28ad36d4125f7300566ccdea1cb78f923ed9baa7036233c6630d02f0",
+   "size": 815
+  },
+  "shared/effects/Eff_Mask_039_YZ_01.png": {
+   "sha256": "33f40cc9062dc2e2b5e7253aa6de780ef217969cce0911ed68aaa30d20d2ed81",
+   "size": 883
+  },
+  "shared/effects/Eff_Mask_040.png": {
+   "sha256": "5df3bee9bcf69eaa5b6cbd7a697871fd07217f38fa9b7fb7308ddae7feb7e581",
+   "size": 842
+  },
   "shared/effects/Eff_Mask_084_LYX_02.png": {
    "sha256": "c7ff20ac19f35b02158f86a8b3e6739506f1698c45e86c8bfd239e38602cdba1",
    "size": 22265
@@ -1556,9 +1688,73 @@
    "sha256": "1bad99384b4d595f96bf03548a5dd1aee432250e6c7ed6dc549b75f429004e43",
    "size": 3748
   },
+  "shared/effects/Eff_Mask_1146.png": {
+   "sha256": "90a017320a93982f5999b23d9e527c32851c3503b54694ee0856294ddec1fdaa",
+   "size": 422976
+  },
+  "shared/effects/Eff_Mask_1150.png": {
+   "sha256": "e3950486694cf29ff41d15188536242e966fd88cfcce7f1bf8ff35fb6742a071",
+   "size": 134880
+  },
+  "shared/effects/Eff_Mask_1181.png": {
+   "sha256": "ba5fb354eb9919ef20d1531c233d09386d4d3fb4591b57ab59d35802b40508aa",
+   "size": 92107
+  },
   "shared/effects/Eff_Mask_120.png": {
    "sha256": "25900530780a3e19b788ee17e17c29d13567704152bf2843e0efb84a2972390e",
    "size": 126600
+  },
+  "shared/effects/Eff_Mask_1227.png": {
+   "sha256": "4a3460ef0105f8596b0caebbd73875f57ec4eb058580e04bdde80d4f8e071e27",
+   "size": 23576
+  },
+  "shared/effects/Eff_Mask_1228.png": {
+   "sha256": "64bfe3ebfdeb6df37ceb6678692f46cb34354efd243d23aeea36629dfd3a3b9f",
+   "size": 334570
+  },
+  "shared/effects/Eff_Mask_1229.png": {
+   "sha256": "7aa96a2313ef23d0351bd96b286a1aae0bd7aa5f2eeabc2cdb5d014e39706f06",
+   "size": 16982
+  },
+  "shared/effects/Eff_Mask_1231.png": {
+   "sha256": "86e53374ef722f45a9f8cf1f2f0f9691db90ecb6fe18c24141d87a2e412e2573",
+   "size": 10433
+  },
+  "shared/effects/Eff_Mask_1232.png": {
+   "sha256": "efe3edc32699ca6184a1da814fa632f4ede30e9db163285b9a10dde98e382d4b",
+   "size": 255350
+  },
+  "shared/effects/Eff_Mask_1297.png": {
+   "sha256": "027acd26bb5f0aaf4054981b1f2a51ba09917bfa9b3f5d3392bbfb1db998d396",
+   "size": 25054
+  },
+  "shared/effects/Eff_Mask_1298.png": {
+   "sha256": "88d2cacc497852157d16232c44e71aa2747b1e1e9dd7640ed98c05d7a4b8a204",
+   "size": 890869
+  },
+  "shared/effects/Eff_Mask_1299.png": {
+   "sha256": "f991c7c480cc17a0e3aedec5d05e83c09980dc20e5bc04310c3188f3ba7d4e90",
+   "size": 92766
+  },
+  "shared/effects/Eff_Mask_1300.png": {
+   "sha256": "eee8d2b1adda1121ab836d8e14cb7eb215e5610dd03d8329a782eabfc84e4b83",
+   "size": 174415
+  },
+  "shared/effects/Eff_Mask_1303.png": {
+   "sha256": "6fedc9d16eab72635259d355b1e0d11f7c42b5cc88a69ca6d1ede301d73ed592",
+   "size": 125360
+  },
+  "shared/effects/Eff_Mask_1304.png": {
+   "sha256": "a745e3c71d5963f60073e475fe17b32f0b93b99172dc83493df85f66a68d71c1",
+   "size": 98322
+  },
+  "shared/effects/Eff_Mask_1306.png": {
+   "sha256": "b1be8c2a7c5b1360784225620cfe3ae34a1a982e22661031204739a00db17ff0",
+   "size": 12868
+  },
+  "shared/effects/Eff_Mask_1312.png": {
+   "sha256": "838510bef9e204e237c5bc88a62622c255d98b153c36f07e052e4f63f0eac293",
+   "size": 15408
   },
   "shared/effects/Eff_Mask_1313.png": {
    "sha256": "cd722a4537747f2f9d8ca0c5cdfefd05db4f58917928cc5e035a66c27824e752",
@@ -1567,6 +1763,10 @@
   "shared/effects/Eff_Mask_1314.png": {
    "sha256": "9126fe31dd25484bae59e57d25855a104c7d09820c2ba143409ee4c8a50a08f3",
    "size": 201611
+  },
+  "shared/effects/Eff_Mask_1400.png": {
+   "sha256": "6468f8939770ef997f87554412feb080c58d7ebab280793749ea82a5dc0f20ac",
+   "size": 111877
   },
   "shared/effects/Eff_Mask_146_LWJ_04.png": {
    "sha256": "da7fbc7e25ca5529c630b9cdb81a4da3733f255e420c8b9cdd41135cbf0065f2",
@@ -1628,6 +1828,14 @@
    "sha256": "edd3afe5f71159f5732004742f1cfe2cf552da90d1fb158290ee1c4d50057d09",
    "size": 19724
   },
+  "shared/effects/Eff_Mask_1601.png": {
+   "sha256": "a7ce821c1a5f81b14b2a6901dacd0e5fe16357fd214039237001e905200314b9",
+   "size": 37597
+  },
+  "shared/effects/Eff_Mask_1607.png": {
+   "sha256": "d09f4813f06d22f5edb62e60e9daaed68b2cc3b015f12a745096b39c35c0c0ed",
+   "size": 103633
+  },
   "shared/effects/Eff_Mask_1620.png": {
    "sha256": "8a1863e9f072d8565660645ac39da2604b4a3b9c20cbc0db50c46a13ecb79b22",
    "size": 371006
@@ -1648,9 +1856,49 @@
    "sha256": "0bd1adcc1ce33ac4565769407c377dc8e4f62dc06d70cc8813fcc07db4488a13",
    "size": 255003
   },
+  "shared/effects/Eff_Mask_1688.png": {
+   "sha256": "fa9beb8e9f3f2bcc34d562e4b82c4fd1360486df0578cd71f4f1bd762f06da60",
+   "size": 41653
+  },
   "shared/effects/Eff_Mask_2003.png": {
    "sha256": "8774c90b2791ec3bb64c965c62f6fb3eac4fb7b441d812d7904597a70fc51387",
    "size": 795909
+  },
+  "shared/effects/Eff_Mask_2011.png": {
+   "sha256": "1cc602bb95d9f9a527fbd8b18ea489b11f85298c28d99820922b812e78cccff8",
+   "size": 53128
+  },
+  "shared/effects/Eff_Mask_2012.png": {
+   "sha256": "e9f0dedcdc43a4828d14999c52af78057dd71c595b778c253dd1ec186511e49d",
+   "size": 81666
+  },
+  "shared/effects/Eff_Mask_2013.png": {
+   "sha256": "7cd27d81acca1885aa735aea3698cf531d92c1d494f65609dc7382c1dd52cd37",
+   "size": 177641
+  },
+  "shared/effects/Eff_Mask_2014.png": {
+   "sha256": "ad5a2f4683e065639d8cdf3e567be2b39b8764a4e3f6a347ababc449518adc9e",
+   "size": 47207
+  },
+  "shared/effects/Eff_Mask_2027.png": {
+   "sha256": "e56201f9f3b1d6aab31438bcbed61b37bb329cfe1d0a8b9583a4b09f2062ec18",
+   "size": 93470
+  },
+  "shared/effects/Eff_Mask_2028.png": {
+   "sha256": "06498b88f0c70e95ab2a048d0d85c23a06c3780a7b8e772fbbb4f0b2d085ac03",
+   "size": 149990
+  },
+  "shared/effects/Eff_Mask_2041.png": {
+   "sha256": "55d2982950478cc79ad926c236f8fabcf4b4ca99ce27c8ef88d803ea46187367",
+   "size": 230816
+  },
+  "shared/effects/Eff_Mask_2042.png": {
+   "sha256": "48e5b8e249d01cf4ad7c797f239e1982c724cc2129297df34c9ede251c12f95b",
+   "size": 49483
+  },
+  "shared/effects/Eff_Mask_2043.png": {
+   "sha256": "9ef948445ea7e4b9bd5c80977be4e0e4a50e03e5d3755c18095e7c56da3d78e1",
+   "size": 151551
   },
   "shared/effects/Eff_Mask_2044_YC_07.png": {
    "sha256": "28bfcbfade00ca6a94e0ea11aeecbe390569de5f80a8b5253a42de9d3f9881ab",
@@ -1724,6 +1972,22 @@
    "sha256": "f58b7bd8c176522e0632674cc3206ea9b0f74c54ddb878fbbb2496e147b1915e",
    "size": 58513
   },
+  "shared/effects/Eff_Mask_304_YK_01.png": {
+   "sha256": "00cf438f0a529e50fa0c452b5ee2b1fb56d2b849a2fb4de97862026808693277",
+   "size": 47890
+  },
+  "shared/effects/Eff_Mask_362.png": {
+   "sha256": "2d96713deefe39f8487cc937c859b7b6fd3728703f63bd16f80b24fd79abaf95",
+   "size": 4572
+  },
+  "shared/effects/Eff_Mask_363.png": {
+   "sha256": "3b7344b1c689024cabf9a9c275f64c0dbe94e8b1174da8a708fd942afb929233",
+   "size": 45626
+  },
+  "shared/effects/Eff_Mask_477.png": {
+   "sha256": "ab7137785ed177dd607025029d7acb92be15b75dd8f1ef4a6a2b2aae7b3b2d54",
+   "size": 5787
+  },
   "shared/effects/Eff_Mask_529.png": {
    "sha256": "2b4647329dbd4815b9bfb57a39efecd1dfde2534517e3ce163ca43b94ba384d1",
    "size": 19067
@@ -1776,6 +2040,10 @@
    "sha256": "b3664dc39012640c102da85104614c1b04a2f57723606f17a2ae0bdc7fb93832",
    "size": 135638
   },
+  "shared/effects/Eff_Mask_578.png": {
+   "sha256": "a5701036b223c80afe2762d997cef6ca381abdb689229ea674d2127b67ba760c",
+   "size": 36433
+  },
   "shared/effects/Eff_Mask_663.png": {
    "sha256": "f99029515a827613a50ce753b257f06fcb289b5d058b37681d9aceea2da4b7c3",
    "size": 61756
@@ -1804,9 +2072,29 @@
    "sha256": "3d8cf757e0b6a6f924df72fcbd7262c5e472f71a031c070d5120dabbc799356e",
    "size": 377457
   },
+  "shared/effects/Eff_Noise_002.png": {
+   "sha256": "601cad1bacabd4bc27653515610ed6a1a64b8bcaa82528c65c1e6f65b16dd1a5",
+   "size": 78498
+  },
+  "shared/effects/Eff_Noise_016.png": {
+   "sha256": "ad7cc1a8a6d34f271c5e58e3b5741bc007d433f2e87855fed6d74c9e4f9eb59d",
+   "size": 101207
+  },
+  "shared/effects/Eff_Noise_018.png": {
+   "sha256": "c312b6b172c26cdc87c6bb0f8862bd7492fb633aca610981a9858ab797653064",
+   "size": 117845
+  },
+  "shared/effects/Eff_Noise_018_LC_01.png": {
+   "sha256": "a3027e8099c4fe8a35d2a571aade257e8a5845f8261051a8c4cdc62e73434659",
+   "size": 106211
+  },
   "shared/effects/Eff_Noise_018_LYX_04.png": {
    "sha256": "2f30d4f9aac2e3d3589f1d5491390c9459bccffb4cc00119891e57b6d45184a8",
    "size": 76780
+  },
+  "shared/effects/Eff_Noise_018_YC_01.png": {
+   "sha256": "aefffc154a3528f18445bdcc2246cd93209eac4f841ae9a3e1f60a15a1cd5bbc",
+   "size": 89562
   },
   "shared/effects/Eff_Noise_019.png": {
    "sha256": "267f24768f0a69180d59857ed780ee827e4c8a13a652f3bb4ac8ea51a2f98bb9",
@@ -1816,13 +2104,33 @@
    "sha256": "623fac57af77890091490eff3169c62ef8af95eed93a592864f3b211c3711ebb",
    "size": 167319
   },
+  "shared/effects/Eff_Noise_026.png": {
+   "sha256": "9eee595025f7d6bc356031393df0d7370fcda5b438e4d953dcb10817fdf119fd",
+   "size": 41498
+  },
   "shared/effects/Eff_Noise_028.png": {
    "sha256": "c2af0758e5143628893e8968ebc3c9ee292ebc102ea65f4f4d9a86367681d872",
    "size": 35850
   },
+  "shared/effects/Eff_Noise_031_LKJ_01.png": {
+   "sha256": "95f94fad09546ad9c868832d57e974a0e7619433557118c397bc229fd6e52c89",
+   "size": 41549
+  },
   "shared/effects/Eff_Noise_033.png": {
    "sha256": "2577e5e495b6628be8d2d9034a4b95d5bcbb5d5bfdc1e75be182f733d9411291",
    "size": 95344
+  },
+  "shared/effects/Eff_Noise_042.png": {
+   "sha256": "b54193fc19cc115cd380355797e0ec322599c466d19ff9062d78111da808ea0b",
+   "size": 60722
+  },
+  "shared/effects/Eff_Noise_045.png": {
+   "sha256": "68793145d7c0ab88ab5140785684c543e09435f3b2e3b7ec70bbc02cfe7b77e0",
+   "size": 224940
+  },
+  "shared/effects/Eff_Noise_058.png": {
+   "sha256": "0e7bf94a0ae0f77a91251a7f5744d01e7f63fb81fdeb95cf4de2cce5fd6b027b",
+   "size": 21737
   },
   "shared/effects/Eff_Noise_058_AQ_01.png": {
    "sha256": "7d216279df36e6dfa6e6381fb4ac50143187045001c63d2fe6c236c5dbf62b74",
@@ -1831,6 +2139,10 @@
   "shared/effects/Eff_Noise_060.png": {
    "sha256": "96e8b63db2749a465feacd814e2fefbcee153ab9d517cab88b9fafabcdf14602",
    "size": 92898
+  },
+  "shared/effects/Eff_Noise_077.png": {
+   "sha256": "ab8204434e13bb86a3e7fb295b705ef36c86cc62c7990c39d6b426b231adf823",
+   "size": 67246
   },
   "shared/effects/Eff_Noise_079.png": {
    "sha256": "2e11268c431b9a962263f0c44d65acd5e791e112f5504b58898f4b659f634d76",
@@ -1848,6 +2160,10 @@
    "sha256": "dc43bca6ba72e76504e8d0dd49f29f20f6f800af04f25930c3aa4d848a712dcc",
    "size": 86378
   },
+  "shared/effects/Eff_Noise_098_YK_01.png": {
+   "sha256": "7c846bb583f8178db1ef12ccd26c626959700b5e218d7dfcb8704affd5a2c891",
+   "size": 93737
+  },
   "shared/effects/Eff_Noise_099.png": {
    "sha256": "975fc9f28df523b7805bb74b20ff65d7a74bb8bed9442f95919579f4c361924a",
    "size": 76218
@@ -1860,9 +2176,21 @@
    "sha256": "73aea68c7f9e40b3c32ddbca6ffdf84ba87760f3ead82458ee3f0bcb4eb58e22",
    "size": 92605
   },
+  "shared/effects/Eff_Noise_099_XCK_01.png": {
+   "sha256": "be316ee8ca484f6aa37cda732726977fc8261970671cca3a90c8932fa74e9d3f",
+   "size": 385043
+  },
   "shared/effects/Eff_Noise_099_YZ_01.png": {
    "sha256": "734fbe1d37fc25783cc6d90803bdd22c47fa54675b0edafe67fe610681418c11",
    "size": 394290
+  },
+  "shared/effects/Eff_Noise_099_YZ_02.png": {
+   "sha256": "7d8cc4128979ca5feee893dbd7a05a560d152c2eab60fcb8434b4cefbbc7ceb7",
+   "size": 372552
+  },
+  "shared/effects/Eff_Noise_103.png": {
+   "sha256": "23c649f4080fc3e1fc3a17b6ab9039672dc9f44497e5a21912cd72e882518915",
+   "size": 2559236
   },
   "shared/effects/Eff_Noise_105_LB_01.png": {
    "sha256": "5e7ca8e0d620c754636ab129329f7d46f867b1637e6359fb8a24748b1ef43444",
@@ -1876,17 +2204,149 @@
    "sha256": "15bb9e8d03729d403e8ea3141ceb3f49ac9b9c1133cb9faf8a3ea61df5025121",
    "size": 33552
   },
+  "shared/effects/Eff_Noise_124.png": {
+   "sha256": "eb578cb3261a2a257fd3bb8ded414f366349380647c0d448a0c4d5165fa53ffa",
+   "size": 125313
+  },
+  "shared/effects/Eff_Noise_141.png": {
+   "sha256": "cf626d1cebb3efdc36abe00626400fc9c098a9c47d3e7cc6b305ca22d2e2f6ce",
+   "size": 815473
+  },
   "shared/effects/Eff_Noise_193.png": {
    "sha256": "c363a6276c305f51b38f775a2cac262ba8a87f5f41cab074993772c15bb37d26",
    "size": 201273
+  },
+  "shared/effects/Eff_Noise_208.png": {
+   "sha256": "c48a73b52d748ffce6df46e33aeb037d212c7568b1043bdfa1772fef227a0f3e",
+   "size": 128920
+  },
+  "shared/effects/Eff_Noise_228.png": {
+   "sha256": "d46bd6ec8c99ef67101905bf3df417fce4fd18840ea3f4b34b88d3b16b35f179",
+   "size": 228430
   },
   "shared/effects/Eff_Noise_236_LYF_01.png": {
    "sha256": "dcadc0d1d53e44456dded73c4b812d25b4b78bb366a5c1f760273fedbc64752f",
    "size": 597960
   },
+  "shared/effects/Eff_Noise_243_YZ_01.png": {
+   "sha256": "82d67cbf243c4261c9e5f17a1ea83ba7c589bbc2c8ea0c19e4025daf48454a41",
+   "size": 309788
+  },
+  "shared/effects/Eff_Normal_002.png": {
+   "sha256": "b7f6f5939b0be05db233900071ee09ee4cfd0da9fdd202ddeb7289158fca0f78",
+   "size": 202717
+  },
   "shared/effects/Eff_Normal_010.png": {
    "sha256": "0ac9cb8148f39c30022b2702c3705a2216bd2c249187526d7d60590b707a3e51",
    "size": 1855943
+  },
+  "shared/effects/Eff_Others_007.png": {
+   "sha256": "04f4bcf7dfac9adf607b256da8c94351574741239a72c83c049794cfea62288f",
+   "size": 307731
+  },
+  "shared/effects/Eff_ZY_015.png": {
+   "sha256": "48e16579b4c3a706da6b625880c4d1aeda8c79599d7d10f97c2c0bb2805bc7b6",
+   "size": 54580
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Demote_HeadPoint_01/Eff_Monster_Common_Ether_Demote_HeadPoint_01.fbx": {
+   "sha256": "4558ad6e10ad5a0112b31f1571f99805ddf982b3e952f19a774b0f540b075cb8",
+   "size": 23132
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Demote_HeadPoint_01/Eff_Monster_Common_Ether_Demote_HeadPoint_01_renderers.json": {
+   "sha256": "1fbdb8521c27bfef85971ece611471a30b3609b2f00fd579d3c8fb8c3d3eee0e",
+   "size": 3736
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Demote_HeadPoint_01/Materials/Eff_MonsterHead_01.json": {
+   "sha256": "b21e290adfed163d70d747630d524e8f49a6a05d5282fd223db2e94a5899d518",
+   "size": 13525
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Demote_HeadPoint_02/Eff_Monster_Common_Ether_Demote_HeadPoint_02.fbx": {
+   "sha256": "d068c71f12fe2c29c68e52a0853db4cecb1376827198d7a0c591c226d068b388",
+   "size": 23068
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Demote_HeadPoint_02/Eff_Monster_Common_Ether_Demote_HeadPoint_02_renderers.json": {
+   "sha256": "673d6a5c90c64e657d3af6925f19ba684f2c38a21d0bb87362b6084a65d31541",
+   "size": 3730
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Demote_HeadPoint_02/Materials/Eff_MonsterHead_04.json": {
+   "sha256": "de834751fcd79c8a2f9277fe8c1dd87068408d073736dfc3dc969adf1e61cbdf",
+   "size": 13565
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos/Eff_Monster_Common_Ether_HeadPoint_Chaos.fbx": {
+   "sha256": "c657fe2ca0d21d0b7dbad9a437a41efb5d76a13d9e9d187121485e7a4a2d36b4",
+   "size": 17836
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos/Eff_Monster_Common_Ether_HeadPoint_Chaos_renderers.json": {
+   "sha256": "16c737efdc90f0a37fc976375be6c97e1926ea0cd92ae82cb74c0d3d7f8c53dc",
+   "size": 403377
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos/Materials/Eff_Distortion_Absorb_aq_03.json": {
+   "sha256": "413b93523e8f066a84699dacc253fe40669f6370130ccc17547639ed75da6e99",
+   "size": 3181
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos/Materials/Eff_Others_884.json": {
+   "sha256": "1141c69d8f8161d6b8c4419ebe9e859de07759154646343c9c386a4ddbae5a3a",
+   "size": 16851
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos/Materials/Eff_SmokeTrail_02_LC_011.json": {
+   "sha256": "a7d1dfa36a7c303db97a1479409e7aa33ba73bb6dc5ef290ee3928580d8d9067",
+   "size": 16823
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos/Materials/Eff_Test_Claymore_Head_04.json": {
+   "sha256": "1138745825be8903ab1433771705e13d6b6d46dbc15c8584070731e4ee73bc6a",
+   "size": 16233
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos_02/Eff_Monster_Common_Ether_HeadPoint_Chaos_02.fbx": {
+   "sha256": "c657fe2ca0d21d0b7dbad9a437a41efb5d76a13d9e9d187121485e7a4a2d36b4",
+   "size": 17836
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos_02/Eff_Monster_Common_Ether_HeadPoint_Chaos_02_renderers.json": {
+   "sha256": "5ed4605ee4bf20f9cf99affc8f523d85db05534e7adb42d092c6b789a3685ee2",
+   "size": 435809
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos_02/Materials/Eff_Distortion_Absorb_aq_03.json": {
+   "sha256": "413b93523e8f066a84699dacc253fe40669f6370130ccc17547639ed75da6e99",
+   "size": 3181
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos_02/Materials/Eff_Others_884.json": {
+   "sha256": "1141c69d8f8161d6b8c4419ebe9e859de07759154646343c9c386a4ddbae5a3a",
+   "size": 16851
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos_02/Materials/Eff_SmokeTrail_02_LC_011.json": {
+   "sha256": "a7d1dfa36a7c303db97a1479409e7aa33ba73bb6dc5ef290ee3928580d8d9067",
+   "size": 16823
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_HeadPoint_Chaos_02/Materials/Eff_Test_Claymore_Head_04.json": {
+   "sha256": "1138745825be8903ab1433771705e13d6b6d46dbc15c8584070731e4ee73bc6a",
+   "size": 16233
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_01/Eff_Monster_Common_Ether_Promote_HeadPoint_01.fbx": {
+   "sha256": "0fe04ecd3bb54526bc166379bd3544684327641ab007b270d9778738b72ca7c5",
+   "size": 23020
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_01/Eff_Monster_Common_Ether_Promote_HeadPoint_01_2.fbx": {
+   "sha256": "0fe04ecd3bb54526bc166379bd3544684327641ab007b270d9778738b72ca7c5",
+   "size": 23020
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_01/Eff_Monster_Common_Ether_Promote_HeadPoint_01_renderers.json": {
+   "sha256": "3fa6fbcd1d267d4f6654bc31cebd6be91dc239677e92d3f55fc41c2eed512a03",
+   "size": 29252
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_01/Materials/Eff_MonsterHead_02.json": {
+   "sha256": "6224dcf2403cf754aa30559051088c2aa1bf0fae72146a9a75b03bbb5704b725",
+   "size": 13488
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_02/Eff_Monster_Common_Ether_Promote_HeadPoint_02.fbx": {
+   "sha256": "12fd5ddf52bf56cc0171f5ab4dfae0903fc8a1fea4d35d4a36999b06b1249e00",
+   "size": 23004
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_02/Eff_Monster_Common_Ether_Promote_HeadPoint_02_renderers.json": {
+   "sha256": "e05c1b5c3d57c32897ee90b4a12ace531dacc480417563d50cac5741f1bf1d9b",
+   "size": 3750
+  },
+  "shared/head_effects/Eff_Monster_Common_Ether_Promote_HeadPoint_02/Materials/Eff_MonsterHead_03.json": {
+   "sha256": "84446d15e0387bffe414ea2e832441072ec0e08fa91c7b327c6c7b652c370bf0",
+   "size": 13528
   },
   "shared/reflection/Weapon_glass_pano_hdr.exr": {
    "sha256": "9d6f41290505ac4d1b7f6f855472f7fbcf2650c5671a066fe521edd5edc579fe",
@@ -1904,6 +2364,10 @@
    "sha256": "c0ea157e2b89f038268a8ae8ff3569b7c6f2380de8cd5b84b4aa74fa2883afdd",
    "size": 985585
   },
+  "shared/shader_props.json": {
+   "sha256": "a47cb2e88d74bdb6569a1a0e243f12c315200ee775e42f9a72185faa48c83a6d",
+   "size": 405156
+  },
   "tonemap/InternalLut_21518.exr": {
    "sha256": "47aa7ba6564dfb4580449f02c0cbd105d82a4dde733a4b7949e8141705ade80f",
    "size": 262987
@@ -1918,5 +2382,5 @@
   }
  },
  "profile": "zzz",
- "revision": "bf9791483dd7a528"
+ "revision": "a1c37e242876b889"
 }

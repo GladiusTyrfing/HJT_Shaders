@@ -1,0 +1,98 @@
+{
+  "model": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+  "renderers": [
+    {
+      "object": "MonsterHead_Mesh",
+      "mesh": "Cylinder003",
+      "active": true,
+      "gameObjectActive": true,
+      "rendererEnabled": true,
+      "subMeshes": 1,
+      "materials": [
+        "Eff_MonsterHead_01"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "MonoEffect",
+      "pathId": 6098816828572116453,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "MonoEffectPluginFollow",
+      "pathId": -5777008966424856085,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "MonoEffectPluginDestroy",
+      "pathId": 6024332741927758470,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "MonoEffectPluginFade",
+      "pathId": -5264660624894322795,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "MonoEffectPluginDither",
+      "pathId": -5713659341714013542,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": -3362835556703357350,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01",
+      "script": "NapEffectSimulatorMgr",
+      "pathId": -2186552344259304391,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "MonsterHead",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01/MonsterHead",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": -2483081902825834710,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "MonsterHead_Mesh",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01/MonsterHead_Mesh",
+      "script": "NapEffectSimulatorComponent",
+      "pathId": -4992831644341201384,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    },
+    {
+      "object": "MonsterHead_Mesh",
+      "path": "Eff_Monster_Common_Ether_Demote_HeadPoint_01/MonsterHead_Mesh",
+      "script": "EffectMeshRendererBillboardComponent",
+      "pathId": 1577300057391594703,
+      "fields": null,
+      "unread": "no layout reads this script (import a script type source with trident scripttypes)"
+    }
+  ]
+}
