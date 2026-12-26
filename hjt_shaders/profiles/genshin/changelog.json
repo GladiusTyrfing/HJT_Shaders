@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "id": "2026-12-26",
+      "title": "Genshin Impact shader update",
+      "date": "2026-12-26",
+      "fixed": [
+        "Shader nodes: effect shaders are now small, tidy groups and their values sit in folding panels. Same look, and values you changed stay."
+      ]
+    },
+    {
       "id": "2026-12-25",
       "title": "Genshin Impact shader",
       "date": "2026-12-25",

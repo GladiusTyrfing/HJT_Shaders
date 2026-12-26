@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "id": "2026-12-26",
+      "title": "HJT Shaders update",
+      "date": "2026-12-26",
+      "fixed": [
+        "Transparent background: Blender's own Film > Transparent button now works with the Genshin shader."
+      ]
+    },
+    {
       "id": "2026-12-25",
       "title": "HJT Shaders 2.0",
       "date": "2026-12-25",

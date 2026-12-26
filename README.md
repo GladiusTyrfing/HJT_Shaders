@@ -587,6 +587,8 @@ Set up automatically in the compositor and shown live in the viewport, from the 
 - **Game tonemap** with the game's scene LUTs and exposure.
 - **Bloom** with the game's look, threshold and strength.
 
+For a render without a background, turn on *Render Properties > Film > Transparent* and save as PNG or OpenEXR with **RGBA**.
+
 ---
 
 ## Performance

@@ -1046,8 +1046,21 @@ def relink_all():
     return sum(gamedata.relink(p.ID) for p in profiles())
 
 
+def update_opened():
+    for p in profiles():
+        fn = getattr(p, "update_opened", None)
+        if fn is None:
+            continue
+        try:
+            fn()
+        except Exception as exc:
+            from . import logs
+            logs.error("Updating the opened file failed (%s)" % p.ID, exc)
+
+
 @bpy.app.handlers.persistent
 def hjt_shaders_relink(*_):
+    update_opened()
     relink_all()
     watch_renames()
     recover_and_keep()
@@ -1055,6 +1068,7 @@ def hjt_shaders_relink(*_):
 
 
 def _relink_once():
+    update_opened()
     relink_all()
     watch_renames()
     recover_and_keep()

@@ -2265,10 +2265,11 @@ BARRIER_SKIP = tuple("Use Material %d" % k for k in range(2, 6))
 BARRIER_LOG = {}
 
 
-def value_barrier(tree, b, skip=BARRIER_SKIP):
+def value_barrier(tree, b, skip=BARRIER_SKIP, groups=True):
     gis = {n.name for n in tree.nodes if n.bl_idname == "NodeGroupInput"}
     todo = [(l, l.from_socket, l.to_socket, l.to_node) for l in tree.links
-            if l.from_node.name in gis and l.from_socket.type in BARRIER_TYPES and l.from_socket.name not in skip]
+            if l.from_node.name in gis and l.from_socket.type in BARRIER_TYPES and l.from_socket.name not in skip
+            and (groups or l.to_node.type != "GROUP")]
     b.new_frame("Values: + dynamic zero (no constant folding, value changes never recompile)", rows=2,
                 color=(0.2, 0.2, 0.2))
     geo = b.new("ShaderNodeNewGeometry")
@@ -2322,12 +2323,9 @@ def fresh_group(name, kind="ShaderNodeTree"):
     if g is not None and g.bl_idname != kind:
         g.name = name[:50] + " (old)"
         g = None
-    if g:
-        g.nodes.clear()
-        g.interface.clear()
-    else:
-        g = bpy.data.node_groups.new(name, kind)
-    return g
+    if g is not None:
+        bpy.data.node_groups.remove(g)
+    return bpy.data.node_groups.new(name, kind)
 
 
 def commit_group(g):

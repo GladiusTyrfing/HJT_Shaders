@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 
 import bpy
 
@@ -267,10 +268,416 @@ def finish_tree(g, go, b):
         s.hide = not s.is_linked and s.name == ""
 
 
+STAGE_MIN = 60
+STAGE_ZONE = 100
+STAGE_TINY = 6
+STAGE_IO = ("NodeGroupInput", "NodeGroupOutput", "NodeFrame", "NodeReroute")
+STAGE_ZONES = ("NodeClosureInput", "GeometryNodeRepeatInput")
+STAGE_VALUES = {"VALUE": F, "RGBA": C, "VECTOR": V, "INT": I, "BOOLEAN": BO}
+STAGE_OTHER = {"CLOSURE": CL, "BUNDLE": BU, "SHADER": S}
+STAGE_TITLES = {"Laser ramp at u": "Laser ramp", "Intensity and rock detail": "Rock detail", "Intensity and rock det": "Rock detail",
+                "Sum of the layers": "Layer sum", "Wobble Smooth": "Wobble", "Monster_Abyss /": "Space", "Albedo A": "Area blend", "Abyss Lit": "Lit blend", "Blend onto the lit and": "Blend",
+                "Blend into the lit and": "Blend", "Blend on lit and shadow": "Blend", "F": "Fresnel",
+                "Monster_Devourer object": "Space", "Star layer 2 and flow mask": "Star layer 2", "Colour glitter on A": "Glitter",
+                "Monster_Devourer_Simple": "Space", "Lerp": "Blend", "base": "Ice base", "Character_SRP_Frozen inputs": "Inputs",
+                "Underlayer U": "Underlayer", "Trace both layers through": "Trace", "View ray from the surface": "View ray",
+                "Camera-facing strip axes at": "Strip axes", "Character Blends All": "Material blends",
+                "Effect Blend EB": "Effect blend", "Monster Granite inputs": "Inputs", "Noise n": "Noise",
+                "Direction mask dm": "Direction mask", "Bottom colour lerp": "Bottom colour", "Pattern / detail / normal /": "Map UVs",
+                "Mag force outline lerp": "Mag force", "Monster_OutlineEmission": "Outline emission",
+                "Status effect outline": "Status effect", "Gradient ramp outline": "Gradient ramp", "RainCoat_Xilone UVs": "Map UVs",
+                "Crack mask m": "Crack mask", "Spec": "Specular", "Fresnel bands on N.V": "Fresnel bands", "Out": "Output",
+                "Refraction r": "Refraction", "ENABLE_HAND_EFFECT_ON UVs": "Map UVs", "Soft edge a *= 1": "Soft edge",
+                "UVmove_2Mask_New /": "Map UVs", "MHY blend modes": "Blend modes", "Add up and output": "Output",
+                "Monster_Eldritch_Tentacle": "Glow masks", "Glow DT.r * G": "Glow and rim", "Post tint on both G-buffer": "Tint",
+                "Fresnal_New": "Map UVs", "Pattern f": "Pattern", "Dissolve_4Texs_VertexAni_New": "Map UVs", "col": "Base colour",
+                "WeaponsSKK": "Base", "Fresnel fr": "Fresnel", "Lit effect closure on C0": "Blend", "Cg_Asmoday_HandEffect": "Map UVs",
+                "Star colour sc": "Star colour", "Mask mk": "Mask", "VertexAni_4Tex": "Map UVs",
+                "Death status on an emissive": "Death status", "Character_Base_SkirkTrans": "Light and specular",
+                "Monster_Regisvine_Fire noise": "Noise", "Mask m0": "Mask", "WeaponsDissolve": "Dissolve",
+                "WeaponsDissolve scan": "Scan", "Monster_WaterAnimal1 space": "Space", "NbrSpecular GGX": "GGX", "NbrBase": "Base",
+                "Nbr": "Blend", "Monster_Effigy_Ice1": "Map UVs", "Bump Nw": "Bump normal", "Fragment": "Reflection",
+                "Death Mode 0 AvatarDeath": "Mode 0 Avatar", "Death Mode 1 Monster Die": "Mode 1 Monster",
+                "Death Mode 2 Dither": "Mode 2 Dither", "Death Mode 3 SRP status": "Mode 3 Status",
+                "Lit effect closure chain": "Lit effects", "Shadow multipliers from the": "Shadow tint", "V2 UVs": "Base UV"}
+
+
+def real_name(g):
+    return _SWAP.get(g.as_pointer(), g.name)
+
+
+def stage_sections(g, b):
+    gone = {n.as_pointer() for n in g.nodes if n.bl_idname == "NodeSeparateBundle"}
+    for sec in b.sections:
+        sec["nodes"] = [n for n in sec["nodes"] if n.as_pointer() not in gone]
+    split_unbundles(g)
+    where, frames = {}, {}
+    for i, sec in enumerate(b.sections):
+        if sec["frame"] is not None:
+            frames[sec["frame"].name] = i
+        for n in sec["nodes"]:
+            where[n.name] = i
+    for n in g.nodes:
+        if n.bl_idname in STAGE_IO or n.name in where:
+            continue
+        f = _frame_of(n)
+        if f is not None and f.name in frames:
+            where[n.name] = frames[f.name]
+        else:
+            to = [l.to_node.name for o in n.outputs for l in o.links]
+            where[n.name] = next((where[x] for x in to if x in where), 0)
+    titles = {i: (sec["frame"].label if sec["frame"] is not None else "") for i, sec in enumerate(b.sections)}
+    return where, titles
+
+
+def stage_chunks(g, where):
+    nodes = [n.name for n in g.nodes if n.bl_idname not in STAGE_IO]
+    known = set(nodes)
+    succ, pred = {n: set() for n in nodes}, {n: set() for n in nodes}
+    for l in g.links:
+        a, c = l.from_node.name, l.to_node.name
+        if a in known and c in known:
+            succ[a].add(c)
+            pred[c].add(a)
+    unit = {n: n for n in nodes}
+
+    def root(n):
+        while unit[n] != n:
+            n = unit[n]
+        return n
+    for n in g.nodes:
+        if n.bl_idname not in STAGE_ZONES:
+            continue
+        out = n.paired_output.name
+        body, todo = {n.name, out}, list(succ[n.name])
+        while todo:
+            k = todo.pop()
+            if k not in body:
+                body.add(k)
+                todo += succ[k]
+        if len(body) > STAGE_ZONE and len({where[k] for k in body}) > 1:
+            return None
+        for k in body:
+            where[k] = where[out]
+            unit[root(k)] = root(out)
+    members = {}
+    for n in nodes:
+        members.setdefault(root(n), []).append(n)
+    up = {u: {root(p) for n in ms for p in pred[n]} - {u} for u, ms in members.items()}
+    sec = {u: where[u] for u in members}
+    done, chunks, left = set(), [], set(members)
+    while left:
+        best = None
+        for s in sorted({sec[u] for u in left}):
+            mine = [u for u in members if u in left and sec[u] == s]
+            take, grew = set(), True
+            while grew:
+                more = [u for u in mine if u not in take and up[u] <= done | take]
+                take.update(more)
+                grew = bool(more)
+            if take and (best is None or (len(take) == len(mine), len(take) / len(mine)) > best[0]):
+                best = ((len(take) == len(mine), len(take) / len(mine)), s, take)
+        if best is None:
+            return None
+        chunks.append((best[1], best[2]))
+        done |= best[2]
+        left -= best[2]
+    size = lambda c: sum(len(members[u]) for u in c[1])
+    again = True
+    while again and len(chunks) > 1:
+        again = False
+        for i, c in enumerate(chunks):
+            if size(c) >= STAGE_TINY:
+                continue
+            after = [j for j in range(i + 1, len(chunks)) if any(up[u] & c[1] for u in chunks[j][1])]
+            before = [j for j in range(i) if any(up[u] & chunks[j][1] for u in c[1])]
+            same = [j for j in after[:1] + before[-1:] if chunks[j][0] == c[0]]
+            j = same[0] if same else after[0] if after else before[-1] if before else None
+            if j is None:
+                continue
+            chunks[j] = (chunks[j][0], chunks[j][1] | c[1])
+            del chunks[i]
+            again = True
+            break
+    return [(s, [n for u in us for n in members[u]]) for s, us in chunks]
+
+
+def stage_copy(g, name):
+    BUILT_NOW.append(name)
+    old = bpy.data.node_groups.get(name)
+    if old is not None:
+        old.name = name[:50] + " (old)"
+        RETIRED.append(old)
+    t = g.copy()
+    t.interface.clear()
+    t.name = name
+    return t
+
+
+def drop_unused(groups):
+    left = [g for g in dict.fromkeys(groups)]
+    while left:
+        users = bpy.data.user_map(subset=left)
+        dead = [g for g in left if not any(not isinstance(u, bpy.types.NodeTree) or any(getattr(n, "node_tree", None) == g for n in u.nodes)
+                                           for u in users[g])]
+        if not dead:
+            break
+        left = [g for g in left if g not in dead]
+        bpy.data.batch_remove(dead)
+
+
+def stage_names(name, titles, chunks):
+    out, used = [], {"Values"}
+    for s, ns in chunks:
+        nm = STAGE_TITLES.get(titles.get(s, ""), titles.get(s, "")) or "Inputs"
+        k, one_ = 2, nm
+        while one_ in used:
+            one_, k = "%s %d" % (nm, k), k + 1
+        used.add(one_)
+        out.append(one_)
+    last = name.split()[-1].lower()
+    short = [x.split(" ", 1)[1] if " " in x and x.split()[0].lower() == last else x for x in out]
+    return out, ["%s %s" % (name, s if short.count(s) == 1 and s != "Values" else x) for x, s in zip(out, short)]
+
+
+def clean_name(s, label):
+    return re.sub(r"[^A-Za-z0-9 ]+", " ", label or s or "v").strip()[:22].strip() or "v"
+
+
+def stage_values(name, items):
+    cur = CUR[0]
+    g, gi, go, b = start(name + " Values")
+    for n, typ, d in items:
+        sock(g, n, IN, STAGE_VALUES[typ], d)
+    sock(g, "Params", OUT, BU)
+    b.new_frame("Params", rows=1, color=(0.25, 0.2, 0.15), colw=300)
+    link(g, b.bundle([(n, {"VALUE": "FLOAT"}.get(typ, typ), gi.outputs[n]) for n, typ, d in items], "Params"), "Params", go)
+    finish(g, go, b)
+    CUR[0] = cur
+    return name + " Values"
+
+
+def split_stages(g, go, b):
+    b.end_frame()
+    if sum(n.bl_idname not in STAGE_IO for n in g.nodes) < STAGE_MIN or real_name(g).endswith(" Values"):
+        return False
+    where, titles = stage_sections(g, b)
+    chunks = stage_chunks(g, where)
+    if not chunks or len(chunks) < 2:
+        return False
+    name = real_name(g)
+    labels, names = stage_names(name, titles, chunks)
+    home = {n: i for i, (s, ns) in enumerate(chunks) for n in ns}
+    face = {i.identifier: i for i in g.interface.items_tree if getattr(i, "in_out", "") == "INPUT"}
+    recs = []
+    for l in g.links:
+        a, c = l.from_node, l.to_node
+        ca = home.get(a.name, "game" if a.bl_idname == "NodeGroupInput" else None)
+        cc = home.get(c.name, "out" if c == go else None)
+        if ca is None or cc is None or ca == cc:
+            continue
+        oi = next(i for i, s in enumerate(a.outputs) if s == l.from_socket)
+        ti = next(i for i, s in enumerate(c.inputs) if s == l.to_socket)
+        key = ("game", l.from_socket.identifier) if ca == "game" else (a.name, oi)
+        recs.append({"key": key, "a": ca, "c": cc, "type": l.from_socket.type, "name": l.from_socket.name, "label": a.label,
+                     "to": (c.name, ti), "sock": l.to_socket.name})
+    params, outs = [], [{} for _ in chunks]
+    for r in recs:
+        if r["a"] == "game":
+            if r["type"] in STAGE_VALUES and r["c"] != "out" and r["key"][1] not in params:
+                params.append(r["key"][1])
+        else:
+            o = outs[r["a"]].setdefault(r["key"], {"type": r["type"], "stages": False, "out": None, "name": clean_name(r["name"], r["label"])})
+            if r["c"] == "out":
+                o["out"] = r["sock"]
+            else:
+                o["stages"] = True
+    params.sort(key=[i for i in face].index)
+    pname = {}
+    for k in params:
+        nm0 = nm = re.sub(r"[./]+", " ", face[k].name).strip()
+        j = 2
+        while nm in pname.values():
+            nm, j = "%s %d" % (nm0, j), j + 1
+        pname[k] = nm
+    plan = []
+    for i, os_ in enumerate(outs):
+        packed = [k for k, o in os_.items() if o["stages"] and o["type"] in STAGE_VALUES]
+        packed = packed if len(packed) > 1 else []
+        used, socks, fields = {labels[i]} if packed else set(), {}, {}
+        for k, o in os_.items():
+            if k in packed:
+                nm, j = o["name"], 2
+                while nm in fields.values():
+                    nm, j = "%s %d" % (o["name"], j), j + 1
+                fields[k] = nm
+            if k not in packed or o["out"]:
+                nm0 = nm = o["out"] or o["name"]
+                j = 2
+                while nm in used:
+                    nm, j = "%s %d" % (nm0, j), j + 1
+                used.add(nm)
+                socks[k] = nm
+        plan.append({"fields": fields, "socks": socks})
+    trees, wires = [], []
+    for i, (s, ns) in enumerate(chunks):
+        t = stage_copy(g, names[i])
+        keep = set(ns)
+        for n in list(t.nodes):
+            if n.bl_idname in STAGE_IO and n.bl_idname != "NodeFrame" or n.bl_idname != "NodeFrame" and n.name not in keep:
+                t.nodes.remove(n)
+        gi2, go2 = t.nodes.new("NodeGroupInput"), t.nodes.new("NodeGroupOutput")
+        for f in [n for n in t.nodes if n.bl_idname == "NodeFrame"]:
+            f.label = STAGE_TITLES.get(f.label, f.label)
+        secs = {}
+        for n in t.nodes:
+            if n.bl_idname not in STAGE_IO:
+                f = _frame_of(n)
+                secs.setdefault(f.name if f is not None else "", {"frame": f, "nodes": []})["nodes"].append(n)
+        need, order = {}, []
+        for r in recs:
+            if r["c"] != i:
+                continue
+            if r["a"] == "game":
+                kind = ("params",) if r["type"] in STAGE_VALUES else ("game", r["key"][1])
+                field = pname.get(r["key"][1])
+            elif r["key"] in plan[r["a"]]["fields"]:
+                kind, field = ("pack", r["a"]), plan[r["a"]]["fields"][r["key"]]
+            else:
+                kind, field = ("one", r["a"], r["key"]), None
+            if kind not in need:
+                need[kind] = []
+                order.append(kind)
+            need[kind].append((field, r))
+        order.sort(key=lambda k: ("game", "params", "pack", "one").index(k[0]))
+        used = set()
+        for kind in order:
+            r = need[kind][0][1]
+            nm0 = {"params": "Params", "game": r["name"]}.get(kind[0]) or (labels[kind[1]] if kind[0] == "pack" else plan[kind[1]]["socks"][kind[2]])
+            nm, j = nm0, 2
+            while nm in used:
+                nm, j = "%s %d" % (nm0, j), j + 1
+            used.add(nm)
+            typ = BU if kind[0] in ("params", "pack") else {**STAGE_VALUES, **STAGE_OTHER}[r["type"]]
+            sock(t, nm, IN, typ)
+            wires.append((kind, i, nm))
+            src = gi2.outputs[nm]
+            if kind[0] in ("params", "pack"):
+                groups = {}
+                for field, r in need[kind]:
+                    f = _frame_of(t.nodes[r["to"][0]])
+                    groups.setdefault(f.name if f is not None else "", []).append((field, r))
+                for fn, items in groups.items():
+                    sb = t.nodes.new("NodeSeparateBundle")
+                    sb.label = nm[:MAX_LABEL]
+                    sb.parent = secs[fn]["frame"]
+                    secs[fn]["nodes"].insert(0, sb)
+                    have = set()
+                    for field, r in items:
+                        if field not in have:
+                            have.add(field)
+                            sb.bundle_items.new({"VALUE": "FLOAT"}.get(r["type"], r["type"]), field)
+                    t.links.new(src, sb.inputs[0])
+                    for field, r in items:
+                        t.links.new(sb.outputs[field], t.nodes[r["to"][0]].inputs[r["to"][1]])
+            else:
+                for field, r in need[kind]:
+                    t.links.new(src, t.nodes[r["to"][0]].inputs[r["to"][1]])
+        if plan[i]["fields"]:
+            sock(t, labels[i], OUT, BU)
+            cb = t.nodes.new("NodeCombineBundle")
+            cb.label = labels[i][:MAX_LABEL]
+            last = list(secs.values())[-1]
+            cb.parent = last["frame"]
+            last["nodes"].append(cb)
+            for k, nm in plan[i]["fields"].items():
+                typ = outs[i][k]["type"]
+                cb.bundle_items.new({"VALUE": "FLOAT"}.get(typ, typ), nm)
+            for k, nm in plan[i]["fields"].items():
+                t.links.new(t.nodes[k[0]].outputs[k[1]], cb.inputs[nm])
+            t.links.new(cb.outputs[0], go2.inputs[labels[i]])
+        for k, nm in plan[i]["socks"].items():
+            sock(t, nm, OUT, {**STAGE_VALUES, **STAGE_OTHER}[outs[i][k]["type"]])
+            t.links.new(t.nodes[k[0]].outputs[k[1]], go2.inputs[nm])
+        sb_ = B(t, 0, 0)
+        sb_.sections = list(secs.values())
+        organize(t, sb_, go2)
+        for s_ in go2.inputs:
+            s_.hide = not s_.is_linked and s_.name == ""
+        trees.append(commit_group(t))
+    for n in list(g.nodes):
+        if n.name in home or n.bl_idname == "NodeFrame":
+            g.nodes.remove(n)
+    b.sections, b.cur, b.frame, b.open, b.i, b.next_x = [], None, None, False, 0, 0
+    gin = next(n for n in g.nodes if n.bl_idname == "NodeGroupInput")
+    gout = {s.identifier: s for s in gin.outputs}
+    pv = None
+    if params:
+        vname = stage_values(name, [(pname[k], gout[k].type, tuple(face[k].default_value) if hasattr(face[k].default_value, "__len__")
+                                    else face[k].default_value) for k in params])
+        b.new_frame("Game values", rows=1, color=(0.25, 0.2, 0.15), colw=320)
+        vn = b.group(vname, "Params")
+        for k in params:
+            g.links.new(gout[k], vn.inputs[pname[k]])
+        pv = vn.outputs["Params"]
+    b.new_frame("Stages", rows=2, color=(0.15, 0.2, 0.25), colw=320)
+    calls = [b.group(t.name, labels[i][:MAX_LABEL]) for i, t in enumerate(trees)]
+    for kind, i, nm in wires:
+        src = pv if kind[0] == "params" else gout[kind[1]] if kind[0] == "game" else calls[kind[1]].outputs[labels[kind[1]] if kind[0] == "pack"
+                                                                                                             else plan[kind[1]]["socks"][kind[2]]]
+        g.links.new(src, calls[i].inputs[nm])
+    for r in recs:
+        if r["c"] == "out" and r["a"] != "game":
+            g.links.new(calls[r["a"]].outputs[plan[r["a"]]["socks"][r["key"]]], go.inputs[r["to"][1]])
+    if any(l.from_node.bl_idname == "NodeGroupInput" and l.to_node.type != "GROUP" and l.from_socket.type in ("VALUE", "RGBA", "VECTOR")
+           for l in g.links):
+        value_barrier(g, b, groups=False)
+    return True
+
+
+OUTLINE_PANELS = (("Outline", (), (), ()),
+                  ("Textures", (), (), ("Main Tex", "Main Alpha", "LightMap Alpha", "Face Map", "Normal")),
+                  ("Colours (ID 1-5)", (), (), tuple("%s %d" % (p, k) for p in ("Outline Color", "Color", "Outline Intensity", "Use Material")
+                                                     for k in range(1, 6))),
+                  ("Death (status effect)", (), (), ("Death ",)),
+                  ("Mag force", (), (), ("Mag ", "Direction Mask", "Local Dir Mask")),
+                  ("Outline mask", (), (), ("Outline Mask",)), ("Your colour", (), (), ("Your ", "Custom ")))
+PANEL_PARTS = {
+    "GI Hair Flame": (("Colour", (), (), ()), ("Motion", (), (), ("Vert", "Noise Power", "Lerp ")),
+                      ("Death (status effect)", (), (), ("Death ",))),
+    "GI VAT Flame": (("Colour", (), (), ()), ("Animation", (), (), ("VAT ",)), ("Masks", (), (), ("Mask ",)),
+                     ("Death (status effect)", (), (), ("Death ",))),
+    "GI Nightsoul Outline": (("Nightsoul colour", (), (), ()), ("Width", (), (), ("Nightsoul Width",)),
+                             ("Wobble", (), (), ("Nightsoul Wobble",))),
+    "GI Outline": OUTLINE_PANELS, "GI Outline Color": OUTLINE_PANELS}
+
+
+def fold_panels(g):
+    name = real_name(g)
+    layers, spec = fx_group_layers().get(name), PANEL_PARTS.get(name.split(" + ")[0])
+    if not (layers or spec) or any(i.item_type == "PANEL" for i in g.interface.items_tree):
+        return
+    ids = {i.name: i.identifier for i in g.interface.items_tree if i.in_out == "INPUT" and i.socket_type not in (CL, BU, S)
+           and i.name not in ("Blend Mode", "Cull Front")}
+    if len(ids) < 9:
+        return
+    panels = {}
+    for label, needs, toggles, vals in layers or parts(tuple(ids), spec):
+        for n in list(toggles) + list(vals):
+            ident = ids.pop(n, None)
+            if ident is None:
+                continue
+            if label not in panels:
+                panels[label] = g.interface.new_panel(label, default_closed=True)
+            it = next(i for i in g.interface.items_tree if i.item_type == "SOCKET" and i.identifier == ident)
+            g.interface.move_to_parent(it, panels[label], len(panels[label].interface_items))
+
+
 def finish(g, go, b, barrier=True):
-    if barrier and not any(n.label == "dynamic zero" for n in g.nodes):
+    if barrier and not any(n.label == "dynamic zero" for n in g.nodes) and not split_stages(g, go, b):
         value_barrier(g, b)
     finish_tree(g, go, b)
+    fold_panels(g)
     commit_group(g)
 
 
@@ -1818,6 +2225,7 @@ def lamp_group():
     base = b.switch("RGBA", G["Lamp Base"], WHITE, b.mixc(bv, G["Lamp Base Dark"], G["Lamp Base Light"], "base colour"), "Lamp Base")
     mn = ch(rn(smp("Mask Noise", b.v("ADD", luv("Mask Noise", True), nv))), "Mask Noise")
     mn = b.switch("FLOAT", G["Lamp Mask Noise"], 0.0, mn, "Lamp Mask Noise")
+    b.new_frame("Side mask", rows=10, color=(0.15, 0.2, 0.25))
     oi = b.new("ShaderNodeObjectInfo")
     cam = b.new("ShaderNodeCameraData")
     geo = b.new("ShaderNodeNewGeometry")
@@ -1831,10 +2239,12 @@ def lamp_group():
              b.v("DOT_PRODUCT", sd, b.v("NORMALIZE", G["Normal"])))
     side = smooth_cut(b, b.m("ABSOLUTE", sv), G["Lamp Side Range"], G["Lamp Side Fade"])
     base = b.switch("RGBA", G["Lamp Side Mask"], base, b.v("SCALE", base, scale=side), "Lamp Side Mask")
+    b.new_frame("Direction mask", rows=8, color=(0.15, 0.2, 0.25))
     du, dv_, _ = b.sepxyz(luv("Dir"))
     duv = b.xyz(du, b.m("MULTIPLY_ADD", b.m("SUBTRACT", mn, G["Lamp Dir Noise Bias"]), G["Lamp Dir Noise Strength"], dv_), 0.0)
     dm = smooth_cut(b, ch(rn(smp("Dir", duv)), "Dir"), G["Lamp Dir Range"], G["Lamp Dir Fade"])
     base = b.switch("RGBA", G["Lamp Dir Mask"], base, b.v("SCALE", base, scale=dm), "Lamp Dir Mask")
+    b.new_frame("Matcap light", rows=8, color=(0.15, 0.2, 0.25))
     vn = b.new("ShaderNodeVectorTransform", "view-space normal", vector_type="NORMAL", convert_from="WORLD", convert_to="CAMERA")
     b.link(G["Normal"], vn.inputs["Vector"])
     vx, vy, _ = b.sepxyz(vn.outputs["Vector"])
@@ -1844,6 +2254,7 @@ def lamp_group():
     fire = b.switch("RGBA", G["Lamp Matcap"], base, b.v("ADD", base, mc), "Lamp Matcap")
     fire = b.v("SCALE", b.v("MULTIPLY", fire, fx_tint(b)), scale=fx_bright(b), label="live brightness and tint")
     fire = b.switch("RGBA", G["Lamp Fire Light"], BLACK, fire, "Lamp Fire Light")
+    b.new_frame("Blend", rows=10, color=(0.15, 0.2, 0.25))
     ci, co, cur = le_chain(b, G, "Weapon Lamp", "Weapon Lamp")
     new = {"Color": b.v("ADD", b.mixc(mv, cur["Color"], two, "lerp to two colour"), fire),
            "Emission Alpha": cur["Emission Alpha"]}
@@ -1929,7 +2340,23 @@ EFFIGY_ICE_MAPS = (("Main", "RGBA"), ("Main Alpha", "FLOAT"), ("Gradient", "RGBA
                    ("Mask Alpha", "FLOAT"), ("Cube", "RGBA"))
 
 
+def channel_pick_group():
+    g, gi, go, b = start("GI Channel Pick")
+    sock(g, "Color", IN, C, (1.0, 1.0, 1.0))
+    sock(g, "Alpha", IN, F, 1.0)
+    sock(g, "Channel", IN, I, 0)
+    sock(g, "Value", OUT, F)
+    G = gi.outputs
+    b.new_frame("Picked channel", rows=4, color=(0.2, 0.22, 0.12))
+    link(g, channel_nodes(b, G["Color"], G["Alpha"], G["Channel"]), "Value", go)
+    finish(g, go, b)
+
+
 def channel(b, rgb, a, ch):
+    return b.group("GI Channel Pick", "channel", Color=rgb, Alpha=a, Channel=ch).outputs["Value"]
+
+
+def channel_nodes(b, rgb, a, ch):
     r, gg, bb = b.sep(rgb)
     out = r
     for i, v in ((1, gg), (2, bb), (3, a)):
@@ -2368,7 +2795,6 @@ def dissolve_group():
     b.new_frame("Output: game blend mode and culling (GI Particle Blend)", rows=2, color=(0.2, 0.15, 0.25))
     pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
     link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -3525,7 +3951,6 @@ def uv_move_group():
     b.new_frame("Output: game blend mode and culling (GI Particle Blend)", rows=2, color=(0.2, 0.15, 0.25))
     pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
     link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -3589,7 +4014,6 @@ def hand_effect_group():
     rgb = b.v("MULTIPLY", b.v("SCALE", rgb, scale=fx_bright(b)), fx_tint(b), label="live tint")
     pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
     link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -3705,7 +4129,6 @@ def particle_fresnel_group():
     b.new_frame("Output: game blend mode and culling (GI Particle Blend)", rows=2, color=(0.2, 0.15, 0.25))
     pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
     link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -3813,7 +4236,6 @@ def rain_coat_group():
     b.new_frame("Output: game blend mode and culling (GI Particle Blend)", rows=2, color=(0.2, 0.15, 0.25))
     pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
     link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -3845,6 +4267,208 @@ for _p in FLAMERIB_TEX:
     FLAMERIB_MAPS += [(_p, "RGBA"), (_p + " Alpha", "FLOAT")]
 
 
+FLAMERIB_BACK = {"Fire 2": 0.0, "Fire Noise": -0.25, "Mask 2": 1.0}
+FLAMERIB_MOVE = ("Fire 2", "Noise", "Fire Noise", "Highlight", "Dissolve", "Mask", "Mask 2")
+FLAMERIB_DIRECT = ("Blend Mode", "Cull Front")
+FLAMERIB_UVS = [("UV0", "VECTOR"), ("U", "FLOAT"), ("Time", "FLOAT")] + [(_p + " UV", "VECTOR") for _p in FLAMERIB_MOVE]
+FLAMERIB_FIRST = [(_p, "FLOAT") for _p in FLAMERIB_PASS1]
+FLAMERIB_SECOND = [("Ramp Weak", "RGBA"), ("Ramp Strong", "RGBA"), ("Fire", "FLOAT"), ("Mask 2", "FLOAT")]
+FLAMERIB_CUT = [("Keep", "FLOAT"), ("Edge", "FLOAT")]
+
+
+def flame_values(b, src, *starts):
+    return b.unbundle(src, [(n, t) for n, t, d in FLAMERIB if n not in FLAMERIB_DIRECT and n.startswith(starts)], "Params")
+
+
+def flame_ribbon_values_group():
+    g, gi, go, b = start("GI Flame Ribbon Values")
+    vals = [(n, t, d) for n, t, d in FLAMERIB if n not in FLAMERIB_DIRECT]
+    for n, t, d in vals:
+        sock(g, n, IN, SOCK[t], d)
+    sock(g, "Params", OUT, BU)
+    G = gi.outputs
+    b.new_frame("Params", rows=1, color=(0.25, 0.2, 0.15), colw=300)
+    link(g, b.bundle([(n, t, G[n]) for n, t, d in vals], "Params"), "Params", go)
+    finish(g, go, b)
+
+
+def flame_ribbon_uvs_group():
+    g, gi, go, b = start("GI Flame Ribbon UVs")
+    sock(g, "Params", IN, BU)
+    sock(g, "UVs", OUT, BU)
+    G = gi.outputs
+    b.new_frame("Moving UV", rows=6, color=(0.22, 0.15, 0.2))
+    ci, co = b.closure([("Scale", "VECTOR"), ("Offset", "VECTOR"), ("Speed", "VECTOR"), ("Back", "FLOAT")], [("UV", "VECTOR")], "Moving UV")
+    t = fx_time(b)
+    uv0 = b.new("ShaderNodeUVMap", "UV0", uv_map="UV0").outputs["UV"]
+    x, y, _ = b.sepxyz(b.v("MULTIPLY_ADD", uv0, ci.outputs["Scale"], ci.outputs["Offset"]))
+    y = b.switch("FLOAT", b.new("ShaderNodeNewGeometry").outputs["Backfacing"], y, b.m("SUBTRACT", ci.outputs["Back"], y), "back face v")
+    b.put(co.inputs["UV"], b.v("ADD", b.xyz(x, y, 0.0), b.v("FRACTION", b.v("SCALE", ci.outputs["Speed"], scale=t))))
+    b.new_frame("Map UVs", rows=4, color=(0.2, 0.2, 0.2), colw=300)
+    P = flame_values(b, G["Params"], *FLAMERIB_MOVE)
+    out = {}
+    for p in FLAMERIB_MOVE:
+        back = FLAMERIB_BACK[p] if p in FLAMERIB_BACK else P[p + " Back Offset"]
+        out[p] = b.evaluate(co.outputs[0], [("Scale", "VECTOR", P[p + " Scale"]), ("Offset", "VECTOR", P[p + " Offset"]),
+                                            ("Speed", "VECTOR", P[p + " Speed"]), ("Back", "FLOAT", back)], [("UV", "VECTOR")], p + " UV")["UV"]
+    out["Dissolve"] = b.v("ADD", out["Dissolve"], P["Dissolve Shift"], label="dissolve shift")
+    vals = {p + " UV": v for p, v in out.items()}
+    vals.update({"UV0": uv0, "U": b.sepxyz(uv0)[0], "Time": t})
+    link(g, b.bundle([(n, ty, vals[n]) for n, ty in FLAMERIB_UVS], "UVs"), "UVs", go)
+    finish(g, go, b)
+
+
+def flame_ribbon_maps(b, clos, uvs, outs, label):
+    return b.evaluate(clos, [(p + " UV", "VECTOR", uvs.get(p, (0.0, 0.0, 0.0))) for p in FLAMERIB_TEX], outs, label)
+
+
+def flame_ribbon_maps_group():
+    g, gi, go, b = start("GI Flame Ribbon Maps")
+    sock(g, "Flame Ribbon Maps", IN, CL)
+    sock(g, "Params", IN, BU)
+    sock(g, "UVs", IN, BU)
+    sock(g, "Masks", OUT, BU)
+    G = gi.outputs
+    b.new_frame("Maps", rows=4, color=(0.2, 0.2, 0.2), colw=300)
+    U = b.unbundle(G["UVs"], FLAMERIB_UVS, "UVs")
+    P = b.unbundle(G["Params"], [(p + " Channel", "INT") for p in FLAMERIB_PASS1], "Params")
+    tex = flame_ribbon_maps(b, G["Flame Ribbon Maps"], {p: U[p + " UV"] for p in FLAMERIB_PASS1},
+                            [(p, "RGBA") for p in FLAMERIB_PASS1] + [(p + " Alpha", "FLOAT") for p in FLAMERIB_PASS1], "first maps")
+    picks = [(p, "FLOAT", b.group("GI Channel Pick", p, Color=tex[p], Alpha=tex[p + " Alpha"], Channel=P[p + " Channel"]).outputs["Value"])
+             for p in FLAMERIB_PASS1]
+    link(g, b.bundle(picks, "Masks"), "Masks", go)
+    finish(g, go, b)
+
+
+def flame_ribbon_warp_group():
+    g, gi, go, b = start("GI Flame Ribbon Warp")
+    sock(g, "Flame Ribbon Maps", IN, CL)
+    sock(g, "Params", IN, BU)
+    sock(g, "UVs", IN, BU)
+    sock(g, "Masks", IN, BU)
+    sock(g, "Warped", OUT, BU)
+    G = gi.outputs
+    U = b.unbundle(G["UVs"], FLAMERIB_UVS, "UVs")
+    M = b.unbundle(G["Masks"], FLAMERIB_FIRST, "Masks")
+    P = flame_values(b, G["Params"], "Noise ", "Ramp ", "Fire ", "Mask 2 ")
+    b.new_frame("Ramp UV", rows=6, color=(0.15, 0.2, 0.25))
+    n = b.m("MULTIPLY_ADD", M["Noise"], P["Noise Strength"], P["Noise Bias"], label="noise")
+    rx, ry, _ = b.sepxyz(b.v("MULTIPLY_ADD", U["UV0"], P["Ramp Weak Scale"], P["Ramp Weak Offset"]))
+    pw = lambda x: b.m("POWER", b.m("MAXIMUM", x, 1e-4), P["Ramp Power"])
+    kn = b.m("MULTIPLY", P["Ramp Noise"], n)
+    ramp_uv = b.xyz(b.m("ADD", pw(rx), kn), b.m("ADD", pw(b.m("MULTIPLY", ry, b.m("SUBTRACT", 1.0, ry))), kn), 0.0, label="ramp UV")
+    b.new_frame("Fire UV", rows=5, color=(0.25, 0.2, 0.12))
+    fx, fy, _ = b.sepxyz(b.v("MULTIPLY_ADD", U["UV0"], P["Fire Scale"], P["Fire Offset"]))
+    fx = b.m("MULTIPLY_ADD", b.m("SINE", b.m("MULTIPLY", U["Time"], P["Fire Sway Rate"])), P["Fire Sway"], fx, label="fire sway")
+    fn = b.m("MULTIPLY", M["Fire Noise"], P["Fire Noise Strength"])
+    fire_uv = b.v("ADD", b.xyz(fx, fy, 0.0), b.xyz(fn, fn, 0.0), label="fire UV")
+    b.new_frame("Mask 2 UV", rows=3, color=(0.2, 0.22, 0.12))
+    m2n = b.m("MULTIPLY", n, P["Mask 2 Noise"])
+    m2_uv = b.v("ADD", U["Mask 2 UV"], b.xyz(m2n, m2n, 0.0), label="mask 2 UV")
+    b.new_frame("Warped maps", rows=4, color=(0.2, 0.2, 0.2), colw=300)
+    tex = flame_ribbon_maps(b, G["Flame Ribbon Maps"], {"Ramp Weak": ramp_uv, "Ramp Strong": ramp_uv, "Fire": fire_uv, "Mask 2": m2_uv},
+                            [("Ramp Weak", "RGBA"), ("Ramp Strong", "RGBA"), ("Fire", "RGBA"), ("Fire Alpha", "FLOAT"),
+                             ("Mask 2", "RGBA"), ("Mask 2 Alpha", "FLOAT")], "second maps")
+    vals = {"Ramp Weak": tex["Ramp Weak"], "Ramp Strong": tex["Ramp Strong"]}
+    for p in ("Fire", "Mask 2"):
+        vals[p] = b.group("GI Channel Pick", p, Color=tex[p], Alpha=tex[p + " Alpha"], Channel=P[p + " Channel"]).outputs["Value"]
+    link(g, b.bundle([(k, ty, vals[k]) for k, ty in FLAMERIB_SECOND], "Warped"), "Warped", go)
+    finish(g, go, b)
+
+
+def flame_ribbon_color_group():
+    g, gi, go, b = start("GI Flame Ribbon Colour")
+    sock(g, "Params", IN, BU)
+    sock(g, "UVs", IN, BU)
+    sock(g, "Masks", IN, BU)
+    sock(g, "Warped", IN, BU)
+    sock(g, "Color", OUT, C)
+    G = gi.outputs
+    P = flame_values(b, G["Params"], "Ramp ", "Fire ", "Highlight ")
+    u = b.unbundle(G["UVs"], FLAMERIB_UVS, "UVs")["U"]
+    M = b.unbundle(G["Masks"], FLAMERIB_FIRST, "Masks")
+    W = b.unbundle(G["Warped"], FLAMERIB_SECOND, "Warped")
+    b.new_frame("Fade", rows=4, color=(0.22, 0.15, 0.2))
+    ci, co = b.closure([("X", "FLOAT"), ("Low", "FLOAT"), ("High", "FLOAT")], [("Value", "FLOAT")], "Fade")
+    b.put(co.inputs["Value"], smooth01(b, b.sat(b.m("DIVIDE", b.m("SUBTRACT", ci.outputs["X"], ci.outputs["Low"]),
+                                                    b.m("SUBTRACT", ci.outputs["High"], ci.outputs["Low"])))))
+    fade = lambda x, lo, hi, label: b.evaluate(co.outputs[0], [("X", "FLOAT", x), ("Low", "FLOAT", lo), ("High", "FLOAT", hi)],
+                                               [("Value", "FLOAT")], label)["Value"]
+    b.new_frame("Ramp and fire", rows=4, color=(0.25, 0.2, 0.12))
+    ramp = b.v("ADD", W["Ramp Weak"], b.v("SCALE", b.v("SUBTRACT", W["Ramp Strong"], W["Ramp Weak"]), scale=P["Ramp Strong Mix"]), label="ramp")
+    rb = b.v("SCALE", ramp, scale=P["Ramp Brightness"])
+    c = b.v("ADD", rb, b.v("SCALE", b.v("SUBTRACT", P["Fire Color"], rb), scale=W["Fire"]), label="fire colour")
+    b.new_frame("Highlight", rows=6, color=(0.15, 0.2, 0.25))
+    soft = P["Highlight Soft"]
+    hs = b.m("MINIMUM", fade(u, P["Highlight Start"], P["Highlight End"], "along the ribbon"), 1.0)
+    hk = b.m("MULTIPLY_ADD", b.m("SUBTRACT", 1.0, P["Highlight Range"]), b.m("SUBTRACT", -1.0, soft), soft)
+    hl = b.m("MULTIPLY", hs, b.sat(b.m("SUBTRACT", b.m("MULTIPLY", M["Highlight"], soft), hk)), label="highlight")
+    lit = b.v("SCALE", c, scale=P["Highlight Light"])
+    c = b.v("ADD", lit, b.v("SCALE", b.v("SUBTRACT", b.v("SCALE", c, scale=P["Highlight Dark"]), lit), scale=hl), label="highlight colour")
+    b.new_frame("Fire 2", rows=5, color=(0.25, 0.15, 0.15))
+    in_lo, in_hi, _ = b.sepxyz(P["Fire 2 Fade In"])
+    out_lo, out_hi, _ = b.sepxyz(P["Fire 2 Fade Out"])
+    f2 = b.m("MULTIPLY", b.m("MULTIPLY", M["Fire 2"], fade(b.m("SUBTRACT", 1.0, u), in_lo, in_hi, "fade in")),
+             fade(u, out_lo, out_hi, "fade out"), label="fire 2")
+    link(g, b.v("ADD", c, b.v("SCALE", P["Fire 2 Color"], scale=f2)), "Color", go)
+    finish(g, go, b)
+
+
+def flame_ribbon_dissolve_group():
+    g, gi, go, b = start("GI Flame Ribbon Dissolve")
+    sock(g, "Params", IN, BU)
+    sock(g, "UVs", IN, BU)
+    sock(g, "Masks", IN, BU)
+    sock(g, "Dissolve", OUT, BU)
+    G = gi.outputs
+    P = flame_values(b, G["Params"], "Dissolve ")
+    u = b.unbundle(G["UVs"], FLAMERIB_UVS, "UVs")["U"]
+    M = b.unbundle(G["Masks"], FLAMERIB_FIRST, "Masks")
+    b.new_frame("Mask and switch", rows=5, color=(0.2, 0.22, 0.12))
+    sw = b.sat(b.m("MULTIPLY", b.m("SUBTRACT", u, b.m("SUBTRACT", P["Dissolve Switch"], 0.25)), 2.0))
+    base = b.m("ADD", M["Mask"], b.m("MAXIMUM", b.m("SUBTRACT", 1.0, smooth01(b, sw)), 0.0), label="mask and switch")
+    b.new_frame("Dissolve cut", rows=5, color=(0.22, 0.15, 0.2))
+    ci, co = b.closure([("Range", "FLOAT")], [("Cut", "FLOAT")], "Dissolve cut")
+    ds = P["Dissolve Soft"]
+    k = b.m("MULTIPLY_ADD", b.sat(b.m("SUBTRACT", 1.0, b.m("ADD", ci.outputs["Range"], base))), b.m("SUBTRACT", -1.0, ds), ds)
+    b.put(co.inputs["Cut"], b.sat(b.m("SUBTRACT", b.m("MULTIPLY", M["Dissolve"], ds), k)))
+    cut = lambda x, label: b.evaluate(co.outputs[0], [("Range", "FLOAT", x)], [("Cut", "FLOAT")], label)["Cut"]
+    b.new_frame("Keep and edge", rows=4, color=(0.25, 0.2, 0.12))
+    keep = cut(P["Dissolve Range"], "keep")
+    outer = cut(b.m("ADD", P["Dissolve Range"], P["Dissolve Edge Width"]), "outer")
+    edge = b.m("MULTIPLY", b.m("SUBTRACT", keep, outer), smooth01(b, b.sat(b.m("MULTIPLY", b.m("SUBTRACT", u, 0.6), -5.0))), label="dissolve edge")
+    link(g, b.bundle([("Keep", "FLOAT", keep), ("Edge", "FLOAT", edge)], "Dissolve"), "Dissolve", go)
+    finish(g, go, b)
+
+
+def flame_ribbon_output_group():
+    g, gi, go, b = start("GI Flame Ribbon Output")
+    sock(g, "Color", IN, C, (1.0, 1.0, 1.0))
+    sock(g, "Params", IN, BU)
+    sock(g, "Warped", IN, BU)
+    sock(g, "Dissolve", IN, BU)
+    sock(g, "Blend Mode", IN, I, 0)
+    sock(g, "Cull Front", IN, BO, False)
+    sock(g, "Shader", OUT, S)
+    G = gi.outputs
+    P = flame_values(b, G["Params"], "Dissolve Edge Color", "Edge ", "Brightness", "Day Color")
+    D = b.unbundle(G["Dissolve"], FLAMERIB_CUT, "Dissolve")
+    m2 = b.unbundle(G["Warped"], FLAMERIB_SECOND, "Warped")["Mask 2"]
+    b.new_frame("Final colour", rows=5, color=(0.25, 0.2, 0.12))
+    c = b.v("ADD", G["Color"], b.v("SCALE", b.v("SUBTRACT", P["Dissolve Edge Color"], G["Color"]), scale=D["Edge"]), label="edge colour")
+    rgb = b.v("MULTIPLY", b.v("MULTIPLY", c, P["Brightness"]), P["Day Color"])
+    rgb = b.v("SCALE", b.v("MULTIPLY", rgb, fx_tint(b)), scale=fx_bright(b), label="rgb")
+    b.new_frame("Alpha", rows=5, color=(0.2, 0.2, 0.25))
+    geo = b.new("ShaderNodeNewGeometry")
+    ndv = b.m("MAXIMUM", b.m("ABSOLUTE", b.v("DOT_PRODUCT", geo.outputs["Normal"], geo.outputs["Incoming"])), 1e-4)
+    eb = b.m("DIVIDE", b.m("POWER", ndv, P["Edge Blur Power"]), P["Edge Blur"], clamp=True, label="edge blur")
+    alpha = b.m("MULTIPLY", b.m("MULTIPLY", D["Keep"], m2), eb, clamp=True, label="alpha")
+    b.new_frame("Blend", rows=2, color=(0.2, 0.15, 0.25))
+    pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
+    link(g, pb.outputs["Shader"], "Shader", go)
+    finish(g, go, b)
+
+
 def flame_ribbon_group():
     g, gi, go, b = start("GI Flame Ribbon")
     sock(g, "Flame Ribbon Maps", IN, CL)
@@ -3852,98 +4476,19 @@ def flame_ribbon_group():
         sock(g, n, IN, SOCK[t], d)
     sock(g, "Shader", OUT, S)
     G = gi.outputs
-    b.new_frame("Eff_Mavuika_LineRenderer UVs: UV0 * ST + frac(t * speed); back faces flip v (v -> back offset - v; "
-                "fire noise -0.25 - v, fire 2 -v, mask 2 1 - v)", rows=9, color=(0.2, 0.2, 0.2))
-    t = fx_time(b)
-    uv0 = b.new("ShaderNodeUVMap", "UV0", uv_map="UV0").outputs["UV"]
-    back = b.new("ShaderNodeNewGeometry").outputs["Backfacing"]
-    u0, _, _ = b.sepxyz(uv0)
-
-    def ruv(p, flip, moving=True):
-        x, y, _ = b.sepxyz(b.v("MULTIPLY_ADD", uv0, G[p + " Scale"], G[p + " Offset"]))
-        y = b.switch("FLOAT", back, y, flip(y), p + " back v")
-        v = b.xyz(x, y, 0.0)
-        if moving:
-            v = b.v("ADD", v, b.v("FRACTION", b.v("SCALE", G[p + " Speed"], scale=t)))
-        return v
-
-    back_off = lambda p: (lambda y: b.m("SUBTRACT", G[p + " Back Offset"], y))
-    zero = (0.0, 0.0, 0.0)
-    uvs = {"Fire 2": ruv("Fire 2", lambda y: b.m("MULTIPLY", y, -1.0)), "Noise": ruv("Noise", back_off("Noise")),
-           "Fire Noise": ruv("Fire Noise", lambda y: b.m("SUBTRACT", -0.25, y)),
-           "Highlight": ruv("Highlight", back_off("Highlight")),
-           "Dissolve": b.v("ADD", ruv("Dissolve", back_off("Dissolve")), G["Dissolve Shift"]),
-           "Mask": ruv("Mask", back_off("Mask"))}
-    pre = b.evaluate(G["Flame Ribbon Maps"], [(p + " UV", "VECTOR", uvs.get(p, zero)) for p in FLAMERIB_TEX],
-                     [(p, "RGBA") for p in FLAMERIB_PASS1] + [(p + " Alpha", "FLOAT") for p in FLAMERIB_PASS1], "first maps")
-    ch = lambda p: channel(b, pre[p], pre[p + " Alpha"], G[p + " Channel"])
-    b.new_frame("Noise into ramp, fire and mask 2: n = noise[ch] * strength + bias; ramp uv = (pow(u, p), pow(v (1 - v), p)) + "
-                "k n; fire uv = ST uv + (sin(t rate) sway, 0) + fire noise[ch] * k", rows=9, color=(0.15, 0.2, 0.25))
-    n = b.m("MULTIPLY_ADD", ch("Noise"), G["Noise Strength"], G["Noise Bias"], label="noise")
-    rx, ry, _ = b.sepxyz(b.v("MULTIPLY_ADD", uv0, G["Ramp Weak Scale"], G["Ramp Weak Offset"]))
-    pw = lambda x: b.m("POWER", b.m("MAXIMUM", x, 1e-4), G["Ramp Power"])
-    kn = b.m("MULTIPLY", G["Ramp Noise"], n)
-    ramp_uv = b.xyz(b.m("ADD", pw(rx), kn), b.m("ADD", pw(b.m("MULTIPLY", ry, b.m("SUBTRACT", 1.0, ry))), kn), 0.0, label="ramp UV")
-    fx, fy, _ = b.sepxyz(b.v("MULTIPLY_ADD", uv0, G["Fire Scale"], G["Fire Offset"]))
-    fx = b.m("MULTIPLY_ADD", b.m("SINE", b.m("MULTIPLY", t, G["Fire Sway Rate"])), G["Fire Sway"], fx, label="fire sway")
-    fn = b.m("MULTIPLY", ch("Fire Noise"), G["Fire Noise Strength"])
-    fire_uv = b.v("ADD", b.xyz(fx, fy, 0.0), b.xyz(fn, fn, 0.0), label="fire UV")
-    m2n = b.m("MULTIPLY", n, G["Mask 2 Noise"])
-    m2_uv = b.v("ADD", ruv("Mask 2", lambda y: b.m("SUBTRACT", 1.0, y)), b.xyz(m2n, m2n, 0.0), label="mask 2 UV")
-    late = {"Ramp Weak": ramp_uv, "Ramp Strong": ramp_uv, "Fire": fire_uv, "Mask 2": m2_uv}
-    post = b.evaluate(G["Flame Ribbon Maps"], [(p + " UV", "VECTOR", late.get(p, zero)) for p in FLAMERIB_TEX],
-                      [("Ramp Weak", "RGBA"), ("Ramp Strong", "RGBA"), ("Fire", "RGBA"), ("Fire Alpha", "FLOAT"),
-                       ("Mask 2", "RGBA"), ("Mask 2 Alpha", "FLOAT")], "second maps")
-    b.new_frame("Colour: lerp(ramp * brightness, fire colour, fire[ch]); highlight lerp(c light, c dark, smooth(u) hl); "
-                "+ fire 2 * colour; dissolve edge band to edge colour", rows=9, color=(0.25, 0.2, 0.12))
-    ramp = b.v("ADD", post["Ramp Weak"], b.v("SCALE", b.v("SUBTRACT", post["Ramp Strong"], post["Ramp Weak"]),
-                                              scale=G["Ramp Strong Mix"]), label="ramp")
-    rb = b.v("SCALE", ramp, scale=G["Ramp Brightness"])
-    fire = channel(b, post["Fire"], post["Fire Alpha"], G["Fire Channel"])
-    c = b.v("ADD", rb, b.v("SCALE", b.v("SUBTRACT", G["Fire Color"], rb), scale=fire), label="fire colour")
-    hs = b.m("MINIMUM", smooth01(b, b.sat(b.m("DIVIDE", b.m("SUBTRACT", u0, G["Highlight Start"]),
-                                                   b.m("SUBTRACT", G["Highlight End"], G["Highlight Start"])))), 1.0)
-    soft = G["Highlight Soft"]
-    hk = b.m("MULTIPLY_ADD", b.m("SUBTRACT", 1.0, G["Highlight Range"]), b.m("SUBTRACT", -1.0, soft), soft)
-    hv = b.sat(b.m("SUBTRACT", b.m("MULTIPLY", ch("Highlight"), soft), hk))
-    hl = b.m("MULTIPLY", hs, hv, label="highlight")
-    lit = b.v("SCALE", c, scale=G["Highlight Light"])
-    c = b.v("ADD", lit, b.v("SCALE", b.v("SUBTRACT", b.v("SCALE", c, scale=G["Highlight Dark"]), lit), scale=hl))
-    fade = lambda x, lo, hi: smooth01(b, b.sat(b.m("DIVIDE", b.m("SUBTRACT", x, lo), b.m("SUBTRACT", hi, lo))))
-    fi_lo, fi_hi, _ = b.sepxyz(G["Fire 2 Fade In"])
-    fo_lo, fo_hi, _ = b.sepxyz(G["Fire 2 Fade Out"])
-    f2 = b.m("MULTIPLY", b.m("MULTIPLY", ch("Fire 2"), fade(b.m("SUBTRACT", 1.0, u0), fi_lo, fi_hi)), fade(u0, fo_lo, fo_hi),
-             label="fire 2")
-    c = b.v("ADD", c, b.v("SCALE", G["Fire 2 Color"], scale=f2))
-    dv = ch("Dissolve")
-    sw = b.m("MAXIMUM", b.m("SUBTRACT", 1.0, smooth01(b, b.sat(b.m("MULTIPLY", b.m("SUBTRACT", u0, b.m("SUBTRACT", G["Dissolve Switch"],
-                                                                                                         0.25)), 2.0)))), 0.0)
-    base = b.m("ADD", ch("Mask"), sw, label="mask and switch")
-    ds = G["Dissolve Soft"]
-
-    def cut(rng):
-        k = b.m("MULTIPLY_ADD", b.sat(b.m("SUBTRACT", 1.0, b.m("ADD", rng, base))), b.m("SUBTRACT", -1.0, ds), ds)
-        return b.sat(b.m("SUBTRACT", b.m("MULTIPLY", dv, ds), k))
-
-    keep = cut(G["Dissolve Range"])
-    outer = cut(b.m("ADD", G["Dissolve Range"], G["Dissolve Edge Width"]))
-    edge = b.m("MULTIPLY", b.m("SUBTRACT", keep, outer), smooth01(b, b.sat(b.m("MULTIPLY", b.m("SUBTRACT", u0, 0.6), -5.0))),
-               label="dissolve edge")
-    c = b.v("ADD", c, b.v("SCALE", b.v("SUBTRACT", G["Dissolve Edge Color"], c), scale=edge))
-    rgb = b.v("MULTIPLY", b.v("MULTIPLY", c, G["Brightness"]), G["Day Color"])
-    rgb = b.v("SCALE", b.v("MULTIPLY", rgb, fx_tint(b)), scale=fx_bright(b), label="rgb")
-    b.new_frame("Alpha: dissolve * mask 2[ch] * sat(pow(|N.V|, edge power) / edge blur) (soft-particle depth fade left out)",
-                rows=4, color=(0.2, 0.2, 0.25))
-    geo = b.new("ShaderNodeNewGeometry")
-    ndv = b.m("MAXIMUM", b.m("ABSOLUTE", b.v("DOT_PRODUCT", geo.outputs["Normal"], geo.outputs["Incoming"])), 1e-4)
-    eb = b.m("DIVIDE", b.m("POWER", ndv, G["Edge Blur Power"]), G["Edge Blur"], clamp=True, label="edge blur")
-    m2 = channel(b, post["Mask 2"], post["Mask 2 Alpha"], G["Mask 2 Channel"])
-    alpha = b.m("MULTIPLY", b.m("MULTIPLY", keep, m2), eb, clamp=True, label="alpha")
-    b.new_frame("Output: game blend mode and culling (GI Particle Blend)", rows=2, color=(0.2, 0.15, 0.25))
-    pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
-    link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
-    finish(g, go, b)
+    b.new_frame("Game values", rows=1, color=(0.25, 0.2, 0.15), colw=320)
+    P = b.group("GI Flame Ribbon Values", "Params", **{n.replace(" ", "__"): G[n] for n, t, d in FLAMERIB if n not in FLAMERIB_DIRECT}).outputs["Params"]
+    b.new_frame("Maps", rows=1, color=(0.2, 0.2, 0.2), colw=320)
+    U = b.group("GI Flame Ribbon UVs", "UVs", Params=P).outputs["UVs"]
+    M = b.group("GI Flame Ribbon Maps", "Maps", Flame__Ribbon__Maps=G["Flame Ribbon Maps"], Params=P, UVs=U).outputs["Masks"]
+    W = b.group("GI Flame Ribbon Warp", "Warped maps", Flame__Ribbon__Maps=G["Flame Ribbon Maps"], Params=P, UVs=U, Masks=M).outputs["Warped"]
+    b.new_frame("Colour and dissolve", rows=2, color=(0.25, 0.2, 0.12), colw=320)
+    c = b.group("GI Flame Ribbon Colour", "Colour", Params=P, UVs=U, Masks=M, Warped=W).outputs["Color"]
+    D = b.group("GI Flame Ribbon Dissolve", "Dissolve", Params=P, UVs=U, Masks=M).outputs["Dissolve"]
+    b.new_frame("Output", rows=1, color=(0.2, 0.15, 0.25), colw=320)
+    out = b.group("GI Flame Ribbon Output", "Output", Color=c, Params=P, Warped=W, Dissolve=D, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
+    link(g, out.outputs["Shader"], "Shader", go)
+    finish(g, go, b, barrier=False)
 
 
 RAMP_TEX = ("Noise", "Base", "Dissolve", "Mask", "Second Mask")
@@ -4137,7 +4682,6 @@ def particle_ramp_group():
     b.new_frame("Output: game blend mode and culling (GI Particle Blend)", rows=2, color=(0.2, 0.15, 0.25))
     pb = b.group("GI Particle Blend", Color=rgb, Alpha=alpha, Blend__Mode=G["Blend Mode"], Cull__Front=G["Cull Front"])
     link(g, pb.outputs["Shader"], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -4174,6 +4718,31 @@ CBUV2 = [("UV2 Blend Lerp Mode", "INT", 0), ("UV2 Blend Direction", "INT", 0), (
 CBUV2_MAPS = (("Noise", "RGBA"), ("Noise Alpha", "FLOAT"), ("Mask", "RGBA"))
 
 
+BLEND_CHANNEL = ("Overlay", "Soft Light", "Hard Light", "Dodge", "Burn")
+
+
+def blend_channel_group():
+    g, gi, go, b = start("GI Blend Channel")
+    sock(g, "Base", IN, F, 0.0)
+    sock(g, "Top", IN, F, 0.0)
+    for n in BLEND_CHANNEL:
+        sock(g, n, OUT, F)
+    b.new_frame("One channel", rows=8, color=(0.2, 0.15, 0.25))
+    bc, tc = gi.outputs["Base"], gi.outputs["Top"]
+    lo = b.m("MULTIPLY", b.m("MULTIPLY", bc, tc), 2.0)
+    ib, it = b.m("SUBTRACT", 1.0, bc), b.m("SUBTRACT", 1.0, tc)
+    hi = b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("MULTIPLY", ib, it), 2.0))
+    link(g, b.mixf(b.m("GREATER_THAN", bc, 0.5), lo, hi), "Overlay", go)
+    top_hi = b.m("GREATER_THAN", tc, 0.5)
+    s_lo = b.m("ADD", bc, b.m("DIVIDE", b.m("MULTIPLY", ib, tc), b.m("MULTIPLY", b.m("MAXIMUM", it, 1e-4), 2.0)))
+    s_hi = b.m("SUBTRACT", bc, b.m("DIVIDE", b.m("MULTIPLY", ib, it), b.m("MULTIPLY", b.m("MAXIMUM", tc, 1e-4), 2.0)))
+    link(g, b.mixf(top_hi, s_lo, s_hi), "Soft Light", go)
+    link(g, b.mixf(top_hi, hi, lo), "Hard Light", go)
+    link(g, b.m("MINIMUM", b.m("DIVIDE", bc, b.m("MAXIMUM", it, 0.001)), 1.0), "Dodge", go)
+    link(g, b.m("MAXIMUM", b.m("SUBTRACT", 1.0, b.m("DIVIDE", ib, b.m("MAXIMUM", tc, 0.001))), 0.0), "Burn", go)
+    finish(g, go, b, barrier=False)
+
+
 def blend_mode_group():
     g, gi, go, b = start("GI Blend Mode")
     sock(g, "Base", IN, C, WHITE)
@@ -4203,18 +4772,10 @@ def blend_mode_group():
     mul = b.v("MULTIPLY", B0, T0, label="multiply")
     scr = b.v("SUBTRACT", one, b.v("MULTIPLY", b.v("SUBTRACT", one, B0), b.v("SUBTRACT", one, T0)), label="screen")
     ch, sl, hl, dg, bn = [], [], [], [], []
-    for bc, tc in zip(b.sep(B0), b.sep(T0)):
-        lo = b.m("MULTIPLY", b.m("MULTIPLY", bc, tc), 2.0)
-        ib, it = b.m("SUBTRACT", 1.0, bc), b.m("SUBTRACT", 1.0, tc)
-        hi = b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("MULTIPLY", ib, it), 2.0))
-        ch.append(b.mixf(b.m("GREATER_THAN", bc, 0.5), lo, hi))
-        top_hi = b.m("GREATER_THAN", tc, 0.5)
-        s_lo = b.m("ADD", bc, b.m("DIVIDE", b.m("MULTIPLY", ib, tc), b.m("MULTIPLY", b.m("MAXIMUM", it, 1e-4), 2.0)))
-        s_hi = b.m("SUBTRACT", bc, b.m("DIVIDE", b.m("MULTIPLY", ib, it), b.m("MULTIPLY", b.m("MAXIMUM", tc, 1e-4), 2.0)))
-        sl.append(b.mixf(top_hi, s_lo, s_hi))
-        hl.append(b.mixf(top_hi, hi, lo))
-        dg.append(b.m("MINIMUM", b.m("DIVIDE", bc, b.m("MAXIMUM", it, 0.001)), 1.0))
-        bn.append(b.m("MAXIMUM", b.m("SUBTRACT", 1.0, b.m("DIVIDE", ib, b.m("MAXIMUM", tc, 0.001))), 0.0))
+    for k, bc, tc in zip("RGB", b.sep(B0), b.sep(T0)):
+        one_ = b.group("GI Blend Channel", "channel " + k, Base=bc, Top=tc).outputs
+        for lst, n in zip((ch, sl, hl, dg, bn), BLEND_CHANNEL):
+            lst.append(one_[n])
     ov = b.xyz(*ch, label="overlay")
     res = b.index_switch("RGBA", b.m("MINIMUM", G["Mode"], 8.0), [T0, mul, ov, scr, b.xyz(*sl, label="soft light"),
                                                                   b.xyz(*hl, label="hard light"), b.xyz(*dg, label="dodge"),
@@ -4935,6 +5496,7 @@ def mag_force_group():
     nz2 = b.m("MULTIPLY", b.m("MULTIPLY_ADD", channel(b, mm2["Noise 2"], mm2["Noise 2 Alpha"], G["Mag 2 Noise Channel"]), 2.0, -1.0),
               G["Mag 2 Noise Intensity"])
     nz2 = b.switch("FLOAT", G["Mag 2 Line Noise"], 0.0, nz2, "Mag 2 Line Noise")
+    b.new_frame("Layer 2 lines", rows=10, color=(0.15, 0.2, 0.25))
     l2x, l2y, _ = b.sepxyz(G["Mag 2 Line Dir"])
     ph2 = b.m("FRACT", b.m("MULTIPLY_ADD", b.m("ADD", b.v("DOT_PRODUCT", uv_set(b, G["Mag 2 Line UV"], 2),
                                                           b.v("NORMALIZE", b.xyz(l2x, l2y, 0.0))), nz2),
@@ -4952,12 +5514,14 @@ def mag_force_group():
     l2 = b.v("SCALE", b.v("MULTIPLY", b.v("MULTIPLY", G["Mag 2 Line Color"], lr2), b.v("SCALE", fx_tint(b), scale=fx_bright(b))),
              scale=a2, label="line 2")
     l2 = b.switch("VECTOR", G["Mag Force 2"], b.xyz(0.0, 0.0, 0.0), l2, "Mag Force 2")
+    b.new_frame("Layer 2 gradient", rows=8, color=(0.15, 0.2, 0.25))
     lm = local_dir_mask(b, G["Local Dir Mask"], G["Local Dir Mask Dir"], G["Local Dir Mask Range"], G["Local Dir Mask Fade"])
     gv = b.switch("FLOAT", G["Mag Ramp Invert"], lm, b.m("SUBTRACT", 1.0, lm), "Mag Ramp Invert")
     glo, ghi, _ = b.sepxyz(G["Mag Ramp Clamp"])
     gv = b.m("MINIMUM", b.m("MAXIMUM", gv, glo), ghi, label="ramp clamp")
     grc = b.v("SCALE", b.evaluate(G["Mag Force Maps"], [("Gradient Ramp UV", "VECTOR", b.xyz(gv, 0.5, 0.0))], [("Gradient Ramp", "RGBA")],
                                   "gradient ramp")["Gradient Ramp"], scale=G["Mag Ramp Intensity"], label="ramp x intensity")
+    b.new_frame("Blend", rows=10, color=(0.15, 0.2, 0.25))
     ci, co, cur = le_chain(b, G, "Mag Force", "Mag Force")
     al = b.switch("FLOAT", G["Mag Layer 1"], 0.0, al, "Mag Layer 1")
     ar = b.switch("FLOAT", G["Mag Layer 1"], 0.0, ar, "Mag Layer 1")
@@ -5260,7 +5824,6 @@ def skirk_trans_group():
     b.link(pb.outputs["Shader"], mix.inputs[1])
     b.link(b.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[2])
     link(g, mix.outputs[0], "Shader", go)
-    value_barrier(g, b)
     finish(g, go, b)
 
 
@@ -6223,6 +6786,11 @@ SPARKLE = [(n, t, d) for n, t, d, k in SPARKLE_SPEC]
 
 
 def sparkle_hash4(b, sx, sy):
+    o = b.group("GI Sparkle Hash", "hash", X=sx, Y=sy).outputs
+    return [o["Hash %d" % i] for i in range(1, 5)]
+
+
+def sparkle_hash_nodes(b, sx, sy):
     p = [b.m("FRACT", b.m("MULTIPLY", s, k)) for s, k in ((sx, 0.0973), (sy, 0.103), (sx, 0.1031), (sy, 0.0973))]
     d = None
     for a, c in ((2, 3), (1, 0), (0, 2), (3, 1)):
@@ -6247,7 +6815,7 @@ def sparkle_offset(b, cx, cy):
             for s, lbl in ((q2, "offset x"), (q1, "offset y"))]
 
 
-def sparkle_dot(b, G, fx, fy, h, cx, cy, lo, size, t, cam, label):
+def sparkle_dot_nodes(b, G, fx, fy, h, cx, cy, lo, size, t, cam, label):
     clamp = G["Sparkle Center Clamp"]
     c = [b.switch("FLOAT", clamp, v, b.m("MINIMUM", b.m("MAXIMUM", v, lo), 0.75), "Clamp") for v in (cx, cy)]
     dx, dy = b.m("SUBTRACT", fx, c[0]), b.m("SUBTRACT", fy, c[1])
@@ -6258,6 +6826,45 @@ def sparkle_dot(b, G, fx, fy, h, cx, cy, lo, size, t, cam, label):
     w = b.m("SINE", b.m("MULTIPLY_ADD", ph, 6.28318548, b.m("MULTIPLY", t, G["Sparkle Frequency"])))
     w = b.m("POWER", b.m("MAXIMUM", w, 0.0), G["Sparkle Fade Softness"])
     return b.m("MULTIPLY", b.m("MULTIPLY", s, w), ge(b, h[3], b.m("SUBTRACT", 1.0, dn)), label=label)
+
+
+def sparkle_hash_group():
+    g, gi, go, b = start("GI Sparkle Hash")
+    sock(g, "X", IN, F, 0.0)
+    sock(g, "Y", IN, F, 0.0)
+    for i in range(1, 5):
+        sock(g, "Hash %d" % i, OUT, F)
+    b.new_frame("Hash", rows=8, color=(0.2, 0.2, 0.2))
+    for i, v in enumerate(sparkle_hash_nodes(b, gi.outputs["X"], gi.outputs["Y"])):
+        link(g, v, "Hash %d" % (i + 1), go)
+    finish(g, go, b, barrier=False)
+
+
+SPARKLE_DOT = ("Sparkle Density", "Sparkle Frequency", "Sparkle Fade Softness")
+SPARKLE_DOT_IN = ("Cell X", "Cell Y", "Hash 3", "Hash 4", "Center X", "Center Y", "Lowest", "Size", "Time", "Camera Phase")
+
+
+def sparkle_dot_group():
+    g, gi, go, b = start("GI Sparkle Dot")
+    for n in SPARKLE_DOT_IN + SPARKLE_DOT:
+        sock(g, n, IN, F, 0.0)
+    sock(g, "Sparkle Center Clamp", IN, BO, False)
+    sock(g, "Dot", OUT, F)
+    G = gi.outputs
+    b.new_frame("Dot", rows=8, color=(0.15, 0.2, 0.25))
+    v = sparkle_dot_nodes(b, G, G["Cell X"], G["Cell Y"], (None, None, G["Hash 3"], G["Hash 4"]), G["Center X"], G["Center Y"], G["Lowest"],
+                          G["Size"], G["Time"], G["Camera Phase"], "dot")
+    link(g, v, "Dot", go)
+    finish(g, go, b, barrier=False)
+
+
+def sparkle_dot(b, G, fx, fy, h, cx, cy, lo, size, t, cam, label):
+    n = b.group("GI Sparkle Dot", label)
+    for k, v in zip(SPARKLE_DOT_IN, (fx, fy, h[2], h[3], cx, cy, lo, size, t, cam)):
+        b.put(n.inputs[k], v)
+    for k in SPARKLE_DOT + ("Sparkle Center Clamp",):
+        b.put(n.inputs[k], G[k])
+    return n.outputs["Dot"]
 
 
 def sparkle_group():
@@ -6442,6 +7049,26 @@ def line_hash(b, a, k, label=None):
     return b.m("FLOOR", b.m("MULTIPLY", b.m("FRACT", b.m("MULTIPLY", x, 52.9829178)), 4096.0), label=label)
 
 
+def metatron_line_group():
+    g, gi, go, b = start("GI Metatron Line")
+    for n in ("Index", "X", "Y", "Seed", "Count", "Width", "Softness"):
+        sock(g, n, IN, F, 0.0)
+    sock(g, "Line", OUT, F)
+    G = gi.outputs
+    b.new_frame("Point and angle", rows=8, color=(0.2, 0.2, 0.2))
+    a = b.m("FLOOR", b.m("MULTIPLY_ADD", G["Seed"], 901.0, G["Index"]))
+    cx = b.m("MULTIPLY_ADD", line_hash(b, a, 1.0), 0.00048828125, -1.0)
+    cy = b.m("MULTIPLY_ADD", line_hash(b, a, 2.0), 0.00048828125, -1.0)
+    an = b.m("MULTIPLY", b.m("FLOOR", b.m("MULTIPLY", line_hash(b, a, 3.0), 0.0625)), 0.0245436933)
+    b.new_frame("Line", rows=6, color=(0.22, 0.15, 0.2))
+    nx, ny = b.m("MULTIPLY", b.m("SINE", an), -1.0), b.m("COSINE", an)
+    dd = b.m("SUBTRACT", b.m("ABSOLUTE", b.m("MULTIPLY_ADD", b.m("SUBTRACT", G["X"], cx), nx,
+                                             b.m("MULTIPLY", b.m("SUBTRACT", G["Y"], cy), ny))), G["Width"])
+    ln = b.m("SUBTRACT", 1.0, b.smooth01(b.sat(b.m("DIVIDE", dd, G["Softness"]))))
+    link(g, b.m("MULTIPLY", ln, b.m("LESS_THAN", G["Index"], G["Count"])), "Line", go)
+    finish(g, go, b, barrier=False)
+
+
 def mask_ramp_group():
     g, gi, go, b = start("GI Metatron Mask Ramp")
     sock(g, "Metatron Mask Ramp", IN, BO, False)
@@ -6502,15 +7129,7 @@ def mask_ramp_group():
     aa = b.m("MAXIMUM", b.m("MULTIPLY", P("Bone Line Softness"), 0.01), 0.002)
     acc = 0.0
     for i in range(16):
-        a = b.m("FLOOR", b.m("MULTIPLY_ADD", seed, 901.0, float(i)))
-        cx = b.m("MULTIPLY_ADD", line_hash(b, a, 1.0), 0.00048828125, -1.0)
-        cy = b.m("MULTIPLY_ADD", line_hash(b, a, 2.0), 0.00048828125, -1.0)
-        an = b.m("MULTIPLY", b.m("FLOOR", b.m("MULTIPLY", line_hash(b, a, 3.0), 0.0625)), 0.0245436933)
-        nx, ny = b.m("MULTIPLY", b.m("SINE", an), -1.0), b.m("COSINE", an)
-        dd = b.m("SUBTRACT", b.m("ABSOLUTE", b.m("MULTIPLY_ADD", b.m("SUBTRACT", px, cx), nx,
-                                                 b.m("MULTIPLY", b.m("SUBTRACT", py, cy), ny))), wd)
-        ln = b.m("SUBTRACT", 1.0, b.smooth01(b.sat(b.m("DIVIDE", dd, aa))))
-        ln = b.m("MULTIPLY", ln, b.m("LESS_THAN", float(i), cnt), label="line %d" % (i + 1))
+        ln = b.group("GI Metatron Line", "line %d" % (i + 1), Index=float(i), X=px, Y=py, Seed=seed, Count=cnt, Width=wd, Softness=aa).outputs["Line"]
         acc = ln if i == 0 else b.m("MAXIMUM", acc, ln)
     la = b.m("MULTIPLY", b.sat(b.m("MULTIPLY", acc, b.sat(P("Bone Line Alpha")))), b.sat(P("Bone Strip Alpha")))
     la = b.switch("FLOAT", P("Bone Lines"), 0.0, la, "Bone Lines")
@@ -7034,6 +7653,7 @@ def uber_crystal_group():
              b.v("SCALE", n, scale=b.m("ADD", b.m("MULTIPLY", eta, c), b.m("SQRT", b.m("MAXIMUM", k, 0.0)))), label="refract")
     rr = b.v("SCALE", rr, scale=ge(b, k, 0.0))
     dvec = b.switch("VECTOR", P("Refraction"), n, rr, "Refraction")
+    b.new_frame("Facet UV", rows=12, color=(0.15, 0.2, 0.25))
     ux, uy, uz = b.sepxyz(b.v("NORMALIZE", unity_axes(b, dvec)))
     ax, ay, az = b.m("ABSOLUTE", ux), b.m("ABSOLUTE", uy), b.m("ABSOLUTE", uz)
     mx = ge(b, ax, b.m("MAXIMUM", ay, az), "x major")
@@ -7044,6 +7664,7 @@ def uber_crystal_group():
     fv = b.m("ADD", b.m("ADD", b.m("MULTIPLY", mx, sx(uy, ax)), b.m("MULTIPLY", my, sx(uz, ay))), b.m("MULTIPLY", mz, sx(uy, az)))
     ts = b.m("FLOOR", P("Tex Scale"))
     fuv = b.xyz(b.m("MULTIPLY", b.m("MULTIPLY_ADD", fu, 0.5, 0.5), ts), b.m("MULTIPLY", b.m("MULTIPLY_ADD", fv, 0.5, 0.5), ts), 0.0, "facet UV")
+    b.new_frame("Cube and matcap UV", rows=10, color=(0.15, 0.2, 0.25))
     cvw = b.v("SCALE", vw, scale=b.switch("FLOAT", P("Cube Inverse"), 1.0, -1.0, "Cube Inverse"))
     rq = b.v("SUBTRACT", cvw, b.v("SCALE", n, scale=b.m("MULTIPLY", b.v("DOT_PRODUCT", cvw, n), 2.0)), label="cube dir")
     vt = b.new("ShaderNodeVectorTransform", vector_type="NORMAL", convert_from="WORLD", convert_to="CAMERA")
@@ -7080,6 +7701,7 @@ def uber_crystal_group():
                                             ("Parallax UV", "VECTOR", puv), ("Parallax Mask UV", "VECTOR", muv0),
                                             ("Parallax Flow UV", "VECTOR", fluv)],
                     list(UBERCRYSTAL_MAPS), "crystal maps")
+    b.new_frame("Internal light", rows=10, color=(0.15, 0.2, 0.25))
     fr, fg, _ = b.sep(mp["Facet"], "facet xy")
     fxn, fyn = b.m("MULTIPLY_ADD", fr, 2.0, -1.0), b.m("MULTIPLY_ADD", fg, 2.0, -1.0)
     fzn = b.m("SQRT", b.m("MAXIMUM", b.m("SUBTRACT", 1.0, b.m("MINIMUM", b.m("ADD", b.m("MULTIPLY", fxn, fxn), b.m("MULTIPLY", fyn, fyn)), 1.0)), 0.0))
@@ -7760,8 +8382,11 @@ def v2_layer_group():
     win = b.new("ShaderNodeTexCoord").outputs["Window"]
     zero = b.xyz(0.0, 0.0, 0.0, "no UV")
     buv = v2_uv(b, G, "Base V2", [uv0, uv0, win, zero, uv0, uv1], t, shift=True, rand=True)
+    b.new_frame("Mask UV", rows=8, color=(0.15, 0.2, 0.25))
     muv = v2_uv(b, G, "Mask V2", [uv0, uv0, win, uv0, uv1, zero], t)
+    b.new_frame("Mask ID1 UV", rows=8, color=(0.15, 0.2, 0.25))
     iuv = v2_uv(b, G, "Mask V2 ID1", [uv0, uv0, win, uv0, uv1, zero], t)
+    b.new_frame("V2 maps", rows=8, color=(0.15, 0.2, 0.25))
     mp = b.evaluate(G["V2 Maps"], [("Base V2 UV", "VECTOR", buv), ("Mask V2 UV", "VECTOR", muv), ("Mask V2 ID1 UV", "VECTOR", iuv)],
                     list(V2_MAPS), "V2 maps")
     b.new_frame("Base V2: channel 0 = RGB, 1-4 = R G B A, 5 = black; channels tint lerp(tint 2, tint 1, sat(scale x c)); "
@@ -8072,6 +8697,7 @@ def gel_bubbles_group():
     col = None
     for layer, flow, uvoff in (("A", b.m("MULTIPLY", t_, b.m("ADD", G["Gel Flow Speed"], G["Gel Flow Delta"])), G["Gel Layer UV Offset"]),
                                ("B", b.m("MULTIPLY", t_, G["Gel Flow Speed"]), (0.0, 0.0, 0.0))):
+        b.new_frame("Layer " + layer, rows=10, color=(0.25, 0.2, 0.15))
         tt, xx, ww = h["T" + layer], h["X" + layer], h["W" + layer]
         uv = b.v("ADD", b.xyz(xx, b.m("MULTIPLY_ADD", ww, inv_w, flow), 0.0), uvoff)
         uv = b.v("MULTIPLY_ADD", uv, G["Gel Tex Scale"], G["Gel Tex Offset"], label="layer %s UV" % layer)
@@ -8108,6 +8734,22 @@ def pick_channel(b, c, ch):
 
 
 def mermaid_blend(b, mode, base, top):
+    return b.group("GI Mermaid Blend Modes", "blend", Mode=mode, Base=base, Effect=top).outputs["Color"]
+
+
+def mermaid_blend_group():
+    g, gi, go, b = start("GI Mermaid Blend Modes")
+    sock(g, "Mode", IN, I, 0)
+    sock(g, "Base", IN, C, (0.0, 0.0, 0.0))
+    sock(g, "Effect", IN, C, (0.0, 0.0, 0.0))
+    sock(g, "Color", OUT, C)
+    G = gi.outputs
+    b.new_frame("Blend modes", rows=8, color=(0.22, 0.15, 0.2))
+    link(g, mermaid_blend_nodes(b, G["Mode"], G["Base"], G["Effect"]), "Color", go)
+    finish(g, go, b, barrier=False)
+
+
+def mermaid_blend_nodes(b, mode, base, top):
     nz = b.m("SUBTRACT", 1.0, b.m("MINIMUM", b.m("ADD", b.m("COMPARE", mode, 0.0, 0.5), b.m("ADD", b.m("COMPARE", mode, 1.0, 0.5),
                                                                                             b.m("COMPARE", mode, 5.0, 0.5))), 1.0),
              label="HDR protect (modes 2-4)")
@@ -8273,6 +8915,7 @@ def char_dissolve_group():
     duvs, grads = [], []
     for pre, feat, suf in CDIS_LAYERS:
         P = lambda n: G[pre + n]
+        b.new_frame("Layer UV " + ("2" if duvs else "1"), rows=10, color=(0.15, 0.2, 0.25))
         tuv = uv_set(b, b.m("MINIMUM", P("UV"), 2.0), 3, feat + " UV set")
         tuv = scroll(b.v("MULTIPLY_ADD", tuv, P("Scale"), P("Offset")), P("Speed U"), P("Speed V"))
         duvs.append(b.v("ADD", tuv, b.xyz(b.m("MULTIPLY", nv, P("Noise")), b.m("MULTIPLY", nv, P("Noise")), 0.0), label=feat + " UV"))
@@ -8282,6 +8925,7 @@ def char_dissolve_group():
         grads.append(b.index_switch("FLOAT", b.m("MINIMUM", P("Mode"), 4.0),
                                     [b.v("DOT_PRODUCT", uv0, d2), b.v("DOT_PRODUCT", uv1, d2), b.v("DOT_PRODUCT", obj, dn),
                                      b.v("DOT_PRODUCT", wrl, dn), b.v("DOT_PRODUCT", uv2, d2)], feat + " gradient"))
+    b.new_frame("Dissolve maps", rows=10, color=(0.15, 0.2, 0.25))
     dm = b.evaluate(G["Dissolve Maps"], [("Dissolve UV", "VECTOR", duvs[0]), ("Dissolve 2 UV", "VECTOR", duvs[1])], list(CDIS_MAPS),
                     "dissolve maps")
     vs, ts = [], []
@@ -10926,6 +11570,7 @@ def mark(g, key, sig):
 
 
 BUILT_NOW = []
+RETIRED = []
 _fresh_group = fresh_group
 
 
@@ -10951,6 +11596,9 @@ def run_builder(fn, sig):
     fn()
     commit_all()
     made = list(dict.fromkeys(BUILT_NOW))
+    old = [g for g in bpy.data.node_groups if g.get("gs_builder") == fn.__name__ and g.name not in made]
+    drop_unused(RETIRED + [g for g in old if g not in RETIRED])
+    RETIRED.clear()
     for n in made:
         g = bpy.data.node_groups.get(n)
         if g is not None:
@@ -10962,7 +11610,7 @@ def run_builder(fn, sig):
 
 ONLY = globals().get("ONLY_FAMILIES") or ()
 FULL = bool(globals().get("FULL_REBUILD"))
-STAGE_BUILDERS = (sun_dir_group, unlit_group, light_group, surface_group, diffuse_group, face_group, specular_group, metal_group, leather_group, rim_screen_vector, hair_shadow_vector, combine_group, game_values_group, normal_decode_group, output_group, rim_aov_group, stencil_aov_group, hair_shadow_aov_group, expression_layer_group, expression_group, see_through_group, hair_shadow_group, eye_iris_group, eye_rings_group, eye_finish_group, eye_uber_group, mask_weights_group, outline_hull_group, outline_color_group, uber_hand_group, outline_shell_mix_group, hand_cut_group, outline_aov_group, outline_group, weapon_group, music_group, fire_group, star_group, mosaic_group, parallax_group, lamp_group, skk_group, extras_group, palette_group, slime_group, triplanar_group, lava_group, vertex_ani_group, effigy_ice_group, effigy_fire_group, effigy_water_group, particle_blend_group, dissolve_group, particle_fresnel_group, rain_coat_group, particle_ramp_group, necalevia_group, devourer_group, eldritch_group, texture_line_group, death_dissolve_group, abyss_group, uv_move_group, blend_mode_group, skirk_star_group, star_cloth_group, skirk_trans_group, cloak_flow_group, effect_stages_group, nbr_specular_group, starflow_group, color_blend_uv2_group, ggx_group, crystal_surface_group, crystal_group, frozen_group, emission_ramp_group, mag_force_group, granite_group, shining_cell_group, shining_layer_group, shining_group, stockings_normal_group, stockings_group, uber_crystal_group, sdf_crack_group, fresnel_noise_group, v2_layer_group, yuv_eye_group, skin_tone_group, dissolve_lerp_group, cutoff_mask_group, status_dissolve_group, track_group, devourer_simple_group, water_animal_group, magnetic_group, tint_blend_group, data_stripe_group, iridescence_group, parallax_v2_group, metatron_decal_group, face_decal_group, shell_fur_cut_group, shell_fur_light_group, star_twinkle_group, sparkle_group, light_flow_group, sdf_spec_group, mask_ramp_group, gel_tri_group, gel_segment_group, gel_bubbles_group, mermaid_group, char_dissolve_group, nightsoul_color_group, nightsoul_group, nightsoul_outline_group, noise_flow_group, status_frozen_group, status_petrified_group, fake_point_group, character_style_group, hair_flame_group, vat_flame_group, flame_ribbon_group, hand_effect_group, glass_group, wing_dots_group, wing_lines_group, wing_reflection_group, wing_detail_group, wing_group)
+STAGE_BUILDERS = (sun_dir_group, channel_pick_group, unlit_group, light_group, surface_group, diffuse_group, face_group, specular_group, metal_group, leather_group, rim_screen_vector, hair_shadow_vector, combine_group, game_values_group, normal_decode_group, output_group, rim_aov_group, stencil_aov_group, hair_shadow_aov_group, expression_layer_group, expression_group, see_through_group, hair_shadow_group, eye_iris_group, eye_rings_group, eye_finish_group, eye_uber_group, mask_weights_group, outline_hull_group, outline_color_group, uber_hand_group, outline_shell_mix_group, hand_cut_group, outline_aov_group, outline_group, weapon_group, music_group, fire_group, star_group, mosaic_group, parallax_group, lamp_group, skk_group, extras_group, palette_group, slime_group, triplanar_group, lava_group, vertex_ani_group, effigy_ice_group, effigy_fire_group, effigy_water_group, particle_blend_group, dissolve_group, particle_fresnel_group, rain_coat_group, particle_ramp_group, necalevia_group, devourer_group, eldritch_group, texture_line_group, death_dissolve_group, abyss_group, uv_move_group, blend_channel_group, blend_mode_group, skirk_star_group, star_cloth_group, skirk_trans_group, cloak_flow_group, effect_stages_group, nbr_specular_group, starflow_group, color_blend_uv2_group, ggx_group, crystal_surface_group, crystal_group, frozen_group, emission_ramp_group, mag_force_group, granite_group, shining_cell_group, shining_layer_group, shining_group, stockings_normal_group, stockings_group, uber_crystal_group, sdf_crack_group, fresnel_noise_group, v2_layer_group, yuv_eye_group, skin_tone_group, dissolve_lerp_group, cutoff_mask_group, status_dissolve_group, track_group, devourer_simple_group, water_animal_group, magnetic_group, tint_blend_group, data_stripe_group, iridescence_group, parallax_v2_group, metatron_decal_group, face_decal_group, shell_fur_cut_group, shell_fur_light_group, star_twinkle_group, sparkle_hash_group, sparkle_dot_group, sparkle_group, light_flow_group, sdf_spec_group, metatron_line_group, mask_ramp_group, gel_tri_group, gel_segment_group, gel_bubbles_group, mermaid_blend_group, mermaid_group, char_dissolve_group, nightsoul_color_group, nightsoul_group, nightsoul_outline_group, noise_flow_group, status_frozen_group, status_petrified_group, fake_point_group, character_style_group, hair_flame_group, vat_flame_group, flame_ribbon_values_group, flame_ribbon_uvs_group, flame_ribbon_maps_group, flame_ribbon_warp_group, flame_ribbon_color_group, flame_ribbon_dissolve_group, flame_ribbon_output_group, flame_ribbon_group, hand_effect_group, glass_group, wing_dots_group, wing_lines_group, wing_reflection_group, wing_detail_group, wing_group)
 REBUILT = []
 def spec_sig():
     h = hashlib.sha1()
@@ -11013,4 +11661,5 @@ for _fam, _stages in (ONLY or FAMILY_STAGES):
 for _name, _layers in (() if ONLY else fx_group_layers().items()):
     record_layers(bpy.data.node_groups[_name], _layers)
 commit_all()
+drop_unused([g for g in bpy.data.node_groups if g.name.startswith("GI ") and re.search(r" \((building|old)\)(\.\d+)?$", g.name)])
 result = {n: len(bpy.data.node_groups[n].nodes) for n, st in ONLY} if ONLY else {g.name: len(g.nodes) for g in bpy.data.node_groups if g.name.startswith("GI ")}

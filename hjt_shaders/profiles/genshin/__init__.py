@@ -378,6 +378,37 @@ def _append_ready(hg):
         return False
 
 
+def _load_groups(path, want):
+    libs = set(bpy.data.libraries)
+    had = {g for g in bpy.data.node_groups if g.library is not None}
+    with bpy.data.libraries.load(path, link=True) as (src, dst):
+        dst.node_groups = [str(n) for n in src.node_groups if n in want]
+    order, seen = [], set()
+    for root in [g for g in dst.node_groups if g is not None]:
+        stack = [(root, False)]
+        while stack:
+            g, done = stack.pop()
+            if done:
+                order.append(g)
+            elif g not in seen:
+                seen.add(g)
+                stack.append((g, True))
+                stack += [(n.node_tree, False) for n in g.nodes if getattr(n, "node_tree", None) is not None]
+    out = {}
+    for g in order:
+        c = out[g] = g.copy()
+        if "gs_keep" in c.keys():
+            del c["gs_keep"]
+        for n in c.nodes:
+            sub = out.get(getattr(n, "node_tree", None))
+            if sub is not None:
+                n.node_tree = sub
+    named = {g.name: c for g, c in out.items()}
+    bpy.data.batch_remove([g for g in bpy.data.node_groups if g.library is not None and g not in had])
+    bpy.data.batch_remove([lib for lib in bpy.data.libraries if lib not in libs and not lib.users_id])
+    return named
+
+
 def _append_groups(hg):
     lib_p, meta_p = _lib_paths()
     if not (os.path.isfile(lib_p) and os.path.isfile(meta_p)):
@@ -390,20 +421,20 @@ def _append_groups(hg):
     if meta.get("hash") != hg or not meta.get("groups"):
         return None
     want = list(meta["groups"])
-    with bpy.data.libraries.load(lib_p, link=False) as (src, dst):
-        names = [str(n) for n in src.node_groups if n in want]
-        dst.node_groups = list(names)
-    loaded = list(dst.node_groups)
-    for base, g in zip(names, loaded):
-        if g is None:
-            continue
-        old = bpy.data.node_groups.get(base)
-        if old is not None and old != g:
-            old.user_remap(g)
-            bpy.data.node_groups.remove(old)
-        g.name = base
+    loaded = _load_groups(lib_p, want)
+    olds = {n: bpy.data.node_groups.get(n) for n in loaded}
+    olds = {n: o for n, o in olds.items() if o is not None and o != loaded[n]}
+    gone = set(olds.values())
+    users = bpy.data.user_map(subset=gone) if gone else {}
+    for n, o in olds.items():
+        if any(u not in gone for u in users[o]):
+            o.user_remap(loaded[n])
+    if gone:
+        bpy.data.batch_remove(gone)
+    for n, g in loaded.items():
+        g.name = n
         g.use_fake_user = False
-    return {n: len(bpy.data.node_groups[n].nodes) for n in names if n in bpy.data.node_groups}
+    return {n: len(bpy.data.node_groups[n].nodes) for n in loaded}
 
 
 def _plain_group(g, seen=None):
@@ -2173,6 +2204,19 @@ def _draw_see_through(body, context):
                 col.prop(n.inputs[s], "default_value", text=label)
 
 
+def update_opened():
+    t = bpy.data.node_groups.get(POST["compositor"])
+    n = t.nodes.get("GI Rim Screen") if t is not None and t.library is None else None
+    s = n.inputs.get("Transparent Background") if n is not None else None
+    if s is None or t.get("gi_own_film"):
+        return
+    for sc in bpy.data.scenes:
+        if sc.library is None and core.comp_tree(sc, t.name) is not None:
+            sc.render.film_transparent = bool(s.default_value)
+    s.default_value = True
+    t["gi_own_film"] = True
+
+
 def _draw_rim(body, context):
     t = core.comp_tree(context.scene, POST["compositor"])
     n = t.nodes.get("GI Rim Screen") if t is not None else None
@@ -2190,8 +2234,6 @@ def _draw_rim(body, context):
     col = body.column(align=True)
     col.prop(n.inputs["Threshold"], "default_value", text="Depth gap (m)")
     col.prop(n.inputs["Hardness"], "default_value", text="Edge softness (m)")
-    if "Transparent Background" in n.inputs:
-        body.prop(n.inputs["Transparent Background"], "default_value", text="Transparent background")
     body.label(text="Turn on Rim in Shader features", icon="INFO")
 
 

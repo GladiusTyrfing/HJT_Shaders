@@ -118,13 +118,11 @@ def rim_group():
     sock(g, "Weight", "INPUT", F, 0.0)
     sock(g, "Outline", "INPUT", F, 0.0, lo=0.0, hi=1.0)
     sock(g, "Transparent", "INPUT", C, (0.0, 0.0, 0.0))
-    sock(g, "Environment", "INPUT", C, (0.0, 0.0, 0.0))
     sock(g, "Strength", "INPUT", F, 0.8, lo=0.0, hi=8.0)
     sock(g, "Color", "INPUT", C, (0.99, 0.96, 0.74))
     sock(g, "Width", "INPUT", F, 1.0, lo=0.0, hi=5.0)
     sock(g, "Threshold", "INPUT", F, 0.02, lo=0.0, hi=2.0)
     sock(g, "Hardness", "INPUT", F, 0.35, lo=0.0001, hi=1.0)
-    sock(g, "Transparent Background", "INPUT", "NodeSocketBool", False)
     sock(g, "Image", "OUTPUT", C)
     sock(g, "Rim Mask", "OUTPUT", F)
     gi = g.nodes.new("NodeGroupInput")
@@ -190,18 +188,12 @@ def rim_group():
                  b.sat(b.m("MULTIPLY_ADD", b.m("DIVIDE", cb, am), 5.0, 0.3)))
     k = b.m("MULTIPLY", b.m("MULTIPLY", rim, G["Strength"]), G["Alpha"])
     lit = b.v("ADD", G["Image"], b.v("SCALE", b.v("MULTIPLY", lift, G["Color"]), scale=k))
-    b.new_frame("World background back under the character (the film is transparent)", rows=4,
-                color=(0.2, 0.2, 0.2), colw=260)
+    b.new_frame("Render alpha back", rows=4, color=(0.2, 0.2, 0.2), colw=260)
     sa = b.new("CompositorNodeSetAlpha", "Coverage as alpha")
     g.links.new(lit, sa.inputs["Image"])
     g.links.new(G["Alpha"], sa.inputs["Alpha"])
     menu(sa.inputs["Type"], "Replace Alpha", "REPLACE_ALPHA")
-    ao = b.new("CompositorNodeAlphaOver", "Over the world")
-    g.links.new(G["Environment"], ao.inputs["Background"])
-    g.links.new(sa.outputs["Image"], ao.inputs["Foreground"])
-    keep = b.switch("RGBA", G["Transparent Background"], ao.outputs["Image"], sa.outputs["Image"],
-                    "Transparent Background")
-    g.links.new(keep, go.inputs["Image"])
+    g.links.new(sa.outputs["Image"], go.inputs["Image"])
     organize(g, b, go)
     return g
 
@@ -670,9 +662,9 @@ else:
     sock(t, "Image", "INPUT", C, (0.0, 0.0, 0.0))
     sock(t, "Image", "OUTPUT", C)
     b2 = B(t, 0, 0)
-    sc.render.film_transparent = True
+    if old_n is not None and "Transparent Background" in old_n.inputs and not old_t.get("gi_own_film"):
+        sc.render.film_transparent = bool(old_n.inputs["Transparent Background"].default_value)
     for layer in sc.view_layers:
-        layer.use_pass_environment = True
         layer.use_pass_z = True
         layer.eevee.use_pass_transparent = True
         for nm, ty in ((AOV, "VALUE"), (HEAD, "VALUE"), (OUTL, "VALUE"), (RIMV, "COLOR"), (RIMK, "VALUE"), (RIMZ, "VALUE"),
@@ -719,7 +711,6 @@ else:
     n.name = RIM
     t.links.new(hn.outputs["Image"], n.inputs["Image"])
     t.links.new(sn.outputs["Alpha"], n.inputs["Alpha"])
-    t.links.new(rl.outputs["Environment"], n.inputs["Environment"])
     t.links.new(rl.outputs[OUTL], n.inputs["Outline"])
     t.links.new(rl.outputs["Transparent"], n.inputs["Transparent"])
     t.links.new(rl.outputs[RIMZ], n.inputs["Inverse Depth"])
