@@ -1,10 +1,8 @@
 import bpy
-import json
-import os
 
 AGENT = globals().get("AGENT", "Ellen")
 FORM = str(globals().get("FORM", "1"))
-cfg = json.load(open(FORMS, encoding="utf-8"))
+cfg = read_json(FORMS)
 form = cfg["forms"][FORM]
 back = {}
 for f in cfg["forms"].values():
@@ -13,9 +11,7 @@ for f in cfg["forms"].values():
 col = bpy.data.collections[AGENT]
 hidden = set(cfg.get("always_hidden", [])) | set(form["hide"])
 swapped = 0
-for o in col.objects:
-    if o.type != "MESH":
-        continue
+for o in parts_of(col):
     roles = o.get("zzz_roles", "")
     src = o.get("hjt_src_name") or o.name
     if "hair_proxy" in roles:
@@ -40,7 +36,7 @@ for o in col.objects:
                 slot.material = tgt
                 swapped += 1
 proxy = next((o for o in col.all_objects if (o.get("hjt_src_name") or o.name) == form.get("proxy", "")), None)
-for o in col.objects:
+for o in parts_of(col):
     mod = o.modifiers.get("ZZZ Hair Stencil")
     if mod and proxy:
         for it in mod.node_group.interface.items_tree:

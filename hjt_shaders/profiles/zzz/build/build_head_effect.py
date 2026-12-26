@@ -36,7 +36,7 @@ def attach_points():
     p = next((os.path.join(MODEL_DIR, f) for f in os.listdir(MODEL_DIR) if f.endswith("_renderers.json")), None)
     if not p:
         return []
-    return json.load(open(p, encoding="utf-8-sig")).get("attachPoints") or []
+    return read_json(p, {}).get("attachPoints") or []
 
 
 def fit_axes(pairs):
@@ -156,7 +156,7 @@ def particle_colors(root, name, meshes):
     p = os.path.join(root, name + "_renderers.json")
     if not os.path.exists(p):
         return []
-    parts = {_key(e.get("object", "")): e for e in json.load(open(p, encoding="utf-8-sig")).get("particles") or []}
+    parts = {_key(e.get("object", "")): e for e in read_json(p, {}).get("particles") or []}
     done = []
     for o in meshes:
         e = parts.get(_key(o.name))

@@ -1,0 +1,142 @@
+{
+  "entries": [
+    {
+      "id": "2026-12-25",
+      "title": "Genshin Impact shader",
+      "date": "2026-12-25",
+      "new": [
+        "Characters, monsters and weapons get the game's toon look: shadow colours, shine, metal, rim light and outlines.",
+        "Faces get the game's face shadow, from the game's own face maps, that follows the light, hair shadow on the face, and eyes through the hair.",
+        "Facial expressions: pick the game's eye expressions from a picture grid.",
+        "Status effects for any model: Frozen, Petrified, Death and Weapon Dissolve. Weapon Dissolve can start from any side or from an object you pick.",
+        "Nightsoul: characters that have it get the glowing Nightsoul look and outline, with an on/off switch.",
+        "Forms: switch a character between its game states, like Mavuika's Flame and Strong Flame with burning hair and flame ribbons.",
+        "Costume effects like star cloth, sparkles, crystal gems and mermaid tails are found from the game's own material settings.",
+        "Monsters get their own looks: slime jelly, water bodies, glowing magic, machines and dissolves.",
+        "Game bloom and tonemap with the game's colour grading, switched on and off in the Post tab.",
+        "Player-made models (UGC): their own UGC tab in the model list, and a Skin Tone picker with the game's skin tones.",
+        "Every model has its own light, so other lights do not change its 2D look. Turn on ENV Lights to let them.",
+        "Props: skill props like Mavuika's motorcycle and helmet have show / hide buttons in the Look tab. Rebuild keeps your choice."
+      ],
+      "images": [
+        {
+          "match": "toon look",
+          "file": "genshin_characters_1.webp"
+        },
+        {
+          "match": "toon look",
+          "file": "genshin_characters_2.webp"
+        },
+        {
+          "match": "toon look",
+          "file": "genshin_characters_3.webp"
+        },
+        {
+          "match": "toon look",
+          "file": "genshin_characters_4.webp"
+        },
+        {
+          "match": "eyes through the hair",
+          "file": "genshin_eyes.webp"
+        },
+        {
+          "match": "eye expressions",
+          "file": "genshin_expressions_1.webp"
+        },
+        {
+          "match": "eye expressions",
+          "file": "genshin_expressions_2.webp"
+        },
+        {
+          "match": "eye expressions",
+          "file": "genshin_expressions_3.webp"
+        },
+        {
+          "match": "Status effects for any model",
+          "file": "genshin_status_1.webp"
+        },
+        {
+          "match": "Status effects for any model",
+          "file": "genshin_status_2.webp"
+        },
+        {
+          "match": "Status effects for any model",
+          "file": "genshin_status_3.webp"
+        },
+        {
+          "match": "Status effects for any model",
+          "file": "genshin_status_4.webp"
+        },
+        {
+          "match": "Strong Flame",
+          "file": "genshin_forms_1.webp"
+        },
+        {
+          "match": "Strong Flame",
+          "file": "genshin_forms_2.webp"
+        },
+        {
+          "match": "Strong Flame",
+          "file": "genshin_forms_3.webp"
+        },
+        {
+          "match": "Strong Flame",
+          "file": "genshin_forms_4.webp"
+        },
+        {
+          "match": "mermaid tails",
+          "file": "genshin_effects_1.webp"
+        },
+        {
+          "match": "mermaid tails",
+          "file": "genshin_effects_2.webp"
+        },
+        {
+          "match": "mermaid tails",
+          "file": "genshin_effects_3.webp"
+        },
+        {
+          "match": "mermaid tails",
+          "file": "genshin_effects_4.webp"
+        },
+        {
+          "match": "slime jelly",
+          "file": "genshin_monsters_1.webp"
+        },
+        {
+          "match": "slime jelly",
+          "file": "genshin_monsters_2.webp"
+        },
+        {
+          "match": "slime jelly",
+          "file": "genshin_monsters_3.webp"
+        },
+        {
+          "match": "slime jelly",
+          "file": "genshin_monsters_4.webp"
+        },
+        {
+          "match": "slime jelly",
+          "file": "genshin_monsters_5.webp"
+        },
+        {
+          "match": "bloom and tonemap",
+          "file": "genshin_tonemap_off.webp"
+        },
+        {
+          "match": "bloom and tonemap",
+          "file": "genshin_tonemap_on.webp"
+        },
+        {
+          "match": "Skin Tone picker",
+          "file": "genshin_skin_tone.webp"
+        }
+      ],
+      "fixed": [
+        "Mavuika: her flame forms and flame ribbons now show up whatever her model folder is called.",
+        "Expressions: characters like Nicole no longer have their eyes covered when the export has fewer UV maps.",
+        "Weapons: glow sprites, like the one on A Thousand Blazing Suns, show as a soft glow instead of solid squares."
+      ]
+    }
+  ]
+}

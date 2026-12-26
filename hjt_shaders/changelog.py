@@ -5,7 +5,7 @@ import textwrap
 import bpy
 import bpy.utils.previews
 
-from . import releases
+from . import releases, updater
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 FILE = os.path.join(HERE, "changelog.json")
@@ -117,11 +117,13 @@ def _pick_tab(context, unseen_only):
     scene = getattr(context, "scene", None)
     gs = getattr(scene, "hjt_shaders", None) if scene else None
     game = getattr(gs, "game", "") if gs else ""
-    return game if game in ids else ADDON
+    return game if game in ids and entries(game) else ADDON
 
 
 IMAGES = os.path.join(HERE, "whatsnew")
 WRAP_IMG = 50
+IMG_SCALE = 8.0
+IMG_ROW = 26.0
 _PC = {"pc": None}
 
 
@@ -164,13 +166,14 @@ def _item(layout, e, text, icon):
     if len(imgs) == 1:
         sp = layout.split(factor=0.66)
         _lines(sp, text, icon, WRAP_IMG)
-        sp.template_icon(icon_value=imgs[0], scale=8.0)
+        sp.template_icon(icon_value=imgs[0], scale=IMG_SCALE)
         return
     _lines(layout, text, icon)
-    row = layout.row()
-    row.label(text="", icon="BLANK1")
+    row = layout.row(align=True)
+    if len(imgs) < 3:
+        row.label(text="", icon="BLANK1")
     for ic in imgs:
-        row.template_icon(icon_value=ic, scale=8.0)
+        row.template_icon(icon_value=ic, scale=min(IMG_SCALE, IMG_ROW / len(imgs)))
 
 
 def draw_entry(layout, e):
@@ -279,6 +282,8 @@ class HJT_OT_whats_new(bpy.types.Operator):
 def _startup():
     if bpy.app.background or not releases.installed():
         return None
+    if updater.finishing():
+        return 1.0
     if _seen_all() is None:
         mark_seen()
         return None
@@ -299,7 +304,7 @@ def register():
                                    description="Show the release notes of the add-on or of one game"))
     bpy.utils.register_class(HJT_OT_copy_whats_new)
     bpy.utils.register_class(HJT_OT_whats_new)
-    bpy.app.timers.register(_startup, first_interval=2.5)
+    bpy.app.timers.register(_startup, first_interval=2.5, persistent=True)
 
 
 def unregister():

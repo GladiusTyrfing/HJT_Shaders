@@ -1,0 +1,424 @@
+{
+  "m_Shader": {
+    "m_FileID": 3,
+    "m_PathID": 6753697042326409424,
+    "Name": "miHoYo/Effects/Eff_Mavuika_LineRenderer",
+    "IsNull": false
+  },
+  "m_ShaderKeywords": "_SOFTPARTICLES_ON",
+  "m_ValidKeywords": [
+    "_SOFTPARTICLES_ON"
+  ],
+  "m_SavedProperties": {
+    "m_TexEnvs": {
+      "_DissolveTex": {
+        "m_Texture": {
+          "m_FileID": 6,
+          "m_PathID": 6114556763452707636,
+          "Name": "Eff_Avatar_Mavuika_Noise_02_02",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.75,
+          "Y": 0.5
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_Fire02_Tex": {
+        "m_Texture": {
+          "m_FileID": 4,
+          "m_PathID": 7147883311314421616,
+          "Name": "Eff_Symbol_Mavuika_02_01",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 2.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 512,
+          "height": 256,
+          "mipCount": 10,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_FireNoiseTex": {
+        "m_Texture": {
+          "m_FileID": 6,
+          "m_PathID": 6114556763452707636,
+          "Name": "Eff_Avatar_Mavuika_Noise_02_02",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 2.0,
+          "Y": 0.5
+        },
+        "m_Offset": {
+          "X": 0.5,
+          "Y": 0.5
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_FireTex": {
+        "m_Texture": {
+          "m_FileID": 1,
+          "m_PathID": -2489701521968663053,
+          "Name": "Eff_Avatar_Mavuika_Noise_02_01",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 4.0,
+          "Y": 0.75
+        },
+        "m_Offset": {
+          "X": -1.98,
+          "Y": 0.25
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 128,
+          "height": 256,
+          "mipCount": 9,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Clamp",
+          "wrapV": "Clamp"
+        }
+      },
+      "_HighlightTex": {
+        "m_Texture": {
+          "m_FileID": 6,
+          "m_PathID": 6114556763452707636,
+          "Name": "Eff_Avatar_Mavuika_Noise_02_02",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.35,
+          "Y": 0.4
+        },
+        "m_Offset": {
+          "X": 0.5,
+          "Y": 0.5
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_Mask2": {
+        "m_Texture": {
+          "m_FileID": 2,
+          "m_PathID": 3165023880295736420,
+          "Name": "Eff_Trail_480",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.5,
+          "Y": -1.0
+        },
+        "m_Offset": {
+          "X": 0.5,
+          "Y": 1.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 512,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_MaskTex": {
+        "m_Texture": {
+          "m_FileID": 2,
+          "m_PathID": 3165023880295736420,
+          "Name": "Eff_Trail_480",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": -1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 512,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_NoiseTex": {
+        "m_Texture": {
+          "m_FileID": 6,
+          "m_PathID": 6114556763452707636,
+          "Name": "Eff_Avatar_Mavuika_Noise_02_02",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.5,
+          "Y": 0.25
+        },
+        "m_Offset": {
+          "X": 0.5,
+          "Y": 0.5
+        },
+        "m_TextureInfo": {
+          "format": "BC7",
+          "width": 1024,
+          "height": 1024,
+          "mipCount": 11,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Repeat",
+          "wrapV": "Repeat"
+        }
+      },
+      "_RampTexStrong": {
+        "m_Texture": {
+          "m_FileID": 7,
+          "m_PathID": -154537648510296015,
+          "Name": "Eff_Symbol_Mavuika_Ramp_07_NoStream",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "RGBA32",
+          "width": 256,
+          "height": 2,
+          "mipCount": 1,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Clamp",
+          "wrapV": "Clamp"
+        }
+      },
+      "_RampTexWeak": {
+        "m_Texture": {
+          "m_FileID": 5,
+          "m_PathID": 516715924297795766,
+          "Name": "Eff_Symbol_Mavuika_Ramp_04_NoStream",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        },
+        "m_TextureInfo": {
+          "format": "RGBA32",
+          "width": 256,
+          "height": 2,
+          "mipCount": 1,
+          "m_ColorSpace": 1,
+          "colorSpace": "sRGB",
+          "filterMode": "Bilinear",
+          "aniso": 1,
+          "wrapU": "Clamp",
+          "wrapV": "Clamp"
+        }
+      }
+    },
+    "m_Ints": null,
+    "m_Floats": {
+      "_BlendOP": 0.0,
+      "_Cull": 0.0,
+      "_DepthFade": 2.0,
+      "_DepthThresh": 0.05,
+      "_DissolveRange1": 0.0,
+      "_DissolveSoft1": 50.0,
+      "_DissolveTex_Switch": 2.0,
+      "_DissolveTex_Uoffset": 3.2346072,
+      "_DissolveTex_Uspeed": 0.0,
+      "_DissolveTex_Voffset": 1.0,
+      "_DissolveTex_Vspeed": 0.05,
+      "_DissovleTex1TillingAdd2Offset": -0.25,
+      "_DitherAlpha": 1.0,
+      "_DstBlendMode": 10.0,
+      "_Dx11ShaderPsScore": 0.0,
+      "_Dx11ShaderScore": 0.0,
+      "_Dx11ShaderVsScore": 0.0,
+      "_EdgeBlur": 0.2,
+      "_EdgeBlurPower": 0.75,
+      "_EffectedByFog": 0.0,
+      "_Fire02Tex_Switch": 0.0,
+      "_FireNoiseInt": 0.5,
+      "_FireNoiseTex_Switch": 2.0,
+      "_FireSpeedInt": -0.05,
+      "_FireSpeedTime": 3.0,
+      "_FireTex_Switch": 2.0,
+      "_HighlightRange": 0.1,
+      "_HighlightSoft": 3.0,
+      "_HighlightTex1TillingAdd2Offset": -0.25,
+      "_HighlightTex_DarkColor": 0.75,
+      "_HighlightTex_LightColor": 1.1,
+      "_HighlightTex_Switch": 1.0,
+      "_HighlightTex_Uspeed": 0.75,
+      "_HighlightTex_Vspeed": 0.05,
+      "_MHYZBias": 0.0,
+      "_Mask2NoiseInt": 0.5,
+      "_Mask2Switch": 1.0,
+      "_MaskTex1TillingAdd2Offset": 0.0,
+      "_MaskTexSwitch": 0.0,
+      "_MaskTex_Uspeed": 0.0,
+      "_MaskTex_Vspeed": 0.0,
+      "_MotionVectorsAlphaCutoff": 0.1,
+      "_NoiseInt": 0.05,
+      "_NoiseOffset": 0.0,
+      "_NoiseTex1TillingAdd2Offset": 0.0,
+      "_NoiseTexSwitch": 1.0,
+      "_NoiseTex_Uspeed": 0.5,
+      "_NoiseTex_Vspeed": 0.1,
+      "_OutlineWidth": 0.01,
+      "_PolygonOffsetFactor": 0.0,
+      "_PolygonOffsetUnit": 0.0,
+      "_RampTexBrightness": 1.5,
+      "_RampTexNoiseBrightness": 0.5,
+      "_RampTexScale": 1.0,
+      "_RampTexWeakStrongLerp": 0.0,
+      "_SOFTPARTICLES": 1.0,
+      "_SrcBlendMode": 5.0,
+      "_Switch": -0.5,
+      "_UsingDitherAlpha": 0.0,
+      "_Ztest": 4.0,
+      "_Zwrite": 0.0
+    },
+    "m_Colors": {
+      "_AllColorBrightness": {
+        "r": 1.1,
+        "g": 1.1,
+        "b": 1.1,
+        "a": 1.0
+      },
+      "_DayColor": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "_Fire02Tex_UVspeed": {
+        "r": 0.3,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_Fire02_Color": {
+        "r": 2.0,
+        "g": 1.750975,
+        "b": 1.4,
+        "a": 0.0
+      },
+      "_Fire02_TexMask": {
+        "r": 0.0,
+        "g": 0.2,
+        "b": 0.45,
+        "a": 1.1
+      },
+      "_FireColor": {
+        "r": 0.4999999,
+        "g": 1.0,
+        "b": 0.5445683,
+        "a": 0.0
+      },
+      "_FireNoiseTex_UVspeed": {
+        "r": 1.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_HighlightTex_Mask": {
+        "r": 0.8,
+        "g": 0.5,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_Mask2Speed": {
+        "r": 0.5,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_OutlineColor": {
+        "r": 2.0,
+        "g": 1.126741,
+        "b": 0.5,
+        "a": 0.0
+      }
+    }
+  },
+  "m_Name": "Eff_Mavuika_Linereader_S1_01",
+  "Name": "Eff_Mavuika_Linereader_S1_01"
+}

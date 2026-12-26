@@ -1,0 +1,8 @@
+{
+  "models": ["Avatar_Girl_Sword_SkirkNew"],
+  "always_hidden": [],
+  "forms": {
+    "1": {"label": "Normal", "hide": ["Body2", "Tail"], "hide_cloak": []},
+    "2": {"label": "Skill", "hide": ["Body1", "Skirt"], "hide_cloak": ["Body"]}
+  }
+}

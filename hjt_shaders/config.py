@@ -5,7 +5,7 @@ TIMEOUT = 20
 
 DISCORD = "https://discord.gg/J4p9EmasYF"
 PACKAGE_DIR = "hjt_shaders"
-SHIPPED_PROFILES = ("zzz",)
+SHIPPED_PROFILES = ("zzz", "genshin")
 RELEASE_ASSET = r"^hjt_shaders-.*\.zip$"
 
 FBX_PLUS_ID = "hjt_fbx_plus"

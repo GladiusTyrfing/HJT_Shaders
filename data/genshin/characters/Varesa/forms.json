@@ -1,0 +1,596 @@
+{
+ "models": [
+  "Avatar_Girl_Catalyst_Varesa"
+ ],
+ "always_hidden": [],
+ "stages": [
+  "character style"
+ ],
+ "style_textures": {
+  "Character Style Maps": "Eff_Avatar_Varesa_Shadowpoint"
+ },
+ "forms": {
+  "1": {
+   "label": "Normal",
+   "hide": [],
+   "state_values": {
+    "Avatar_Girl_Catalyst_Varesa_Mat_Hair": {
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3,
+     "_NyxStateOutlineWidthScale": 1,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Body": {
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3,
+     "_NyxStateOutlineWidthScale": 1,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Face": {
+     "_NyxStateOutlineWidthScale": 1,
+     "_UseMaterial5": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Mask": {
+     "_EmissionColor_MHY": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_EmissionScaler": 1,
+     "_UseMaterial5": 1
+    }
+   }
+  },
+  "2": {
+   "label": "Nightsoul",
+   "hide": [],
+   "switches": {
+    "Nightsoul": true,
+    "Dissolve Style": true
+   },
+   "state_values": {
+    "*": {
+     "_DissolveStyle": 0.5,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Hair": {
+     "_DissolveStyle": 0.5,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Body": {
+     "_DissolveStyle": 0.5,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Face": {
+     "_DissolveStyle": 0.5,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_UseMaterial5": 1
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Mask": {
+     "_DissolveStyle": 0.5,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_EmissionColor_MHY": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_EmissionScaler": 1,
+     "_UseMaterial5": 1
+    }
+   }
+  },
+  "3": {
+   "label": "Fiery Passion",
+   "hide": [],
+   "switches": {
+    "Shadow Style": true
+   },
+   "state_values": {
+    "*": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 0,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 0.985,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 100,
+     "_ShadowWarpOffset": -0.3,
+     "_ShadowWarpSkinOffset": -0.3,
+     "_ShadowWarpDensity": 0.149,
+     "_ShadowRimScale": 1.5,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 0,
+     "_NyxStateOutlineVertAnimNoiseScale": 0,
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ]
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Hair": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 0,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 1,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 70,
+     "_ShadowWarpOffset": 0.025,
+     "_ShadowWarpSkinOffset": 0.05,
+     "_ShadowWarpDensity": 0.15,
+     "_ShadowRimScale": 1.48,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 0,
+     "_FirstShadowMultColor": [
+      0.6901961,
+      0.62352943,
+      0.8,
+      1
+     ],
+     "_CoolShadowMultColor": [
+      0.54509807,
+      0.6392157,
+      0.8156863,
+      1
+     ],
+     "_OutlineColor": [
+      0.13333334,
+      0.13333334,
+      0.13333334,
+      1
+     ],
+     "_ShadowRimColor": [
+      0.6039216,
+      0.53333336,
+      0.8156863,
+      1
+     ],
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Face": {
+     "_OutlineWidth": 0.04,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowRimScale": 1.5,
+     "_FirstShadowMultColor": [
+      0.6901961,
+      0.62352943,
+      0.8,
+      1
+     ],
+     "_CoolShadowMultColor": [
+      0.54509807,
+      0.6392157,
+      0.8156863,
+      1
+     ],
+     "_OutlineColor": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "_ShadowRimColor": [
+      0.6039216,
+      0.53333336,
+      0.8156863,
+      1
+     ],
+     "_NyxStateOutlineWidthScale": 1,
+     "_UseMaterial5": 0
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Body": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 0,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 0.985,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 100,
+     "_ShadowWarpOffset": -0.3,
+     "_ShadowWarpSkinOffset": -0.3,
+     "_ShadowWarpDensity": 0.149,
+     "_ShadowRimScale": 1.5,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 0,
+     "_FirstShadowMultColor": [
+      0.6901961,
+      0.62352943,
+      0.8,
+      1
+     ],
+     "_CoolShadowMultColor": [
+      0.54509807,
+      0.6392157,
+      0.8156863,
+      1
+     ],
+     "_OutlineColor": [
+      0.13333334,
+      0.13333334,
+      0.13333334,
+      1
+     ],
+     "_ShadowRimColor": [
+      0.6039216,
+      0.53333336,
+      0.8156863,
+      1
+     ],
+     "Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Mask": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OutlineWidth": 0.04,
+     "_UseMaterial5": 1,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 0.985,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 100,
+     "_ShadowWarpOffset": -0.3,
+     "_ShadowWarpSkinOffset": -0.3,
+     "_ShadowWarpDensity": 0.149,
+     "_ShadowRimScale": 1.5,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 0,
+     "_NyxStateOutlineVertAnimNoiseScale": 0,
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ],
+     "_EmissionColor_MHY": [
+      0.29936194,
+      0.5669551,
+      0.8308824,
+      1
+     ],
+     "_EmissionScaler": 6
+    }
+   }
+  },
+  "4": {
+   "label": "Fiery Passion Nightsoul",
+   "hide": [],
+   "switches": {
+    "Nightsoul": true,
+    "Shadow Style": true,
+    "Dissolve Style": true
+   },
+   "state_values": {
+    "*": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OverrideOutlineWidth": 0.04,
+     "_UseMaterial5": 0,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 0.985,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 100,
+     "_ShadowWarpOffset": -0.3,
+     "_ShadowWarpSkinOffset": -0.3,
+     "_ShadowWarpDensity": 0.149,
+     "_ShadowRimScale": 1.5,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_EnableShadowStyle": 1,
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ]
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Hair": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OverrideOutlineWidth": 0.04,
+     "_UseMaterial5": 0,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 1,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 70,
+     "_ShadowWarpOffset": 0.025,
+     "_ShadowWarpSkinOffset": 0.05,
+     "_ShadowWarpDensity": 0.15,
+     "_ShadowRimScale": 1.48,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_EnableShadowStyle": 1,
+     "_OverrideFirstShadowMultColor": [
+      0.6901961,
+      0.62352943,
+      0.8,
+      1
+     ],
+     "_OverrideCoolShadowMultColor": [
+      0.54509807,
+      0.6392157,
+      0.8156863,
+      1
+     ],
+     "_OverrideOutlineColor": [
+      0.13333334,
+      0.13333334,
+      0.13333334,
+      1
+     ],
+     "_ShadowRimColor": [
+      0.6039216,
+      0.53333336,
+      0.8156863,
+      1
+     ],
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3,
+     "_OutlineWidth": 0.04
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Face": {
+     "_OverrideOutlineWidth": 0.04,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowRimScale": 1.5,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_NyxStateOutlineWidthScale": 1,
+     "_EnableShadowStyle": 1,
+     "_OverrideFirstShadowMultColor": [
+      0.6901961,
+      0.62352943,
+      0.8,
+      1
+     ],
+     "_OverrideCoolShadowMultColor": [
+      0.54509807,
+      0.6392157,
+      0.8156863,
+      1
+     ],
+     "_OverrideOutlineColor": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "_ShadowRimColor": [
+      0.6039216,
+      0.53333336,
+      0.8156863,
+      1
+     ],
+     "_UseMaterial5": 0
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Body": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OverrideOutlineWidth": 0.04,
+     "_UseMaterial5": 0,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 0.985,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 100,
+     "_ShadowWarpOffset": -0.3,
+     "_ShadowWarpSkinOffset": -0.3,
+     "_ShadowWarpDensity": 0.149,
+     "_ShadowRimScale": 1.5,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_EnableShadowStyle": 1,
+     "_OverrideFirstShadowMultColor": [
+      0.6901961,
+      0.62352943,
+      0.8,
+      1
+     ],
+     "_OverrideCoolShadowMultColor": [
+      0.54509807,
+      0.6392157,
+      0.8156863,
+      1
+     ],
+     "_OverrideOutlineColor": [
+      0.13333334,
+      0.13333334,
+      0.13333334,
+      1
+     ],
+     "_ShadowRimColor": [
+      0.6039216,
+      0.53333336,
+      0.8156863,
+      1
+     ],
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseAnim": [
+      0.1,
+      -0.2,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorNoiseScale": [
+      4,
+      3,
+      0,
+      0
+     ],
+     "_NyxStateOutlineColorScale": 3,
+     "_OutlineWidth": 0.04
+    },
+    "Avatar_Girl_Catalyst_Varesa_Mat_Mask": {
+     "_BumpScale": 0.0001,
+     "_MetalMaterial": 0,
+     "_OverrideOutlineWidth": 0.04,
+     "_UseMaterial5": 1,
+     "_UseCharacterShadowStyle": 1,
+     "_ShadowStrockMaskRange": 2,
+     "_ShadowStrockOffset": 1,
+     "_ShadowStrockScale": 0.985,
+     "_ShadowWarpFarTiling": 70,
+     "_ShadowWarpNearTiling": 100,
+     "_ShadowWarpOffset": -0.3,
+     "_ShadowWarpSkinOffset": -0.3,
+     "_ShadowWarpDensity": 0.149,
+     "_ShadowRimScale": 1.5,
+     "_ShadowRimRange": 0.9,
+     "_NyxStateOutlineWidthScale": 1,
+     "_NyxStateOutlineVertAnimNoiseScale": 1,
+     "_EnableShadowStyle": 1,
+     "_Outline Width Adjust Scale (near, middle, far)": [
+      0.105,
+      0.245,
+      0.4,
+      0
+     ],
+     "_EmissionColor_MHY": [
+      0.29936194,
+      0.5669551,
+      0.8308824,
+      1
+     ],
+     "_EmissionScaler": 6
+    }
+   }
+  }
+ }
+}

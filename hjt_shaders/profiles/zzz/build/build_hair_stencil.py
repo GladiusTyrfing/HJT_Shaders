@@ -1,4 +1,3 @@
-import json
 import os
 
 import bpy
@@ -13,7 +12,7 @@ def roles(o):
     return o.get("zzz_roles", "").split(",")
 
 
-for o in agent_col.objects:
+for o in parts_of(agent_col):
     old = o.modifiers.get("ZZZ Hair Stencil")
     if old:
         o.modifiers.remove(old)
@@ -30,16 +29,26 @@ def key(o):
     return k if k in bpy.data.objects else MAIN
 
 
-proxies = [o for o in agent_col.objects if "hair_proxy" in roles(o)]
+proxies = [o for o in parts_of(agent_col) if "hair_proxy" in roles(o)]
 picked = None
 forms = globals().get("FORMS", "")
 if forms and os.path.exists(forms):
-    cfg = json.load(open(forms, encoding="utf-8"))
-    fm = cfg["forms"].get(str(agent_col.get("zzz_form", "1")))
+    cfg = read_json(forms, {})
+    fm = (cfg.get("forms") or {}).get(str(agent_col.get("zzz_form", "1")))
     if fm:
         picked = next((o for o in agent_col.all_objects if (o.get("hjt_src_name") or o.name) == fm.get("proxy", "")), None)
-receivers_all = [o for o in agent_col.objects if "face_sdf" in roles(o)]
-faces_all = [o for o in agent_col.objects if "face" in roles(o)]
+receivers_all = [o for o in parts_of(agent_col) if "face_sdf" in roles(o)]
+faces_all = [o for o in parts_of(agent_col) if "face" in roles(o)]
+
+
+def is_face(o, i):
+    m = o.data.materials[i] if i < len(o.data.materials) else None
+    return bool(m) and (m.name == o.get("zzz_face_mat") or face_part(m.name) == "face")
+
+
+def has_face(o):
+    slots = {i for i in range(len(o.data.materials)) if is_face(o, i)}
+    return any(p.material_index in slots for p in o.data.polygons)
 
 
 def bake(face, proxy, head, receivers, name):
@@ -62,14 +71,14 @@ def bake(face, proxy, head, receivers, name):
     dg = bpy.context.evaluated_depsgraph_get()
     inv = head.matrix_world.inverted()
 
-    def head_coords(obj, mat_filter=None):
+    def head_coords(obj, slot_filter=None):
         ev = obj.evaluated_get(dg)
         me = ev.to_mesh()
         me.calc_loop_triangles()
         m = inv @ ev.matrix_world
         co = np.array([tuple(m @ v.co) for v in me.vertices]).reshape(-1, 3)
         tris = np.array([t.vertices[:] for t in me.loop_triangles
-                         if mat_filter is None or mat_filter(obj.data.materials[t.material_index])]).reshape(-1, 3)
+                         if slot_filter is None or slot_filter(obj, t.material_index)]).reshape(-1, 3)
         vr = np.zeros(len(me.vertices), np.float32)
         ca = me.color_attributes.get("Col") or (me.color_attributes[0] if len(me.color_attributes) else None)
         if ca:
@@ -83,11 +92,13 @@ def bake(face, proxy, head, receivers, name):
         ev.to_mesh_clear()
         return np.stack([co[:, 0], -co[:, 1], co[:, 2]], 1), tris, vr
 
-    fco, ftri, _ = head_coords(face, lambda m: bool(m) and (mat_base(m.name).endswith("_Face") or mat_base(m.name).endswith("_Face_Pro")))
+    fco, ftri, _ = head_coords(face, is_face)
     pco, ptri, pvr = head_coords(proxy)
     proxy.hide_viewport = hid
     if was_excluded:
         lc.exclude = True
+    if not len(ftri):
+        return {"skipped": "no triangles use the face material"}
     used = np.unique(ftri)
     center = np.array([0.0, float(fco[used, 1].mean()) - 0.06, float(fco[used, 2].mean()) + 0.02])
     WW, HH = 2 * RES, RES
@@ -267,7 +278,8 @@ def bake(face, proxy, head, receivers, name):
 
 result = {}
 for k in sorted({key(o) for o in faces_all}, key=lambda k: k != MAIN):
-    face = next((o for o in faces_all if key(o) == k), None)
+    heads = [o for o in faces_all if key(o) == k]
+    face = next((o for o in heads if has_face(o)), heads[0] if heads else None)
     own = [o for o in proxies if key(o) == k]
     if picked is not None and key(picked) == k:
         proxy = picked

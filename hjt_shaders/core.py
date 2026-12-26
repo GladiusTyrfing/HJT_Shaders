@@ -1,6 +1,8 @@
 import importlib
+import json
 import os
 import re
+import traceback
 
 import bpy
 
@@ -140,10 +142,19 @@ def find_models(folder):
 def find_model(folder):
     picked = PICKED["file"]
     if picked and os.path.isfile(picked):
-        root = os.path.normcase(os.path.abspath(folder))
+        root = os.path.join(os.path.normcase(os.path.abspath(folder)), "")
         if os.path.normcase(os.path.abspath(picked)).startswith(root):
             return picked
     return next(iter(find_models(folder)), None)
+
+
+def drop_empty(col):
+    if col.all_objects:
+        return False
+    for c in list(col.children_recursive):
+        bpy.data.collections.remove(c)
+    bpy.data.collections.remove(col)
+    return True
 
 
 def import_model(path, agent, tag, then=None):
@@ -177,6 +188,10 @@ def import_model(path, agent, tag, then=None):
                 if path.lower().endswith((".fbx", ".obj")):
                     import_fbx(path)
             adopt()
+            if drop_empty(col):
+                from . import ops
+                ops._popup("Nothing was imported from %s.\n%s" % (os.path.basename(path), str(summary or "")[:120]))
+                return
             then(col)
         if import_fbx(path, on_done=done) == "pending":
             return col, "pending"
@@ -274,6 +289,74 @@ def exclude_env_lights():
     return n
 
 
+def comp_effect(scene, name):
+    return next((e for e in scene.compositor_effects if name and e.node_group and e.node_group.name == name), None)
+
+
+def comp_tree(scene, name):
+    e = comp_effect(scene, name)
+    return e.node_group if e else None
+
+
+def _post(p, key):
+    return (getattr(p, "POST", None) or {}).get(key, "")
+
+
+def split_post(scene):
+    games = [(p, comp_tree(scene, _post(p, "compositor"))) for p in profiles()]
+    games = [(p, t) for p, t in games if t is not None and t.library is None]
+    for p, t in games:
+        own = _post(p, "mask")
+        others = [_post(q, "mask") for q, _t in games if q is not p and _post(q, "mask")]
+        want = [] if len(games) < 2 else ["own", own] if own else ["rest", *others] if others else []
+        made = [n for n in t.nodes if n.get("hjt_split")]
+        if made and made[0]["hjt_split"] == json.dumps(want) or not made and not want:
+            continue
+        for n in made:
+            t.nodes.remove(n)
+        users = [n for n in t.nodes if n.type == "GROUP" and n.node_tree and "Source" in n.inputs
+                 and n.node_tree.name in (_post(p, "bloom"), _post(p, "tonemap"))]
+        rl = max((n for n in t.nodes if n.type == "R_LAYERS"), key=lambda n: sum(o.is_linked for o in n.outputs), default=None)
+        names = want[1:]
+        if not want or not users or rl is None or any(n not in rl.outputs for n in names):
+            continue
+        x = min(n.location_absolute.x for n in users)
+        y = min(n.location_absolute.y - max(n.height, 100.0) for n in t.nodes) - 200.0
+        frame = t.nodes.new("NodeFrame")
+        frame.label = "Own Pixels Only"
+        frame["hjt_split"] = json.dumps(want)
+        out = rl.outputs[names[0]]
+        if want[0] == "rest":
+            for i, name in enumerate(names):
+                m = t.nodes.new("ShaderNodeMath")
+                m.operation, m.use_clamp = "SUBTRACT", True
+                m.label = "without other game"
+                m.parent, m.location = frame, (x + i * 200.0, y)
+                m["hjt_split"] = json.dumps(want)
+                if i:
+                    t.links.new(out, m.inputs[0])
+                else:
+                    m.inputs[0].default_value = 1.0
+                t.links.new(rl.outputs[name], m.inputs[1])
+                out = m.outputs[0]
+        else:
+            r = t.nodes.new("NodeReroute")
+            r.label = "own pixels"
+            r.parent, r.location = frame, (x, y)
+            r["hjt_split"] = json.dumps(want)
+            t.links.new(out, r.inputs[0])
+            out = r.outputs[0]
+        for n in users:
+            t.links.new(out, n.inputs["Source"])
+
+
+def place_comp(scene, tree):
+    if comp_effect(scene, tree.name) is None:
+        e = scene.compositor_effects.new(tree.name)
+        e.node_group = tree
+    split_post(scene)
+
+
 def link_game_lights():
     out = {}
     for p in profiles():
@@ -329,6 +412,30 @@ def merge_duplicate_groups():
         merged.append(g.name)
         bpy.data.node_groups.remove(g)
     return merged
+
+
+def leave_edit_mode(context):
+    if context.mode in {"OBJECT", "POSE"} or not bpy.ops.object.mode_set.poll():
+        return
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def build_each(cols, build):
+    from . import logs
+    out, failed = {}, []
+    for name in [c.name for c in cols]:
+        col = bpy.data.collections.get(name)
+        if col is None:
+            continue
+        try:
+            out[name] = build(col)
+        except Exception as e:
+            traceback.print_exc()
+            logs.error("Rebuild failed for %s" % name, e)
+            failed.append(name)
+    if failed:
+        out["failed"] = failed
+    return out
 
 
 def apply_existing(p, context, folder, col):
@@ -590,19 +697,87 @@ def tidy_names(col, skip=None, every=False):
     return done
 
 
+def _has_parent(c):
+    return any(c.name in sc.collection.children for sc in bpy.data.scenes) or \
+        any(c.name in x.children for x in bpy.data.collections if x != c)
+
+
 def sub_col(col, kind):
-    c = next((c for c in col.children if c.get(SUB_KEY) == kind), None)
+    c = next((c for c in col.children_recursive if c.get(SUB_KEY) == kind), None)
     if c is None:
-        c = bpy.data.collections.get(col.name + " " + kind) or bpy.data.collections.new(col.name + " " + kind)
-        col.children.link(c)
+        name = col.name + " " + kind
+        c = bpy.data.collections.get(name)
+        if c is None or c.library is not None:
+            c = bpy.data.collections.new(name)
+        if not _has_parent(c):
+            col.children.link(c)
     c[SUB_KEY] = kind
     return c
+
+
+def mod_prefix(p):
+    word = (getattr(p, "POST", None) or {}).get("compositor", "").split(" ")[0]
+    return word + " " if word else ""
+
+
+def shader_mod(m, prefix):
+    return m.type != "ARMATURE" and bool(prefix) and m.name.startswith(prefix)
 
 
 SUB_ORDER = ("Outlines", "Lights")
 
 
+ARRANGED = "hjt_arranged"
+ORDER_KEY = "hjt_order"
+_ORDER = {}
+
+
+def _sort_links(col):
+    out = [("o:" + o.name, l) for o, l in zip(col.objects, getattr(col, "collection_objects", ()))
+           if o.parent is None or o.parent.name not in col.objects]
+    out += [("c:" + c.name, l) for c, l in zip(col.children, getattr(col, "collection_children", ()))]
+    return out if out and hasattr(out[0][1], "sort_index") else []
+
+
+def mark_arranged(col):
+    if ARRANGED not in col.keys() and any(c.get(SUB_KEY) for c in col.children_recursive):
+        col[ARRANGED] = 1
+
+
+def keep_order(col, shown):
+    key = (bpy.data.filepath, col.name)
+    if not shown:
+        was = _ORDER.pop(key, None)
+        if was:
+            col[ORDER_KEY] = json.dumps(was)
+        return False
+    links, changed = _sort_links(col), False
+    if ORDER_KEY in col.keys():
+        want = {n: i for i, n in enumerate(json.loads(col[ORDER_KEY]))}
+        del col[ORDER_KEY]
+        links.sort(key=lambda x: (want.get(x[0], len(want)), x[1].sort_index))
+        for i, (_n, l) in enumerate(links):
+            if l.sort_index != i:
+                l.sort_index = i
+                changed = True
+    if any(l.sort_index >= 0 for _n, l in links):
+        _ORDER[key] = [n for n, l in sorted(links, key=lambda x: x[1].sort_index)]
+    else:
+        _ORDER.pop(key, None)
+    return changed
+
+
 def subs_last(col, order=None):
+    if col.get(ARRANGED):
+        links = dict(_sort_links(col))
+        last = max((l.sort_index for l in links.values()), default=-1)
+        for c in col.children:
+            l = links.get("c:" + c.name)
+            if l is not None and l.sort_index < 0 and c.get(SUB_KEY):
+                last += 1
+                l.sort_index = last
+        return []
+    col[ARRANGED] = 1
     order = tuple(order or SUB_ORDER)
     pos = lambda c: order.index(c[SUB_KEY]) if c[SUB_KEY] in order else len(order)
     links = getattr(col, "collection_children", None)
@@ -620,7 +795,26 @@ def subs_last(col, order=None):
     return [c.name for c, l in subs]
 
 
+def spots(o):
+    return [(c, next((l.sort_index for x, l in zip(c.objects, c.collection_objects) if x == o), -1)) for c in o.users_collection]
+
+
+def put_back(o, where):
+    for c, i in where:
+        c.objects.link(o)
+        if i >= 0:
+            next(l for x, l in zip(c.objects, c.collection_objects) if x == o).sort_index = i
+
+
+PLACED = "hjt_placed"
+
+
 def move_to(o, dst):
+    if o.get(PLACED):
+        return
+    o[PLACED] = 1
+    if any(not c.get("gs_game") for c in o.users_collection):
+        return
     if o.name not in dst.objects:
         dst.objects.link(o)
     for c in list(o.users_collection):

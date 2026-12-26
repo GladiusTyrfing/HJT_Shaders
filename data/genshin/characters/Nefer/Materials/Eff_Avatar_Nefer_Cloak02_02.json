@@ -1,0 +1,199 @@
+{
+  "m_Shader": {
+    "m_FileID": 0,
+    "m_PathID": 0,
+    "Name": "miHoYo/Particles/Common/Common_Ramp_WithDither",
+    "IsNull": false
+  },
+  "m_SavedProperties": {
+    "m_TexEnvs": {
+      "_BaseTex": {
+        "m_Texture": {
+          "m_FileID": 0,
+          "m_PathID": 0,
+          "Name": "Eff_Mask_11",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 1.0,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        }
+      },
+      "_DissolveTex": {
+        "m_Texture": {
+          "m_FileID": 0,
+          "m_PathID": 0,
+          "Name": "Eff_Noise_40",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 2.0,
+          "Y": 0.44999998807907104
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        }
+      },
+      "_MaskTex": {
+        "m_Texture": {
+          "m_FileID": 0,
+          "m_PathID": 0,
+          "Name": "Eff_Trail_486",
+          "IsNull": false
+        },
+        "m_Scale": {
+          "X": 0.800000011920929,
+          "Y": 1.0
+        },
+        "m_Offset": {
+          "X": 0.0,
+          "Y": 0.0
+        }
+      }
+    },
+    "m_Ints": null,
+    "m_Floats": {
+      "_ColorBrightness": 80.0,
+      "_AlphaBrightness": 2.0,
+      "_VertexColorRGBToggle": 1.0,
+      "_VertexColorAToggle": 1.0,
+      "_BaseTex_SwapUV": 1.0,
+      "_BaseTex_FlipU": 0.0,
+      "_BaseTex_FlipV": 0.0,
+      "_BaseTex_ClampU": 0.0,
+      "_BaseTex_ClampV": 0.0,
+      "_BaseTexMipBias": 0.0,
+      "_BaseTexUVSwitch": 0.0,
+      "_BaseTexColorChannelSwitch": 0.0,
+      "_BaseTexColorChannelInvert": 0.0,
+      "_BaseTexAlphaChannelSwitch": 3.0,
+      "_BaseTexAlphaChannelInvert": 0.0,
+      "_BaseTexAlphaBrightness": 1.0,
+      "_BaseTex_Uspeed": 0.0,
+      "_BaseTex_Vspeed": 0.0,
+      "_BaseTexUVRandomToggle": 0.0,
+      "_BaseTexGradientOffset": 0.10999999940395355,
+      "_BaseTexGradientSoftness": 0.20499999821186066,
+      "_UseBaseRamp": 0.0,
+      "_DissolveTex_SwapUV": 1.0,
+      "_DissolveTex_FlipU": 0.0,
+      "_DissolveTex_FlipV": 0.0,
+      "_DissolveTex_ClampU": 0.0,
+      "_DissolveTex_ClampV": 0.0,
+      "_DissolveTexUVSwitch": 0.0,
+      "_DissolveTexChannelSwitch": 0.0,
+      "_DissolveTexChannelInvert": 0.0,
+      "_DissolveTex_Uspeed": -0.75,
+      "_DissolveTex_Vspeed": 0.15000000596046448,
+      "_DissolveTexUVRandomToggle": 0.0,
+      "_DissolveVal": 0.0,
+      "_VertColADissolve": 0.0,
+      "_DissolveEdgeFade": 0.01899999938905239,
+      "_DissolveEdgeColorWidth": 0.0,
+      "_DissolveEdgeColorFade": 9.999999747378752e-05,
+      "_DirectionDissolveToggle": 1.0,
+      "_DirectionDissolveMode": 0.0,
+      "_DirectionDissolveValue": -0.3799999952316284,
+      "_VertColADirectionDissolve": 0.0,
+      "_DirectionDissolveTexWeight": 0.25099998712539673,
+      "_UseDissolveEdgeColorRamp": 0.0,
+      "_MaskTexBlendMode": 0.0,
+      "_MaskTex_SwapUV": 0.0,
+      "_MaskTex_FlipU": 0.0,
+      "_MaskTex_FlipV": 0.0,
+      "_MaskTex_ClampU": 0.0,
+      "_MaskTex_ClampV": 0.0,
+      "_MaskTexMipBias": 0.0,
+      "_MaskTexUVSwitch": 0.0,
+      "_MaskTexChannelSwitch": 0.0,
+      "_MaskTexChannelInvert": 0.0,
+      "_MaskTex_Uspeed": -0.5,
+      "_MaskTex_Vspeed": 0.0,
+      "_MaskTexUVRandomToggle": 0.0,
+      "_MaskTexGradientOffset": 0.0,
+      "_MaskTexGradientSoftness": 1.0,
+      "_UsingDitherAlpha": 1.0,
+      "_DitherAlpha": 1.0,
+      "_Alpha": 1.0,
+      "_AlphaClipToggle": 0.0,
+      "_CutOff": 0.10000000149011612,
+      "_DissolveTexToggle": 1.0,
+      "_MaskTexToggle": 1.0,
+      "_NoiseTexToggle": 0.0,
+      "_SrcBlendMode": 5.0,
+      "_DstBlendMode": 10.0,
+      "_Cull": 2.0,
+      "_Zwrite": 0.0,
+      "_Ztest": 4.0
+    },
+    "m_Colors": {
+      "_MainColor": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "_BaseTex_MirrorAdapt": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_BaseColor": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "_BaseTexLerpColorDark": {
+        "r": 0.6302046482625117,
+        "g": 0.7132353444195644,
+        "b": 0.3933282217213846,
+        "a": 1.0
+      },
+      "_BaseTexLerpColorLight": {
+        "r": 0.052780078772752544,
+        "g": 0.13235288704577616,
+        "b": 0.021410040920600296,
+        "a": 1.0
+      },
+      "_DissolveTex_MirrorAdapt": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_DissolveEdgeColor": {
+        "r": 0.005352510230150074,
+        "g": 0.0661764239325772,
+        "b": 0.020873089754022658,
+        "a": 1.0
+      },
+      "_DirectionDissolveDir": {
+        "r": -1.0,
+        "g": 0.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_MaskTex_MirrorAdapt": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 0.0
+      },
+      "_DayColor": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      }
+    }
+  },
+  "m_Name": "Eff_Avatar_Nefer_Cloak02_02",
+  "Name": "Eff_Avatar_Nefer_Cloak02_02"
+}

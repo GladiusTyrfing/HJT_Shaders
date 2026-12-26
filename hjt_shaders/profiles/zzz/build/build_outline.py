@@ -59,6 +59,42 @@ def plain_copy(me):
     return t
 
 
+def read_tangents(t):
+    nl = len(t.loops)
+    tg = np.zeros((nl, 3)); n = np.zeros((nl, 3)); s = np.zeros(nl)
+    t.calc_tangents(uvmap=t.uv_layers[0].name)
+    t.loops.foreach_get("tangent", tg.ravel())
+    t.loops.foreach_get("normal", n.ravel())
+    t.loops.foreach_get("bitangent_sign", s)
+    t.free_tangents()
+    return tg, n, s
+
+
+def tangents(t):
+    if all(p.loop_total <= 4 for p in t.polygons):
+        return read_tangents(t)
+    nl = len(t.loops)
+    tri = t.copy()
+    tri.attributes.new("zzz_corner", "INT", "CORNER").data.foreach_set("value", np.arange(nl, dtype=np.int32))
+    bm = bmesh.new()
+    bm.from_mesh(tri)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(tri)
+    bm.free()
+    back = np.zeros(len(tri.loops), dtype=np.int32)
+    tri.attributes["zzz_corner"].data.foreach_get("value", back)
+    tg, _, s = read_tangents(tri)
+    bpy.data.meshes.remove(tri)
+    n = np.zeros((nl, 3))
+    t.corner_normals.foreach_get("vector", n.ravel())
+    ot = np.zeros((nl, 3)); os_ = np.ones(nl)
+    ot[back] = tg
+    os_[back] = s
+    ot -= n * (ot * n).sum(1)[:, None]
+    ot /= np.linalg.norm(ot, axis=1, keepdims=True) + 1e-12
+    return ot, n, os_
+
+
 def bake_uv1(me, src_keys, src_cv, src_cn):
     t = plain_copy(me)
     nv, nl = len(t.vertices), len(t.loops)
@@ -70,12 +106,7 @@ def bake_uv1(me, src_keys, src_cv, src_cn):
     acc = np.zeros((inv.max() + 1, 3))
     np.add.at(acc, inv[src_cv], src_cn)
     acc /= np.linalg.norm(acc, axis=1, keepdims=True) + 1e-12
-    t.calc_tangents(uvmap=t.uv_layers[0].name)
-    tg = np.zeros((nl, 3)); n = np.zeros((nl, 3)); s = np.zeros(nl)
-    t.loops.foreach_get("tangent", tg.ravel())
-    t.loops.foreach_get("normal", n.ravel())
-    t.loops.foreach_get("bitangent_sign", s)
-    t.free_tangents()
+    tg, n, s = tangents(t)
     cv = np.zeros(nl, dtype=np.int64)
     t.loops.foreach_get("vertex_index", cv)
     bpy.data.meshes.remove(t)
@@ -313,22 +344,26 @@ def set_inputs(mod, values):
             getattr(mod.properties.inputs, item.identifier).value = values[item.name]
 
 
-def outlines_col():
-    c = next((c for c in agent_col.children if c.get("hjt_sub") == "Outlines"), None)
-    if c is None:
-        nm = agent_col.name + " Outlines"
-        c = bpy.data.collections.get(nm) or bpy.data.collections.new(nm)
-        agent_col.children.link(c)
-    c["hjt_sub"] = "Outlines"
-    return c
+def drop(h):
+    me = h.data
+    bpy.data.objects.remove(h)
+    if me and me.users == 0:
+        bpy.data.meshes.remove(me)
 
 
 def add_outline(o, name, slots, back, flags=None):
-    hm = bpy.data.meshes.new(o.data.name + SUFFIX[name])
-    for _ in slots:
-        hm.materials.append(None)
-    h = bpy.data.objects.new(o.name + SUFFIX[name], hm)
-    outlines_col().objects.link(h)
+    h = was.pop((o.name, name), None)
+    if h is not None and h.data.users > 1:
+        h.data = h.data.copy()
+    if h is not None and h["zzz_outline_of"] != o.name:
+        h.name = o.name + SUFFIX[name]
+    if h is None:
+        h = bpy.data.objects.new(o.name + SUFFIX[name], bpy.data.meshes.new(o.data.name + SUFFIX[name]))
+        put_back(h, [(sub_col(agent_col, "Outlines"), -1)])
+    if len(h.data.materials) != len(slots):
+        h.data.materials.clear()
+        for _ in slots:
+            h.data.materials.append(None)
     for s, m in zip(h.material_slots, slots):
         s.link = "OBJECT"
         s.material = m
@@ -337,14 +372,21 @@ def add_outline(o, name, slots, back, flags=None):
     for k in ("zzz_hs_nocast", "zzz_light_id"):
         if k in o.keys():
             h[k] = o[k]
+        elif k in h.keys():
+            del h[k]
     h.visible_shadow = False
     h.matrix_basis = Matrix.Identity(4)
     h.hide_viewport = o.hide_viewport
     h.hide_render = o.hide_render
-    mod = h.modifiers.new(name, "NODES")
-    mod.node_group = outline_group()
-    mod.show_expanded = False
-    vals = {"Source": o, "Back Faces": back}
+    mod = h.modifiers.get(name)
+    if mod is None:
+        mod = h.modifiers.new(name, "NODES")
+        mod.show_expanded = False
+    grp = outline_group()
+    if mod.node_group != grp:
+        mod.node_group = grp
+    vals = {"Slot %d" % i: None for i in range(len(slots), SLOTS)}
+    vals.update({"Source": o, "Back Faces": back})
     vals.update(flags or {})
     for i, m in enumerate(slots[:SLOTS]):
         vals["Slot %d" % i] = m
@@ -367,17 +409,38 @@ def make_backfaces(o):
     return (n, "UV3" if "UV3" in me.uv_layers else "UV0")
 
 
-for o in list(agent_col.all_objects):
-    if o.get("zzz_outline_of"):
-        me = o.data
-        bpy.data.objects.remove(o)
-        if me and me.users == 0:
-            bpy.data.meshes.remove(me)
+def drawn_part(h):
+    for mod in h.modifiers:
+        if mod.type == "NODES" and mod.node_group and mod.node_group.name in (OUTLINE_GN, GN, OLD_GN):
+            for item in mod.node_group.interface.items_tree:
+                if getattr(item, "in_out", None) == "INPUT" and item.name == "Source":
+                    return getattr(mod.properties.inputs, item.identifier).value
+    return bpy.data.objects.get(h["zzz_outline_of"])
+
+
+was = {}
+parts = parts_of(agent_col)
+own = {o.name for o in parts}
+rows = []
+for h in bpy.data.objects:
+    if h.library is None and h.get("zzz_outline_of"):
+        src = drawn_part(h)
+        if src and src.name in own:
+            rows.append((src.name != h["zzz_outline_of"], h.name, src.name))
+        elif (src is None or not src.users_collection) and (h["zzz_outline_of"] in own or h.name in agent_col.all_objects):
+            rows.append((True, h.name, None))
+for _other, name, src in sorted(rows, key=lambda r: r[:2]):
+    h = bpy.data.objects[name]
+    k = (src, BACK_MOD if h.get("zzz_backfaces") else MOD)
+    if src is None or k in was:
+        drop(h)
+    else:
+        was[k] = h
 g = bpy.data.node_groups.get(GN)
 out = {}
 pinned = {}
 over = {}
-for o in [o for o in agent_col.objects if o.type == "MESH"]:
+for o in parts:
     if "hair_proxy" in o.get("zzz_roles", "").split(","):
         continue
     clear_old(o)
@@ -388,7 +451,7 @@ for o in [o for o in agent_col.objects if o.type == "MESH"]:
     if len(outl) > SLOTS and any(outl[SLOTS:]):
         over[o.name] = len(outl)
     keep = {i for i, m in enumerate(outl) if m}
-    baked = "UV1" not in me.uv_layers
+    baked = "UV1" not in me.uv_layers and len(me.uv_layers) > 0
     if baked:
         bake_uv1(me, *smooth_normals(me, keep))
     pinned[o.name] = pin_rims(me, keep)
@@ -401,13 +464,15 @@ for o in [o for o in agent_col.objects if o.type == "MESH"]:
 
 
 backs = {}
-for o in [o for o in agent_col.objects if o.type == "MESH" and not o.get("zzz_outline_of")]:
+for o in parts:
     if "hair_proxy" in o.get("zzz_roles", "").split(","):
         continue
     r = make_backfaces(o)
     if r:
         backs[o.name] = r
 out["back_faces"] = backs
+for o in was.values():
+    drop(o)
 if g and g.users == 0:
     bpy.data.node_groups.remove(g)
 og = bpy.data.node_groups.get(OLD_GN)

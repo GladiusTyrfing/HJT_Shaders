@@ -26,7 +26,7 @@ for ext in (".png", ".exr", ".hdr"):
                     pngs[os.path.splitext(f)[0]] = os.path.join(dp, f)
 SIG = next((p for p in (os.path.join(ROOT, "Materials", "signature_weapon.json"), os.path.join(CHAR_DIR, "signature_weapon.json"), globals().get("SIG_PATH") or "")
             if os.path.exists(p)), None)
-SIG_DATA = json.load(open(SIG, encoding="utf-8")) if SIG else {}
+SIG_DATA = read_json(SIG, {}) if SIG else {}
 if SIG:
     with open(SIG, "rb") as fh:
         BUILD_KEY = BUILD_KEY + hashlib.sha1(fh.read()).hexdigest()[:8]
@@ -378,9 +378,35 @@ def load_image(name, cs):
         if not p:
             return None
         img = bpy.data.images.load(p, check_existing=True)
+    if img.get("zzz_cs", cs) != cs:
+        first = img
+        img = next((i for i in bpy.data.images if i.get("zzz_cs_of") == first.name and i.get("zzz_cs") == cs), None)
+        if img is None:
+            img = first.copy()
+            img["zzz_cs_of"] = first.name
+    img["zzz_cs"] = cs
     img.colorspace_settings.name = cs
     img.alpha_mode = "CHANNEL_PACKED"
     return img
+
+
+COPY_DROP = ("zzz_outline_mat", "zzz_keep_outline", "zzz_built", "zzz_user_changed")
+
+
+def drop_outline(mat):
+    linked = mat.get("zzz_outline_mat", "")
+    for om in [m for m in bpy.data.materials if m.get("zzz_outline_of")]:
+        owner = om["zzz_outline_of"]
+        if owner == mat.name or (om.name == linked and owner not in bpy.data.materials):
+            bpy.data.materials.remove(om)
+    for k in ("zzz_outline_mat", "zzz_keep_outline"):
+        if k in mat.keys():
+            del mat[k]
+
+
+def has_outline(mat):
+    om = bpy.data.materials.get(mat.get("zzz_outline_mat", ""))
+    return not mat.get("zzz_outline") or (om is not None and om.get("zzz_outline_of") == mat.name)
 
 
 def is_seethrough(name):
@@ -873,15 +899,14 @@ def build(mat, js):
     mat["zzz_backuv"] = int(fl.get("_DoubleSided", 0.0) > 0.5 and fl.get("_Cull", 2.0) == 0.0 and not (is_trans or see))
     mat.use_backface_culling = bool(mat["zzz_backuv"])
     oname = mat.name.split(".")[0] + "_Outline"
-    if oname in bpy.data.materials:
-        bpy.data.materials.remove(bpy.data.materials[oname])
+    drop_outline(mat)
     if outline:
         om = mat.copy()
         om.name = oname
         om["zzz_outline"] = 0
         om["zzz_backuv"] = 0
         om["zzz_outline_of"] = mat.name
-        for k in ("zzz_outline_mat", "zzz_keep_outline"):
+        for k in COPY_DROP:
             if k in om.keys():
                 del om[k]
         og = outline_shader(mat, g, om, stages)
@@ -895,10 +920,6 @@ def build(mat, js):
             om.use_transparent_shadow = True
         mat["zzz_outline_mat"] = om.name
         mat["zzz_keep_outline"] = om
-    else:
-        for k in ("zzz_outline_mat", "zzz_keep_outline"):
-            if k in mat.keys():
-                del mat[k]
     return sorted(imgs)
 
 
@@ -945,8 +966,7 @@ def build_screen(mat, js):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
+    drop_outline(mat)
     mat.surface_render_method = "DITHERED"
     mat.use_backface_culling = fl.get("_Cull", 2.0) == 2.0
     return ["Screen map"] if img else []
@@ -993,8 +1013,7 @@ def build_scene(mat, js):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
+    drop_outline(mat)
     mat.surface_render_method = "DITHERED"
     mat.use_backface_culling = fl.get("_Cull", 2.0) == 2.0
     return sorted(imgs)
@@ -1117,11 +1136,7 @@ def build_energy(mat, js, shader):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
-    old = bpy.data.materials.get(mat.name.split(".")[0] + "_Outline")
-    if old and old.get("zzz_outline_of") == mat.name:
-        bpy.data.materials.remove(old)
+    drop_outline(mat)
     mat.surface_render_method = "BLENDED"
     mat.use_backface_culling = (not flow) or fl.get("_Cull", 2.0) == 2.0
     if hasattr(mat, "use_transparency_overlap"):
@@ -1145,7 +1160,7 @@ def energy_back(mat):
     bk = mat.copy()
     bk.name = name
     bk["zzz_energy_back_of"] = mat.name
-    for k in ("gs_key",):
+    for k in ("gs_key",) + COPY_DROP:
         if k in bk.keys():
             del bk[k]
     for n in bk.node_tree.nodes:
@@ -1181,9 +1196,6 @@ def build_energy_backs(col):
             ids = {i.name: i.identifier for i in grp.interface.items_tree if getattr(i, "in_out", "") == "INPUT"}
             getattr(md.properties.inputs, ids["Base Material"]).value = bpy.data.materials[base]
             getattr(md.properties.inputs, ids["Material"]).value = bk
-            idx = o.modifiers.find(mn)
-            if idx != len(o.modifiers) - 1:
-                o.modifiers.move(idx, len(o.modifiers) - 1)
         if pairs:
             out[o.name] = [p[1].name for p in pairs]
     return out
@@ -1312,11 +1324,7 @@ def build_energy_head(mat, js):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
-    old = bpy.data.materials.get(mat.name.split(".")[0] + "_Outline")
-    if old and old.get("zzz_outline_of") == mat.name:
-        bpy.data.materials.remove(old)
+    drop_outline(mat)
     mat.surface_render_method = "BLENDED"
     mat.use_backface_culling = fl.get("_Cull", 0.0) == 2.0
     HEAD_MATS.add(mat.name)
@@ -1497,11 +1505,7 @@ def build_particle_dissolve(mat, js):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
-    old = bpy.data.materials.get(mat.name.split(".")[0] + "_Outline")
-    if old and old.get("zzz_outline_of") == mat.name:
-        bpy.data.materials.remove(old)
+    drop_outline(mat)
     mat.surface_render_method = "BLENDED"
     if hasattr(mat, "use_transparency_overlap"):
         mat.use_transparency_overlap = True
@@ -1624,11 +1628,7 @@ def build_sunbringer_fire(mat, js):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
-    old = bpy.data.materials.get(mat.name.split(".")[0] + "_Outline")
-    if old and old.get("zzz_outline_of") == mat.name:
-        bpy.data.materials.remove(old)
+    drop_outline(mat)
     mat.surface_render_method = "BLENDED"
     if hasattr(mat, "use_transparency_overlap"):
         mat.use_transparency_overlap = False
@@ -1689,7 +1689,7 @@ def is_particle_json(name):
     p, _ = find_json(name)
     if not p:
         return False
-    sh = normalize(json.load(open(p, encoding="utf-8-sig"))).get("m_Shader", {})
+    sh = normalize(read_json(p, {})).get("m_Shader", {})
     full = sh.get("Name") or globals().get("SHADER_IDS", {}).get(str(sh.get("m_PathID")), "")
     return "/Particles/" in full or full.split("/")[-1].startswith("Particles_")
 
@@ -1722,7 +1722,9 @@ def renderer_passes(col=None):
     path = next((os.path.join(ROOT, f) for f in os.listdir(ROOT) if f.endswith("_renderers.json")), None) if os.path.isdir(ROOT) else None
     if not path:
         return layer_passes(col) if col is not None else {}
-    data = json.load(open(path, encoding="utf-8-sig"))
+    data = read_json(path)
+    if data is None:
+        return layer_passes(col) if col is not None else {}
     out = {}
     for r in data.get("renderers", []):
         n, mats = r.get("subMeshes") or 0, r.get("materials") or []
@@ -1735,7 +1737,10 @@ def renderer_passes(col=None):
             p, _ = find_json(name)
             if not p:
                 continue
-            sh = role_shader(normalize(json.load(open(p, encoding="utf-8-sig"))))
+            js = read_json(p)
+            if js is None:
+                continue
+            sh = role_shader(normalize(js))
             if sh in (SH_PROXY, "NapAvatarShadowProxy") or sh.startswith("NapAvatarResetStencil") or sh.startswith("NapAvatarSetStencil"):
                 continue
             extra.append(name)
@@ -1802,8 +1807,47 @@ def build_by_shader(mat, js):
     return build(mat, js)
 
 
+def file_key(path, js):
+    with open(path, "rb") as fh:
+        h = hashlib.sha1(fh.read())
+    envs = ((js or {}).get("m_SavedProperties") or {}).get("m_TexEnvs")
+    for ent in (envs.values() if isinstance(envs, dict) else ()):
+        tx = (ent or {}).get("m_Texture") or {}
+        if tx.get("Missing"):
+            h.update(str(tx.get("Name")).encode("utf-8"))
+    return BUILD_KEY + h.hexdigest()[:16]
+
+
+def is_fresh(mat, shader, key):
+    if FORCE or mat.get("gs_key") != key or not mat.node_tree or not has_outline(mat):
+        return False
+    back = mat.get("zzz_energy_back")
+    if back and (back not in bpy.data.materials or bpy.data.materials[back].get("zzz_energy_back_of") != mat.name):
+        return False
+    want = (SH_SCREEN_GROUP if shader == SH_SCREEN else SH_SCENE_GROUP if shader in SH_SCENE
+            else SH_WEAPON_GROUP if shader == SH_WEAPON else SH_GLITCH_GROUP if shader == SH_GLITCH
+            else SH_HEAD_GROUP if shader == SH_HEAD else SH_DISSOLVE_GROUP if shader == SH_DISSOLVE
+            else SH_FIRE_GROUP if shader == SH_FIRE else SH_ENERGY.get(shader))
+
+    def uses(n):
+        if n.type != "GROUP" or not n.node_tree:
+            return False
+        return n.node_tree.name == want if want else (is_avatar_tree(n.node_tree) and n.node_tree.name != AV_LEGACY)
+
+    return any(uses(n) for n in mat.node_tree.nodes)
+
+
+def extra_material(name, owner, ours):
+    first = bpy.data.materials.get(name)
+    if first is not None and (first.get("zzz_extra_of", owner) in ours or first["zzz_extra_of"] not in bpy.data.materials):
+        return first
+    mine = next((m for m in bpy.data.materials if re.sub(r"\.\d{3,}$", "", m.name) == name and m.get("zzz_extra_of") in ours), None)
+    return mine or bpy.data.materials.new(name)
+
+
 def build_extra_passes(col):
     passes = renderer_passes(col)
+    ours = {m.name for o in col.all_objects if o.type == "MESH" for m in o.data.materials if m}
     made, wired = {}, {}
     grp = None
     for o in col.all_objects:
@@ -1824,19 +1868,22 @@ def build_extra_passes(col):
         for k, name in enumerate(extra):
             if name not in made:
                 p, _ = find_json(name)
-                em = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+                js = fix_textures(normalize(read_json(p, {})))
+                em = extra_material(name, bm.name, ours)
                 em["zzz_extra_of"] = bm.name
-                made[name] = build_by_shader(em, fix_textures(normalize(json.load(open(p, encoding="utf-8-sig")))))
+                key = file_key(p, js)
+                still = em.get("zzz_screen_distortion") and em.get("gs_key") == key and not FORCE
+                if not (still if is_screen_distortion(js) else is_fresh(em, role_shader(js), key)):
+                    build_by_shader(em, js)
+                    em["gs_key"] = key
+                made[name] = em
             grp = grp or extra_pass_group()
             mn = EXTRA_MOD if k == 0 else "%s %d" % (EXTRA_MOD, k + 1)
             mod = o.modifiers.get(mn) or o.modifiers.new(mn, "NODES")
             mod.node_group = grp
             ids = {i.name: i.identifier for i in grp.interface.items_tree if getattr(i, "in_out", "") == "INPUT"}
             getattr(mod.properties.inputs, ids["Base Material"]).value = bm
-            getattr(mod.properties.inputs, ids["Material"]).value = bpy.data.materials[name]
-            idx = o.modifiers.find(mn)
-            if idx != len(o.modifiers) - 1:
-                o.modifiers.move(idx, len(o.modifiers) - 1)
+            getattr(mod.properties.inputs, ids["Material"]).value = made[name]
         wired[o.name] = extra
     return {"built": sorted(made), "objects": wired}
 
@@ -1913,11 +1960,7 @@ def build_glitch(mat, js):
     t.links.new(g.outputs["Shader"], out.inputs["Surface"])
     organize(t, b, material=True)
     mat["zzz_outline"] = 0
-    if "zzz_outline_mat" in mat.keys():
-        del mat["zzz_outline_mat"]
-    old = bpy.data.materials.get(mat.name.split(".")[0] + "_Outline")
-    if old and old.get("zzz_outline_of") == mat.name:
-        bpy.data.materials.remove(old)
+    drop_outline(mat)
     mat.surface_render_method = "DITHERED"
     mat.use_backface_culling = fl.get("_Cull", 2.0) == 2.0
     return used
@@ -2022,14 +2065,13 @@ def build_weapon(mat, js):
     outline = fl.get("_OutlinePassEnabled", 0.0) > 0.5
     mat["zzz_outline"] = 1 if outline else 0
     oname = mat.name.split(".")[0] + "_Outline"
-    if oname in bpy.data.materials:
-        bpy.data.materials.remove(bpy.data.materials[oname])
+    drop_outline(mat)
     if outline:
         om = mat.copy()
         om.name = oname
         om["zzz_outline"] = 0
         om["zzz_outline_of"] = mat.name
-        for k in ("zzz_outline_mat", "zzz_keep_outline"):
+        for k in COPY_DROP:
             if k in om.keys():
                 del om[k]
         og = next(n for n in om.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name == SH_WEAPON_GROUP)
@@ -2043,10 +2085,6 @@ def build_weapon(mat, js):
             om.use_transparent_shadow = True
         mat["zzz_outline_mat"] = om.name
         mat["zzz_keep_outline"] = om
-    else:
-        for k in ("zzz_outline_mat", "zzz_keep_outline"):
-            if k in mat.keys():
-                del mat[k]
     return sorted(imgs) + (["reflection"] if ref else [])
 
 
@@ -2060,9 +2098,7 @@ def screen_props(o):
 report = {}
 col = bpy.data.collections[AGENT]
 done = set()
-for o in list(col.objects):
-    if o.type != "MESH" or o.get("zzz_outline_of"):
-        continue
+for o in parts_of(col):
     sl = o.data.materials
     while len(sl) and (sl[-1] is None or sl[-1].get("zzz_outline_of")):
         sl.pop(index=len(sl) - 1)
@@ -2084,7 +2120,11 @@ for o in list(col.objects):
             report[mat.name] = "no json"
             continue
         mat["zzz_colour_id"] = cid
-        js = fix_textures(normalize(json.load(open(p, encoding="utf-8-sig"))))
+        js = read_json(p)
+        if js is None:
+            report[mat.name] = "damaged json"
+            continue
+        js = fix_textures(normalize(js))
         shader = role_shader(js)
         if shader == SH_PROXY:
             roles.add("hair_proxy")
@@ -2106,22 +2146,8 @@ for o in list(col.objects):
         if shader == SH_SCREEN:
             roles.add("screen")
         if mat.name not in done:
-            with open(p, "rb") as fh:
-                key = BUILD_KEY + hashlib.sha1(fh.read()).hexdigest()[:16]
-            has_om = (not mat.get("zzz_outline")) or (mat.get("zzz_outline_mat", "") in bpy.data.materials)
-            want = (SH_SCREEN_GROUP if shader == SH_SCREEN else SH_SCENE_GROUP if shader in SH_SCENE
-                    else SH_WEAPON_GROUP if shader == SH_WEAPON else SH_GLITCH_GROUP if shader == SH_GLITCH
-                    else SH_HEAD_GROUP if shader == SH_HEAD else SH_DISSOLVE_GROUP if shader == SH_DISSOLVE
-                    else SH_FIRE_GROUP if shader == SH_FIRE else SH_ENERGY.get(shader))
-
-            def uses(n):
-                if n.type != "GROUP" or not n.node_tree:
-                    return False
-                return n.node_tree.name == want if want else (is_avatar_tree(n.node_tree) and n.node_tree.name != AV_LEGACY)
-
-            fresh = (not FORCE and mat.get("gs_key") == key and mat.node_tree
-                     and any(uses(n) for n in mat.node_tree.nodes) and has_om)
-            if fresh:
+            key = file_key(p, js)
+            if is_fresh(mat, shader, key):
                 report[mat.name] = "unchanged"
             elif shader == SH_SCREEN:
                 report[mat.name] = build_screen(mat, js)
@@ -2131,22 +2157,17 @@ for o in list(col.objects):
                 report[mat.name] = build_weapon(mat, js)
             elif shader in SH_ENERGY:
                 report[mat.name] = build_energy(mat, js, shader)
-                mat["gs_key"] = key
             elif shader == SH_GLITCH:
                 report[mat.name] = build_glitch(mat, js)
-                mat["gs_key"] = key
             elif shader == SH_HEAD:
                 report[mat.name] = build_energy_head(mat, js)
-                mat["gs_key"] = key
             elif shader == SH_DISSOLVE:
                 report[mat.name] = build_particle_dissolve(mat, js)
-                mat["gs_key"] = key
             elif shader == SH_FIRE:
                 report[mat.name] = build_sunbringer_fire(mat, js)
-                mat["gs_key"] = key
             else:
                 report[mat.name] = build(mat, js)
-                mat["gs_key"] = key
+            mat["gs_key"] = key
             done.add(mat.name)
     o["zzz_roles"] = ",".join(sorted(roles))
     o.shadow_terminator_geometry_offset = 1.0
@@ -2182,21 +2203,23 @@ for o in meshes:
         del o["zzz_hs_nocast"]
 pairs = []
 if FORMS and os.path.exists(FORMS):
-    for fm in json.load(open(FORMS, encoding="utf-8"))["forms"].values():
+    for fm in (read_json(FORMS, {}).get("forms") or {}).values():
         pairs += list(fm["swap"].items())
         for nm in list(fm["swap"].keys()) + list(fm["swap"].values()):
             p = os.path.join(MATS, nm + ".json")
             if nm in done or not os.path.exists(p):
                 continue
+            js = read_json(p)
+            if js is None:
+                continue
+            js = fix_textures(normalize(js))
             mat = bpy.data.materials.get(nm) or bpy.data.materials.new(nm)
             mat.use_fake_user = False
-            with open(p, "rb") as fh:
-                raw = fh.read()
-            key = BUILD_KEY + hashlib.sha1(raw).hexdigest()[:16]
-            if not FORCE and mat.get("gs_key") == key and mat.node_tree and len(mat.node_tree.nodes):
+            key = file_key(p, js)
+            if not FORCE and mat.get("gs_key") == key and mat.node_tree and len(mat.node_tree.nodes) and has_outline(mat):
                 report[nm] = "unchanged"
             else:
-                report[nm] = build(mat, fix_textures(normalize(json.loads(raw.decode("utf-8")))))
+                report[nm] = build(mat, js)
                 mat["gs_key"] = key
             done.add(nm)
 for o in [o for o in col.all_objects if o.type == "MESH" and not o.get("zzz_outline_of")]:

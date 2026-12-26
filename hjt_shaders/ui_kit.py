@@ -688,6 +688,9 @@ class HJT_OT_select_light(bpy.types.Operator):
         o = bpy.data.objects.get(self.name)
         if not o:
             return {"CANCELLED"}
+        if o.name not in context.view_layer.objects:
+            self.report({"WARNING"}, "Show the model first")
+            return {"CANCELLED"}
         for s in context.selected_objects:
             s.select_set(False)
         o.hide_select = False

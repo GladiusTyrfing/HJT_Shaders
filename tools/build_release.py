@@ -32,6 +32,14 @@ def git_ignored():
     return {os.path.normcase(os.path.join(REPO, p)) for p in out.decode("utf-8").split("\0") if p}
 
 
+def tracked():
+    try:
+        out = subprocess.run(["git", "-C", REPO, "ls-files", "-z", "hjt_shaders/icons"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return set()
+    return {p.rsplit("/", 1)[-1] for p in out.decode("utf-8").split("\0") if p}
+
+
 def version():
     with open(os.path.join(PKG, "blender_manifest.toml"), encoding="utf-8") as f:
         return re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.M).group(1)
@@ -39,7 +47,7 @@ def version():
 
 def files():
     wip = local_only()
-    wip_icons = {"game_%s.png" % d for d in wip}
+    wip_icons = {"game_%s.png" % d for d in wip} - tracked()
     ignored = git_ignored()
     out = []
     for dp, dn, fn in os.walk(PKG):

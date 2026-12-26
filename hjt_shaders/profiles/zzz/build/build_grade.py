@@ -390,6 +390,7 @@ sock(bg, "Bloom", "INPUT", "NodeSocketBool", False)
 sock(bg, "Preset", "INPUT", M)
 sock(bg, "Threshold", "INPUT", F, 0.45, lo=0.0, hi=4.0)
 sock(bg, "Strength", "INPUT", F, 1.0, lo=0.0, hi=4.0)
+sock(bg, "Source", "INPUT", F, 1.0, lo=0.0, hi=1.0)
 sock(bg, "Image", "OUTPUT", C)
 bgi = bg.nodes.new("NodeGroupInput")
 bgo = bg.nodes.new("NodeGroupOutput")
@@ -413,7 +414,7 @@ bdim = next(o for o in binfo.outputs if "Dimension" in o.name or "Resolution" in
 bh = bb.m("MAXIMUM", bb.sepxyz(bdim)[1], 1.0, label="image height")
 down = bb.m("DIVIDE", BLOOM_H, bh, label="192 / height")
 sd = bb.new("CompositorNodeScale", "Down to 192 px")
-bg.links.new(BI["Image"], sd.inputs["Image"])
+bg.links.new(bb.v("SCALE", BI["Image"], scale=BI["Source"], label="own pixels"), sd.inputs["Image"])
 menu(sd.inputs["Type"], "Relative", "RELATIVE")
 bb.put(sd.inputs["X"], down)
 bb.put(sd.inputs["Y"], down)
@@ -468,6 +469,7 @@ sock(tg, "Image", "INPUT", C, (0.0, 0.0, 0.0))
 sock(tg, "Tonemap", "INPUT", "NodeSocketBool", False)
 sock(tg, "LUT", "INPUT", M)
 sock(tg, "Exposure", "INPUT", F, 1.0, lo=0.0, hi=8.0)
+sock(tg, "Source", "INPUT", F, 1.0, lo=0.0, hi=1.0)
 sock(tg, "Image", "OUTPUT", C)
 tgi = tg.nodes.new("NodeGroupInput")
 tgo = tg.nodes.new("NodeGroupOutput")
@@ -507,6 +509,7 @@ for uv in (tuv0, tuv1):
     menu(mp.inputs["Extension Y"], "Extend", "EXTEND", "Clip")
     outs.append(mp.outputs["Image"])
 toned = tb.mixc(tb.m("SUBTRACT", z, sh), outs[0], outs[1], label="tonemapped (linear, 0-1)")
+toned = tb.mixc(TI["Source"], TI["Image"], toned, label="own pixels")
 tg.links.new(tb.switch("RGBA", TI["Tonemap"], TI["Image"], toned, "Tonemap on/off"), tgo.inputs["Image"])
 organize(tg, tb, tgo)
 
@@ -533,9 +536,11 @@ t = comp_group(COMP)
 if t.animation_data:
     for d in list(t.animation_data.drivers):
         t.animation_data.drivers.remove(d)
+sock(t, "Image", "INPUT", C, (0.0, 0.0, 0.0))
 sock(t, "Image", "OUTPUT", C)
 b2 = B(t, 0, 300)
 b2.new_frame("", rows=2, color=(0.2, 0.2, 0.2), colw=300)
+pic = b2.new("NodeGroupInput").outputs["Image"]
 rl = b2.new("CompositorNodeRLayers")
 rl.scene = sc
 rl.layer = vl.name
@@ -548,7 +553,7 @@ fxp = b2.v("ADD", frl.outputs["Diffuse Direct"], frl.outputs["zzz_ambient"], lab
 en = b2.new("CompositorNodeGroup", EXACT)
 en.node_tree = ex
 en.width = 260
-for a_, b_ in ((rl.outputs["Image"], "Image"), (xp, "X"), (rl.outputs["zzz_character"], "Mask"),
+for a_, b_ in ((pic, "Image"), (xp, "X"), (rl.outputs["zzz_character"], "Mask"),
                (frl.outputs["Image"], "Face Image"), (fxp, "Face X"), (frl.outputs["zzz_character"], "Face Mask"),
                (rl.outputs["zzz_st_hair"], "Fringe"), (frl.outputs["zzz_st_eye"], "Stencil")):
     t.links.new(a_, en.inputs[b_])
@@ -597,17 +602,19 @@ tn.width = 300
 t.links.new(bln.outputs["Image"], tn.inputs["Image"])
 if tluts:
     menu(tn.inputs["LUT"], TONE_NAMES["73133"], tluts[-1][0])
-b2.new_frame("Keep Render Alpha", rows=1, color=(0.2, 0.2, 0.2), colw=260)
-sa = b2.new("CompositorNodeSetAlpha", "Render alpha back (transparent film)")
+b2.new_frame("Keep Alpha", rows=2, color=(0.2, 0.2, 0.2), colw=260)
+pa = b2.new("CompositorNodeSeparateColor", "Alpha before")
+t.links.new(pic, pa.inputs[0])
+sa = b2.new("CompositorNodeSetAlpha", "Alpha back")
 menu(sa.inputs["Type"], "Replace Alpha", "REPLACE_ALPHA")
 t.links.new(tn.outputs["Image"], sa.inputs["Image"])
-t.links.new(rl.outputs["Alpha"], sa.inputs["Alpha"])
+t.links.new(pa.outputs["Alpha"], sa.inputs["Alpha"])
 b2.new_frame("", rows=1)
 o = b2.new("NodeGroupOutput")
 t.links.new(sa.outputs["Image"], o.inputs["Image"])
 organize(t, b2)
 gn.inputs["LUT"].default_value = default
-sc.compositing_node_group = t
+place_comp(sc, t)
 if hasattr(sc.render, "compositor_precision"):
     sc.render.compositor_precision = "FULL"
 for win in bpy.context.window_manager.windows:

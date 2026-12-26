@@ -1,7 +1,7 @@
 bl_info = {
     "name": "HJT_Shaders",
     "author": "GladiusTyrfing, HJT Studio",
-    "version": (1, 2, 0),
+    "version": (2, 0, 0),
     "blender": (5, 3, 0),
     "location": "View3D > Sidebar (N) > HJT Shaders",
     "description": "Game toon shaders: pick a game, pick a model folder, apply the game's shader and data",
@@ -13,7 +13,7 @@ bl_info = {
 import importlib
 import os
 
-_SUBMODULES = ("core", "fx_kit", "looks", "props", "ops", "ui", "changelog", "logs", "reports", "dev_reload")
+_SUBMODULES = ("core", "fx_kit", "looks", "props", "ops", "ui", "mods_panel", "changelog", "logs", "reports", "dev_reload")
 _NOT_OPTIONAL = ("profiles",)
 
 

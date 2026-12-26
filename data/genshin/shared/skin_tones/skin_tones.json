@@ -1,0 +1,370 @@
+{
+ "default": 264104,
+ "colors": "sRGB 0-255, same on body and face",
+ "tones": [
+  {
+   "id": 264101,
+   "code": "P0151",
+   "name": "Morning Frost",
+   "icon": "P0151.png",
+   "skin": [
+    244,
+    241,
+    235
+   ],
+   "second": [
+    225,
+    119,
+    104
+   ],
+   "first_shadow": [
+    243,
+    210,
+    203
+   ],
+   "cool_shadow": [
+    232,
+    200,
+    194
+   ]
+  },
+  {
+   "id": 264102,
+   "code": "P0152",
+   "name": "Moon Shadow",
+   "icon": "P0152.png",
+   "skin": [
+    255,
+    244,
+    245
+   ],
+   "second": [
+    223,
+    139,
+    139
+   ],
+   "first_shadow": [
+    240,
+    213,
+    208
+   ],
+   "cool_shadow": [
+    218,
+    200,
+    197
+   ]
+  },
+  {
+   "id": 264103,
+   "code": "P0153",
+   "name": "Winter Sun",
+   "icon": "P0153.png",
+   "skin": [
+    246,
+    233,
+    211
+   ],
+   "second": [
+    210,
+    85,
+    52
+   ],
+   "first_shadow": [
+    237,
+    203,
+    203
+   ],
+   "cool_shadow": [
+    223,
+    193,
+    185
+   ]
+  },
+  {
+   "id": 264104,
+   "code": "P0154",
+   "name": "Pink Sakura",
+   "icon": "P0154.png",
+   "skin": [
+    246,
+    226,
+    219
+   ],
+   "second": [
+    199,
+    70,
+    70
+   ],
+   "first_shadow": [
+    243,
+    212,
+    206
+   ],
+   "cool_shadow": [
+    219,
+    198,
+    194
+   ]
+  },
+  {
+   "id": 264105,
+   "code": "P0155",
+   "name": "Soft Apricot",
+   "icon": "P0155.png",
+   "skin": [
+    255,
+    222,
+    193
+   ],
+   "second": [
+    189,
+    52,
+    25
+   ],
+   "first_shadow": [
+    225,
+    213,
+    222
+   ],
+   "cool_shadow": [
+    222,
+    194,
+    200
+   ]
+  },
+  {
+   "id": 264106,
+   "code": "P0156",
+   "name": "Cream White",
+   "icon": "P0156.png",
+   "skin": [
+    234,
+    222,
+    222
+   ],
+   "second": [
+    204,
+    65,
+    65
+   ],
+   "first_shadow": [
+    232,
+    210,
+    205
+   ],
+   "cool_shadow": [
+    221,
+    205,
+    205
+   ]
+  },
+  {
+   "id": 264107,
+   "code": "P0157",
+   "name": "Brown Honey",
+   "icon": "P0157.png",
+   "skin": [
+    236,
+    204,
+    174
+   ],
+   "second": [
+    186,
+    96,
+    96
+   ],
+   "first_shadow": [
+    238,
+    214,
+    209
+   ],
+   "cool_shadow": [
+    218,
+    196,
+    192
+   ]
+  },
+  {
+   "id": 264108,
+   "code": "P0158",
+   "name": "Dawn Clouds",
+   "icon": "P0158.png",
+   "skin": [
+    242,
+    188,
+    164
+   ],
+   "second": [
+    174,
+    96,
+    81
+   ],
+   "first_shadow": [
+    219,
+    211,
+    209
+   ],
+   "cool_shadow": [
+    208,
+    195,
+    193
+   ]
+  },
+  {
+   "id": 264109,
+   "code": "P0159",
+   "name": "Twilight Lands",
+   "icon": "P0159.png",
+   "skin": [
+    195,
+    150,
+    133
+   ],
+   "second": [
+    152,
+    77,
+    52
+   ],
+   "first_shadow": [
+    222,
+    215,
+    213
+   ],
+   "cool_shadow": [
+    221,
+    206,
+    202
+   ]
+  },
+  {
+   "id": 264110,
+   "code": "P0160",
+   "name": "Wheat Stalks",
+   "icon": "P0160.png",
+   "skin": [
+    199,
+    167,
+    139
+   ],
+   "second": [
+    156,
+    74,
+    35
+   ],
+   "first_shadow": [
+    230,
+    219,
+    219
+   ],
+   "cool_shadow": [
+    227,
+    201,
+    201
+   ]
+  },
+  {
+   "id": 264111,
+   "code": "P0161",
+   "name": "Longevous Wood",
+   "icon": "P0161.png",
+   "skin": [
+    176,
+    142,
+    121
+   ],
+   "second": [
+    137,
+    73,
+    54
+   ],
+   "first_shadow": [
+    230,
+    216,
+    215
+   ],
+   "cool_shadow": [
+    221,
+    204,
+    202
+   ]
+  },
+  {
+   "id": 264112,
+   "code": "P0162",
+   "name": "Sienna Sands",
+   "icon": "P0162.png",
+   "skin": [
+    150,
+    114,
+    95
+   ],
+   "second": [
+    118,
+    73,
+    48
+   ],
+   "first_shadow": [
+    225,
+    216,
+    216
+   ],
+   "cool_shadow": [
+    224,
+    214,
+    214
+   ]
+  },
+  {
+   "id": 264125,
+   "code": "P0278",
+   "name": "Brown Basalt",
+   "icon": "P0278.png",
+   "skin": [
+    122,
+    93,
+    82
+   ],
+   "second": [
+    90,
+    50,
+    50
+   ],
+   "first_shadow": [
+    227,
+    211,
+    208
+   ],
+   "cool_shadow": [
+    219,
+    203,
+    199
+   ]
+  },
+  {
+   "id": 264126,
+   "code": "P0279",
+   "name": "Night Sentinel",
+   "icon": "P0279.png",
+   "skin": [
+    81,
+    65,
+    65
+   ],
+   "second": [
+    69,
+    25,
+    25
+   ],
+   "first_shadow": [
+    235,
+    213,
+    208
+   ],
+   "cool_shadow": [
+    227,
+    208,
+    209
+   ]
+  }
+ ]
+}

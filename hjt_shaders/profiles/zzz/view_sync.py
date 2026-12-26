@@ -157,13 +157,11 @@ def keep_lighting(name="ZZZ Lighting", game="zzz"):
         key = (bpy.data.filepath, c.name)
         was = _SHOWN.get(key)
         _SHOWN[key] = not c.exclude
+        core.keep_order(c.collection, not c.exclude)
         if c.exclude:
             continue
-        back = was is False
-        if subs_on(c, SUBS if back else ("Lights",)):
+        if subs_on(c, SUBS if was is False else ("Lights",)):
             changed = True
-        if back:
-            core.subs_last(c.collection)
     return changed
 
 

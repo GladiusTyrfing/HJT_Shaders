@@ -37,6 +37,11 @@ this work and to every modified version of it:
 
 If you share a modified version, the GPL also requires you to share its full source under the same licence.
 
+RIG TOOLS
+
+Parts of the rig tools (hjt_shaders/rigging/) are adapted from JD's Rigify by JD, used with JD's permission.
+They are released here under the same licence as the rest of the add-on.
+
 GAME DATA
 
 The folder data/ holds material data, lookup tables and textures taken from the games each profile supports,

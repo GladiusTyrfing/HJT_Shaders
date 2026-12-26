@@ -26,6 +26,7 @@
 - [Quick start](#quick-start)
 - [Choosing the model you work on](#choosing-the-model-you-work-on)
 - [The panel at a glance](#the-panel-at-a-glance)
+- [Rigging](#rigging)
 - [Zenless Zone Zero](#zenless-zone-zero)
   - [Playable agents](#playable-agents)
   - [Shader features](#shader-features)
@@ -35,6 +36,16 @@
   - [NPCs and creatures](#npcs-and-creatures)
   - [Post processing](#post-processing)
   - [Character LUT grade](#character-lut-grade)
+- [Genshin Impact](#genshin-impact)
+  - [Playable characters](#playable-characters)
+  - [Shader features](#shader-features-1)
+  - [Status effects](#status-effects)
+  - [Nightsoul](#nightsoul)
+  - [Forms and character effects](#forms-and-character-effects)
+  - [Weapons](#weapons)
+  - [Monsters](#monsters)
+  - [Player-made characters (UGC)](#player-made-characters-ugc)
+  - [Post processing](#post-processing-1)
 - [Performance](#performance)
 - [Known issues](#known-issues)
 - [Updating](#updating)
@@ -54,7 +65,7 @@ Profiles are added over time, and each one downloads only the data it needs.
 <table>
   <tr><th></th><th align="left">Game</th><th align="left">Status</th></tr>
   <tr><td align="center"><img src="assets/games/zzz.webp" width="40" height="40" alt="Zenless Zone Zero"></td><td>Zenless Zone Zero</td><td><b>Available</b></td></tr>
-  <tr><td align="center"><img src="assets/games/genshin.webp" width="40" height="40" alt="Genshin Impact"></td><td>Genshin Impact</td><td>In development</td></tr>
+  <tr><td align="center"><img src="assets/games/genshin.webp" width="40" height="40" alt="Genshin Impact"></td><td>Genshin Impact</td><td><b>Available</b></td></tr>
   <tr><td align="center"><img src="assets/games/hsr.webp" width="40" height="40" alt="Honkai: Star Rail"></td><td>Honkai: Star Rail</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/endfield.webp" width="40" height="40" alt="Arknights: Endfield"></td><td>Arknights: Endfield</td><td>In development</td></tr>
   <tr><td align="center"><img src="assets/games/gfl2.webp" width="40" height="40" alt="Girls' Frontline 2: Exilium"></td><td>Girls' Frontline 2: Exilium</td><td>In development</td></tr>
@@ -95,7 +106,7 @@ The website is also the home of HJT Studio's other projects and news.
 
 1. Download `hjt_shaders-<version>.zip` from the [latest release](https://github.com/GladiusTyrfing/HJT_Shaders/releases/latest).
 2. In Blender: `Edit > Preferences > Get Extensions`, open the menu at the top right and choose **Install from Disk**, then pick the zip.
-3. Open the 3D viewport sidebar (`N`) and select the **HJT_Studios** tab. The two buttons at the top switch between **HJT_Shaders** (the shaders) and **HJT_Import** (the HJT FBX+ importer).
+3. Open the 3D viewport sidebar (`N`) and select the **HJT_Studios** tab. The buttons at the top switch between **HJT_Shaders** (the shaders), **HJT_Import** (the HJT FBX+ importer) and **HJT_Rigs** (the rig tools).
 4. If HJT FBX+ is not installed yet, it is downloaded from its GitHub page and installed automatically when Blender starts. With online access off, the add-on asks instead; press **Install HJT FBX+** after turning it on.
 5. In **Character Setup**, tap your game, then press **Download Game Data**. This is needed only once. The data (LUTs, matcaps, reflection panoramas, tonemap LUTs, effect textures and per-agent data) is fetched from this repository and checked file by file.
 
@@ -145,6 +156,24 @@ Once a model is picked, every control in *Settings* (shader features, forms, eff
 The **Models** list has a tab per group (**Agents**, **Bangboo**, **NPC**, **Monsters**, **Weapons**, **Props**) with a count on each tab. The add-on works out the group from the model itself; the small arrow on each row moves a model to another group.
 
 After an update, the **What's New** window shows what changed. It has a tab for the add-on itself and one for each game, and opens on the game picked in Character Setup. It can be opened again any time from the HJT Studio part, and its **Copy** button copies the notes of the open tab as plain text to paste anywhere.
+
+---
+
+## Rigging
+
+The **HJT_Rigs** button at the top of the HJT_Studios tab holds the rig tools for **Zenless Zone Zero** and **Genshin Impact** characters. The rig is built with Rigify, which comes with Blender; if it is off, one button turns it on.
+
+1. Pick the model in the **Models** list and press **Rig Body**, or turn on **Rig the model** in the *Set up Model* window to do it right after the import.
+2. Choose what the rig has: face controls, finger controls and finger IK, joint fixes, arm and leg tweaks, stretch, elbow and knee targets, extra pivots.
+3. Pose with the controls. The rig replaces the model's own armature; a model with several characters gets one rig for each.
+
+- **IK / FK**: a slider for each arm and leg, and buttons that line up the other control set with the current pose first. With **Auto Keying** on, the switch is keyed too.
+- **Face**: controls for the mouth, eyelids and brows, and a target the eyes look at.
+- **Layers**: show or hide body controls, hair, skirt, tail and other parts.
+- **Edit** adds or removes parts of a finished rig and keeps the pose and animation. **Revert to original** brings the model's own armature back.
+- **Rig Report** writes everything about the rig into a text you can paste into a bug report.
+
+Rigs made for monsters, weapons and Bangboo are not available yet.
 
 ---
 
@@ -464,6 +493,100 @@ The game's own colour grading LUTs, applied to the characters only, with mix, ex
 
 </details>
 
+## Genshin Impact
+
+The Genshin profile rebuilds the game's character, monster and weapon shaders from the game's own shader code, using the same textures, material values and vertex data as the game. It works with normal model exports: every feature is picked from the material's own values, so new characters, NPCs and monsters get their effects without any extra setup.
+
+### Playable characters
+
+<p align="center"><img src="assets/renders_genshin/characters.webp" width="900" alt="Keqing, Diluc, Zibai and Danica"></p>
+
+### Shader features
+
+#### Toon lighting
+
+- **Five material IDs per material**, read from the game's lightmap. Every ID has its own shadow ramp, specular and metal settings, exactly as in the game.
+- Day and night **shadow ramps**, **specular**, **metal matcaps**, **rim light** and **outlines** with the game's own colours and widths.
+- Every model gets **its own light**, so nothing else in the scene lights it. Turn on **ENV lights** to let the scene's lights reach it as well.
+
+#### Face
+
+<table>
+  <tr>
+      <td align="center"><img src="assets/renders_genshin/Eye%20Seethrough.webp" width="400"><br><sub>Eyes through the fringe</sub></td>
+  </tr>
+</table>
+
+- **Face shadow** from the game's own face shadow maps, which come with the game data, following the sun around the head.
+- **Hair shadow on the face** and **eyes, brows and lashes through the fringe**, like in the game.
+- **New-generation eyes** with the game's eye colour blend and highlights.
+
+#### Eye expressions
+
+Every eye expression of the newer characters, picked from a grid in the panel and keyframeable for animation. Expressions can also be mixed.
+
+<p align="center"><img src="assets/renders_genshin/expressions.webp" width="900" alt="All 24 eye expressions and two mixed ones"></p>
+
+### Status effects
+
+<p align="center"><img src="assets/renders_genshin/status_effects.webp" width="900" alt="Frozen, Petrified, Death and Weapon Dissolve"></p>
+
+- **Frozen**, **Petrified**, **Death** and **Weapon Dissolve** work on any model: characters, NPCs, monsters and weapons.
+- **Weapon Dissolve** starts from any side (X, Y, Z or the opposite) or from an object you pick, so it can follow a hand or an effect.
+
+### Nightsoul
+
+<p align="center"><img src="assets/renders_genshin/nightsoul.webp" width="560" alt="Normal and Nightsoul"></p>
+
+- Natlan characters switch to their glowing **Nightsoul** look with one toggle, with the game's Nightsoul outline and their glowing parts.
+
+### Forms and character effects
+
+<p align="center"><img src="assets/renders_genshin/forms.webp" width="760" alt="Mavuika: normal, Flame and Strong Flame"></p>
+
+- **Forms**: characters with several states switch with one button. Mavuika gets her **Flame** and **Strong Flame** forms with flaming hair, the big flame and her flame ribbons.
+
+<p align="center"><img src="assets/renders_genshin/costume_effects.webp" width="560" alt="Star cloth and mermaid tail"></p>
+
+- **Costume effects** from the game: star cloth with a moving universe, crystal and gem layers, sparkling dresses, fur, mermaid tails and more, switched on from the model's own materials.
+
+### Weapons
+
+<p align="center"><img src="assets/renders_genshin/weapons.webp" width="560" alt="Radiance Sword and Emerald Sword"></p>
+
+- The game's weapon shader with its glows, moving patterns and fire, on any weapon.
+
+### Monsters
+
+<table>
+  <tr>
+      <td align="center"><img src="assets/renders_genshin/Monsters/Monsters.webp" width="700"><br><sub>Slimes, beasts, Abyss mages, Fatui and machines</sub></td>
+  </tr>
+</table>
+
+- Monsters use the same core as characters plus their own stages: slime jelly bodies, water bodies, magic glows, moving machine parts, dissolves and more, picked from each material's values.
+
+### Player-made characters (UGC)
+
+<table>
+  <tr>
+      <td align="center"><img src="assets/renders_genshin/UGC/UGC.webp" width="300"><br><sub>Player-made character</sub></td>
+      <td align="center"><img src="assets/renders_genshin/UGC/Skin_Tone.webp" width="400"><br><sub>Skin Tone picker</sub></td>
+  </tr>
+</table>
+
+- Player-made characters get their own **UGC** tab in the **Models** list.
+- **Skin Tone** picker with the game's tones. With the game's own skin textures the tone colours the skin; textures that already have the skin colour painted in keep it, and the tone changes only shadows and outlines.
+
+### Post processing
+
+<p align="center"><img src="assets/renders_genshin/bloom_tonemap.webp" width="900" alt="Bloom off and on, tonemap off and on"></p>
+
+Set up automatically in the compositor and shown live in the viewport, from the **Post** tab:
+
+- **Game tonemap** with the game's scene LUTs and exposure.
+- **Bloom** with the game's look, threshold and strength.
+
 ---
 
 ## Performance
@@ -487,7 +610,7 @@ Found something else? Report it on [Discord](https://discord.gg/J4p9EmasYF) with
 
 ## Updating
 
-- **Add-on**: HJT_Shaders updates itself from this repository. It checks when Blender starts and every hour while it is open, and a popup tells you when an update is ready. The line in the **HJT Studio** part of the panel shows the status; its refresh button checks right away, and the button next to it turns automatic checks on or off. When an update is ready, press **Install the new update**: only the changed files are downloaded, checked and installed, and the add-on reloads. **What's New** then shows what changed. Your scenes keep working.
+- **Add-on**: HJT_Shaders updates itself from this repository. It checks when Blender starts and every hour while it is open, and a popup tells you when an update is ready. **Check for Updates** in the **HJT Studio** part of the panel checks right away and shows the result below it. The arrow next to it turns automatic checks on or off. When an update is ready, press **Install the new update**: only the changed files are downloaded, checked and installed, and the add-on reloads. **What's New** then shows what changed. Your scenes keep working.
 - **Game data**: press the refresh button next to *Game data ready* in *Character Setup*. Only changed files are downloaded.
 
 ---

@@ -89,7 +89,7 @@ def scan(col, extra_dirs=(), skip=None, skip_obj=None):
                 no_json.append(b)
                 continue
             try:
-                with open(path, encoding="utf-8") as fh:
+                with open(path, encoding="utf-8-sig") as fh:
                     js = json.load(fh)
             except (OSError, ValueError):
                 no_json.append(b)

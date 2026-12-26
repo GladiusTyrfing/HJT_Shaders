@@ -7,7 +7,7 @@ import sys
 import bpy
 
 from ... import core, datacheck, fx_kit, gamedata, looks, ui_kit
-from . import playables, view_sync
+from . import gamefiles, playables, user_values, view_sync
 from .view_sync import FACE_LIGHT, sync_mesh_props, sync_outlines
 
 ID = "zzz"
@@ -23,7 +23,8 @@ SHADER_GROUP = "ZZZ Avatar Standard"
 SHARED_ANCHOR = "ZZZ Shared"
 LIGHT_NAME = "ZZZ_Light"
 GROUP_PREFIX = "ZZZ "
-POST = {"compositor": "ZZZ Compositor", "grade": "ZZZ Character Grade", "bloom": "ZZZ Bloom", "tonemap": "ZZZ Game Tonemap"}
+POST = {"compositor": "ZZZ Compositor", "grade": "ZZZ Character Grade", "bloom": "ZZZ Bloom", "tonemap": "ZZZ Game Tonemap",
+        "mask": "zzz_character"}
 
 
 def find_model(folder):
@@ -40,8 +41,11 @@ def detect(folder):
     lib = _lib()
     for f in os.listdir(mats):
         if f.endswith(".json"):
-            with open(os.path.join(mats, f), encoding="utf-8") as fh:
-                js = json.load(fh)
+            try:
+                with open(os.path.join(mats, f), encoding="utf-8-sig") as fh:
+                    js = json.load(fh)
+            except (OSError, ValueError):
+                continue
             name = lib["data_shader"](js)
             full = (lib["normalize"](js).get("m_Shader") or {}).get("Name", "")
             if "NapAvatar" in name or "NapStencil" in name or full in ("miHoYo/Scene/Lit", "miHoYo/Scene/Weapon"):
@@ -65,11 +69,21 @@ def _lib():
     return ns
 
 
+def shader_parts(col):
+    return [o for o in core.part_meshes(col) if not o.get("zzz_outline_of") and not o.name.startswith("WGT-")]
+
+
 def run(script, **extra):
     ns = _lib()
     ns["__name__"] = "zzz"
     ns["DATA"] = gamedata.root(ID)
     ns["MAKE_SHADER"] = make_shader
+    ns["read_json"] = gamefiles.read_json
+    ns["parts_of"] = shader_parts
+    ns["sub_col"] = core.sub_col
+    ns["spots"] = core.spots
+    ns["put_back"] = core.put_back
+    ns["place_comp"] = core.place_comp
     gamedata.relink(ID)
     ns.update(extra)
     return core.run_script(os.path.join(BUILD, script), ns)
@@ -78,9 +92,10 @@ def run(script, **extra):
 def characters():
     out = []
     for c in bpy.data.collections:
-        if c.get("gs_game") == ID:
+        game = c.get("gs_game")
+        if game == ID:
             out.append(c)
-        elif any(o.get("zzz_agent") == c.name for o in c.all_objects):
+        elif not game and not c.get(core.SUB_KEY) and any(o.get("zzz_agent") == c.name for o in c.objects):
             out.append(c)
     return out
 
@@ -175,11 +190,12 @@ def tidy_heads():
     moved, removed = [], []
     for o in [o for o in bpy.data.objects if o.type == "EMPTY" and o.name.startswith(HEAD_PREFIX)]:
         col = bpy.data.collections.get(o.get("zzz_agent") or o.name[len(HEAD_PREFIX):])
-        if col is None or not any(x.type == "ARMATURE" for x in col.objects):
+        if col is None or (o.parent is None and not any(x.type == "ARMATURE" for x in col.all_objects)):
             removed.append(o.name)
             bpy.data.objects.remove(o)
             continue
-        if o.name not in col.objects:
+        if o.name not in col.all_objects and (not o.users_collection or any(
+                c != col and c.get("gs_game") and o.name in c.all_objects for c in bpy.data.collections)):
             for c in list(o.users_collection):
                 c.objects.unlink(o)
             col.objects.link(o)
@@ -252,7 +268,7 @@ def _ensure_post(out, force):
     out["light"] = run("setup_light.py")
     hc = src_hash("build_grade.py", "zzz_lib.py")
     c = bpy.data.node_groups.get("ZZZ Compositor")
-    if force or not c or c.get("gs_hash") != hc or bpy.context.scene.compositing_node_group != c:
+    if force or not c or c.get("gs_hash") != hc or core.comp_effect(bpy.context.scene, c.name) is None:
         keep = {}
         for n in (c.nodes if c else ()):
             if n.type == "GROUP" and n.node_tree:
@@ -273,6 +289,7 @@ def _ensure_post(out, force):
                     except (TypeError, ValueError, AttributeError):
                         pass
         out["kept_comp_values"] = kept
+    core.split_post(bpy.context.scene)
     return out
 
 
@@ -297,12 +314,16 @@ def build_character(col, force=False):
         bpy.context.view_layer.update()
     g = bpy.data.node_groups.get(SHARED_ANCHOR)
     key = src_hash("build_materials.py", "zzz_lib.py") + (g.get("gs_hash", "") if g else "")
+    gamefiles.start()
+    core.mark_arranged(col)
+    user_values.collect(col, reset=force)
     looks.restore(col, _me())
     out = {"materials": len(run("build_materials.py", FORCE=force, BUILD_KEY=key, **ctx)), "renamed": len(renamed)}
     out["old_shader_removed"] = drop_legacy()
     roles = ",".join(o.get("zzz_roles", "") for o in col.all_objects)
-    if ctx["FORMS"]:
-        out["form"] = run("set_form.py", FORM=col.get("zzz_form", "1"), **ctx)
+    form = str(col.get("zzz_form", "1"))
+    if form in _forms(ctx["FORMS"]):
+        out["form"] = run("set_form.py", FORM=form, **ctx)
     out["looks"] = looks.apply(col, _me(), rebuild=force)
     out["outline"] = run("build_outline.py", **ctx)
     if "face" in roles.split(","):
@@ -311,11 +332,11 @@ def build_character(col, force=False):
             out["stencil"] = run("build_hair_stencil.py", **ctx)
         if "seethrough" in roles.split(","):
             out["seethrough"] = run("build_seethrough.py", **ctx)
-    sc = bpy.context.scene
-    out["shadows"] = set_shadows(sc, bool(sc.get("zzz_self_shadow", 1)), bool(sc.get("zzz_cast_shadow", 1)))
+    out["kept_values"] = user_values.finish(col)
     rig = bangboo_rig(col)
     if rig:
         out["bangboo_faces"] = wire_bangboo(rig)
+    user_values.rearm_switches(col)
     out["fx_states"] = fx_kit.restore_states(_me(), col)
     fx_changed(col)
     out["fx_speed"] = wire_fx_speed(col)
@@ -324,9 +345,13 @@ def build_character(col, force=False):
         out["head_fx"] = run("build_head_effect.py", **ctx)
     out["shown_again"] = core.show_game_hidden(col)
     out["env_lights"] = sync_env_lights()
+    sc = bpy.context.scene
+    out["shadows"] = set_shadows(sc, bool(sc.get("zzz_self_shadow", 1)), bool(sc.get("zzz_cast_shadow", 1)))
     out["missing"] = datacheck.store(col, (gamedata.root(ID),), lambda m: m.name.startswith("ZZZ "),
                                      skip_obj=lambda o: bool(o.get(HEAD_FX_KEY)))
     out["sub_order"] = core.subs_last(col)
+    if gamefiles.BAD:
+        out["bad_files"] = gamefiles.bad_names()
     return out
 
 
@@ -400,6 +425,9 @@ KIND_PREFIX = (("monster_", "monster"), ("bangboo_", "bangboo"), ("weapon_", "we
                ("scene_", "prop"))
 
 
+_kind_cache = {}
+
+
 def char_kind(col):
     if not col:
         return "other"
@@ -411,8 +439,14 @@ def char_kind(col):
         if pre.startswith(p):
             return kind
     if pre.startswith("avatar_"):
-        hit = playables.identify([pre, col.name], [src_name(o) for o in col.all_objects if o.type == "MESH"])
-        return "agent" if hit and hit.get("playable") else "npc"
+        playables.agents()
+        key = (pre, col.name, len(col.all_objects), playables._cache["mtime"])
+        if key not in _kind_cache:
+            if len(_kind_cache) > 256:
+                _kind_cache.clear()
+            hit = playables.identify([pre, col.name], [src_name(o) for o in col.all_objects if o.type == "MESH"])
+            _kind_cache[key] = "agent" if hit and hit.get("playable") else "npc"
+        return _kind_cache[key]
     arm = next((o for o in col.all_objects if o.type == "ARMATURE"), None)
     if arm is None:
         return "prop"
@@ -507,8 +541,7 @@ def apply(context, folder, then=None):
 def rebuild(context, hard=False):
     chars = characters()
     out = {"shared": ensure_shared(force=hard)} if not chars or any(has_game_files(c) for c in chars) else {}
-    for col in chars:
-        out[col.name] = build_character(col, force=hard)
+    out.update(core.build_each(chars, lambda c: build_character(c, force=hard)))
     out["check"] = run("check_trees.py")
     return out
 
@@ -564,10 +597,12 @@ class HJT_OT_zzz_show(bpy.types.Operator):
 class HJT_OT_zzz_rebuild_char(bpy.types.Operator):
     bl_idname = "hjt_shaders.zzz_rebuild_char"
     bl_label = "Rebuild Character"
-    bl_description = "Rebuild this character's materials, head and hair stencil from its model folder"
+    bl_description = ("Rebuild this character's materials, head and hair stencil from its model folder. "
+                      "This resets its material values to the game data; Rebuild All keeps your changes")
     name: bpy.props.StringProperty()
 
     def execute(self, context):
+        core.leave_edit_mode(context)
         core.sync_names()
         col = bpy.data.collections.get(self.name)
         if has_game_files(col):
@@ -576,6 +611,8 @@ class HJT_OT_zzz_rebuild_char(bpy.types.Operator):
         print("[HJT_Shaders] zzz", self.name, info)
         if "skipped" in info:
             self.report({"WARNING"}, info["skipped"])
+        elif info.get("bad_files"):
+            self.report({"WARNING"}, "Damaged files were skipped, export them again: " + ", ".join(info["bad_files"]))
         return {"FINISHED"}
 
 
@@ -589,6 +626,7 @@ def _after_slots(col):
             run("build_seethrough.py", **ctx)
     if any("hair_proxy" in o.get("zzz_roles", "") for o in col.all_objects):
         run("build_hair_stencil.py", **ctx)
+    user_values.finish(col)
     sync_env_lights()
 
 
@@ -633,7 +671,7 @@ class HJT_OT_zzz_rim_type(bpy.types.Operator):
         sc = context.scene
         sc["zzz_rim_type"] = self.mode
         sc.update_tag()
-        t = getattr(sc, "compositing_node_group", None)
+        t = core.comp_tree(sc, POST["compositor"])
         if t:
             t.update_tag()
         return {"FINISHED"}
@@ -652,7 +690,7 @@ class HJT_OT_zzz_st_mode(bpy.types.Operator):
         sc = context.scene
         sc["zzz_st_mode"] = self.mode
         n = view_sync.exact_layer(sc)
-        t = getattr(sc, "compositing_node_group", None)
+        t = core.comp_tree(sc, POST["compositor"])
         if t:
             t.update_tag()
         self.report({"INFO"}, "See-through: %s" % ("Blend in F12 renders (%d faces)" % n if self.mode else "Dithered"))
@@ -1469,7 +1507,13 @@ def _has_mod(o, name):
     return m is not None and m.type == "NODES" and m.node_group is not None
 
 
+def outline_objs(objs):
+    names = {o.name for o in objs}
+    return [o for o in bpy.data.objects if o.type == "MESH" and o.get("zzz_outline_of") in names]
+
+
 def _no_outline(objs):
+    objs = list(dict.fromkeys([*objs, *outline_objs(objs)]))
     outl = {o.get("zzz_outline_of") for o in objs if o.get("zzz_outline_of") and _has_mod(o, "ZZZ Outline")}
     back = {o.get("zzz_outline_of") for o in objs if o.get("zzz_outline_of") and _has_mod(o, "ZZZ Back Faces")}
     miss = []
@@ -1568,8 +1612,7 @@ def _forms(path):
     hit = _forms_cache.get(path)
     if hit and hit[0] == mt:
         return hit[1]
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f).get("forms", {})
+    data = gamefiles.read_json(path, {}).get("forms") or {}
     _forms_cache[path] = (mt, data)
     return data
 
@@ -1597,7 +1640,7 @@ def _draw_features(body, context):
         body.label(text="No ZZZ materials on this character", icon="INFO")
         return
     has_fringe = any(n.inputs["See Through Map"].is_linked for m, n in nodes if "See Through Map" in n.inputs)
-    outline = any(o.type == "MESH" and _has_mod(o, "ZZZ Outline") for o in act.all_objects)
+    outline = any(_has_mod(o, "ZZZ Outline") for o in outline_objs(act.all_objects))
     shadows = (("zzz_self_shadow", "Self Shadow", "self"),)
     cells = ui_kit.feature_cells(body, _me(), list(SWITCHES) + [l for k, l, w in shadows] + (["Outline"] if outline else []))
     for sw in SWITCHES:
@@ -1728,11 +1771,7 @@ def sig_targets(col):
         return []
     hit = _SIG_CACHE.get(path)
     if not hit or hit[0] != mt:
-        try:
-            with open(path, encoding="utf-8") as f:
-                rs = [o["renderer"].lower() for o in json.load(f).get("material_overrides", []) if o.get("renderer")]
-        except (OSError, ValueError, KeyError):
-            rs = []
+        rs = [o["renderer"].lower() for o in gamefiles.read_json(path, {}).get("material_overrides") or [] if o.get("renderer")]
         hit = _SIG_CACHE[path] = (mt, rs)
     out = set()
     for o in col.all_objects:

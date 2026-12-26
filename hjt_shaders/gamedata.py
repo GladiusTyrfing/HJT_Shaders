@@ -110,10 +110,19 @@ def characters(pid):
     return os.path.join(root(pid), "characters")
 
 
+_LOCAL = {}
+
+
 def local_manifest(pid):
+    path = os.path.join(_base(pid), MANIFEST)
     try:
-        with open(os.path.join(root(pid), MANIFEST), encoding="utf-8") as f:
-            return json.load(f)
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size)
+        hit = _LOCAL.get(pid)
+        if hit is None or hit[0] != key:
+            with open(path, encoding="utf-8") as f:
+                hit = _LOCAL[pid] = (key, json.load(f))
+        return hit[1]
     except (OSError, ValueError):
         return None
 

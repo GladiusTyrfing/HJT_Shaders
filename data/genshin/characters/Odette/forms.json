@@ -1,0 +1,8 @@
+{
+  "models": ["Avatar_Girl_Sword_Odette"],
+  "always_hidden": [],
+  "forms": {
+    "1": {"label": "Normal", "hide": ["Eff_001", "Eff_002"]},
+    "2": {"label": "Aura", "hide": [], "material_values": {"Eff_Aura_428_DO_T_01": {"_AlphaBrightness": 2.0}}}
+  }
+}

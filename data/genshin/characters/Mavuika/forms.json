@@ -1,0 +1,759 @@
+{
+ "models": [
+  "Avatar_Lady_Claymore_Mavuika"
+ ],
+ "always_hidden": [],
+ "forms": {
+  "1": {
+   "label": "Normal",
+   "hide": [
+    "Flame Ribbons",
+    "HairEffect_Vat",
+    "HairVat"
+   ],
+   "state_values": {
+    "Avatar_Lady_Claymore_Mavuika_Mat_Body": {
+     "_EmissionScaler": 1,
+     "_EnableFakePoint": 0,
+     "_FakePointColor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_FakePointFrequency": 0.2,
+     "_FakePointFrequencyMin": 1,
+     "_FakePointIntensity": 0,
+     "_FakePointRange": 1,
+     "_FakePointSkinIntensity": 0,
+     "_FakePointSkinSaturate": 1
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Hair": {
+     "_EmissionScaler": 1.5,
+     "_EmissionScaler4": 0.8
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Leather": {
+     "_EmissionScaler": 3,
+     "_EnableFakePoint": 0,
+     "_FakePointColor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_FakePointFrequency": 1,
+     "_FakePointFrequencyMin": 0,
+     "_FakePointIntensity": 0,
+     "_FakePointRange": 1
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Face": {
+     "_EnableFakePoint": 0,
+     "_FakePointColor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_FakePointFrequency": 1,
+     "_FakePointFrequencyMin": 1,
+     "_FakePointIntensity": 0,
+     "_FakePointRange": 1,
+     "_FakePointSkinIntensity": 0,
+     "_FakePointSkinSaturate": 1
+    },
+    "Eff_Mavuika_VAT1": {
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ]
+    },
+    "Eff_Mavuika_Hair1": {
+     "_AhomoColor": [
+      1.488971,
+      0.6469321,
+      0,
+      1
+     ],
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ],
+     "_DarkColor": [
+      1.005493,
+      0.8443696,
+      0.4214199,
+      1
+     ],
+     "_LightColor": [
+      1.0852942,
+      0.9281138,
+      0.41496533,
+      1
+     ]
+    }
+   }
+  },
+  "2": {
+   "label": "Flame",
+   "hide": [
+    "Hair"
+   ],
+   "state_values": {
+    "Avatar_Lady_Claymore_Mavuika_Mat_Body": {
+     "_EmissionScaler": 16,
+     "_EnableFakePoint": 1,
+     "_FakePointColor": [
+      1,
+      0.6,
+      0.4,
+      1
+     ],
+     "_FakePointFrequency": 0.05,
+     "_FakePointFrequencyMin": 0.3,
+     "_FakePointIntensity": 0.5,
+     "_FakePointRange": 1,
+     "_FakePointSkinIntensity": 0.7,
+     "_FakePointSkinSaturate": 0.3
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Leather": {
+     "_EmissionScaler": 3,
+     "_EnableFakePoint": 1,
+     "_FakePointColor": [
+      1,
+      0.44,
+      0.22,
+      1
+     ],
+     "_FakePointFrequency": 0.05,
+     "_FakePointFrequencyMin": 0.3,
+     "_FakePointIntensity": 1.5,
+     "_FakePointRange": 1.33
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Hair": {
+     "_EmissionScaler": 1.5,
+     "_EmissionScaler4": 3
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Face": {
+     "_EnableFakePoint": 1,
+     "_FakePointColor": [
+      1,
+      0.6,
+      0.4,
+      1
+     ],
+     "_FakePointFrequency": 0,
+     "_FakePointFrequencyMin": 0.3,
+     "_FakePointIntensity": 0.5,
+     "_FakePointRange": 1.33,
+     "_FakePointSkinIntensity": 0.7,
+     "_FakePointSkinSaturate": 0.1
+    },
+    "Eff_Mavuika_VAT1": {
+     "_Color": [
+      1.15,
+      1.15,
+      1.15,
+      1
+     ],
+     "_DisappearByVerColAlpha": 0,
+     "_HighlightColor2": [
+      0.95,
+      0.6937116,
+      0.3324997,
+      1
+     ],
+     "_HighlightMaskTex_ST": [
+      3.78,
+      3,
+      -1.49,
+      -0.55
+     ],
+     "_VerticalRampLerp": 0,
+     "_VerticalRampTint": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ]
+    },
+    "Eff_Mavuika_Hair1": {
+     "_AhomoColor": [
+      1.488971,
+      0.6469321,
+      0,
+      1
+     ],
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ],
+     "_DarkColor": [
+      1,
+      0.8011142,
+      0.39999977,
+      1
+     ],
+     "_LightColor": [
+      1.175,
+      0.9962134,
+      0.49937487,
+      1
+     ],
+     "_VertPower": 0
+    },
+    "Eff_Mavuika_Linereader_BL1_01": {
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ],
+     "_DissolveRange1": -0.05,
+     "_DissolveSoft1": 50,
+     "_DissolveTex_ST": [
+      1.6,
+      0.75,
+      0.5,
+      0.5
+     ],
+     "_EdgeBlur": 0.25,
+     "_EdgeBlurPower": 1.75,
+     "_Fire02_Color": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "_FireColor": [
+      0.49999994,
+      1,
+      0.5445683,
+      0
+     ],
+     "_FireNoiseInt": 0.6,
+     "_FireNoiseTex_ST": [
+      1.5,
+      1,
+      0.5,
+      0.5
+     ],
+     "_FireTex_ST": [
+      2.5,
+      0.75,
+      -1.275,
+      0.2
+     ],
+     "_FireTex_Switch": 1,
+     "_HighlightTex_DarkColor": 0.75,
+     "_Mask2Switch": 2,
+     "_MaskTex_ST": [
+      -1,
+      1,
+      0,
+      0
+     ],
+     "_OutlineColor": [
+      1.7500001,
+      0.8762187,
+      0.43749997,
+      0
+     ],
+     "_RampTexBrightness": 1.5,
+     "_RampTexScale": 1,
+     "_RampTexWeakStrongLerp": 0,
+     "_Switch": 0
+    },
+    "Eff_Mavuika_Linereader_BR1_01": {
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ],
+     "_DissolveRange1": -0.05,
+     "_DissolveSoft1": 50,
+     "_DissolveTex_ST": [
+      1.6,
+      -0.75,
+      0,
+      0
+     ],
+     "_EdgeBlur": 0.25,
+     "_EdgeBlurPower": 1.75,
+     "_Fire02_Color": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "_FireColor": [
+      0.49999994,
+      1,
+      0.5445683,
+      0
+     ],
+     "_FireNoiseInt": 0.6,
+     "_FireNoiseTex_ST": [
+      1.5,
+      1,
+      0,
+      0
+     ],
+     "_FireTex_ST": [
+      2.5,
+      0.75,
+      -1.275,
+      -0.2
+     ],
+     "_FireTex_Switch": 1,
+     "_HighlightTex_DarkColor": 0.75,
+     "_Mask2Switch": 2,
+     "_MaskTex_ST": [
+      -1,
+      1,
+      0,
+      0
+     ],
+     "_OutlineColor": [
+      1.7500001,
+      0.8762187,
+      0.4374999,
+      0
+     ],
+     "_RampTexBrightness": 1.5,
+     "_RampTexScale": 1,
+     "_RampTexWeakStrongLerp": 0,
+     "_Switch": 0
+    },
+    "Eff_Mavuika_Linereader_S1_01": {
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ],
+     "_DissolveRange1": 0,
+     "_DissolveSoft1": 50,
+     "_DissolveTex_ST": [
+      1.75,
+      0.5,
+      0,
+      0
+     ],
+     "_EdgeBlur": 0.25,
+     "_EdgeBlurPower": 1.75,
+     "_Fire02_Color": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "_FireColor": [
+      0.49999994,
+      1,
+      0.5445683,
+      0
+     ],
+     "_FireTex_Switch": 1,
+     "_HighlightTex_DarkColor": 0.75,
+     "_Mask2Speed": [
+      0.5,
+      0,
+      0,
+      0
+     ],
+     "_Mask2Switch": 1,
+     "_Mask2_ST": [
+      1.2,
+      -1,
+      0.5,
+      1
+     ],
+     "_MaskTex_ST": [
+      -1,
+      1,
+      0,
+      0
+     ],
+     "_OutlineColor": [
+      2,
+      1.1267409,
+      0.5,
+      0
+     ],
+     "_OutlineWidth": 0.01,
+     "_RampTexBrightness": 1.5,
+     "_RampTexScale": 1,
+     "_RampTexWeakStrongLerp": 0,
+     "_Switch": 0
+    },
+    "Eff_Mavuika_Linereader_U1_01": {
+     "_AllColorBrightness": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ],
+     "_RampTexWeakStrongLerp": 0,
+     "_Switch": 0
+    }
+   }
+  },
+  "3": {
+   "label": "Strong Flame",
+   "hide": [
+    "Hair"
+   ],
+   "state_values": {
+    "Avatar_Lady_Claymore_Mavuika_Mat_Body": {
+     "_EmissionScaler": 1,
+     "_EnableFakePoint": 1,
+     "_FakePointColor": [
+      1,
+      0.6,
+      0.4,
+      1
+     ],
+     "_FakePointFrequency": 0.05,
+     "_FakePointFrequencyMin": 0.3,
+     "_FakePointIntensity": 0.5,
+     "_FakePointRange": 1,
+     "_FakePointSkinIntensity": 0.7,
+     "_FakePointSkinSaturate": 0.3
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Hair": {
+     "_EmissionScaler": 1.5,
+     "_EmissionScaler4": 3
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Leather": {
+     "_EmissionScaler": 3,
+     "_EnableFakePoint": 1,
+     "_FakePointColor": [
+      1,
+      0.44,
+      0.22,
+      1
+     ],
+     "_FakePointFrequency": 0.05,
+     "_FakePointFrequencyMin": 0.3,
+     "_FakePointIntensity": 1.5,
+     "_FakePointRange": 1.33
+    },
+    "Avatar_Lady_Claymore_Mavuika_Mat_Face": {
+     "_EnableFakePoint": 1,
+     "_FakePointColor": [
+      1,
+      0.6,
+      0.4,
+      1
+     ],
+     "_FakePointFrequency": 0,
+     "_FakePointFrequencyMin": 0.3,
+     "_FakePointIntensity": 0.5,
+     "_FakePointRange": 1.33,
+     "_FakePointSkinIntensity": 0.7,
+     "_FakePointSkinSaturate": 0.1
+    },
+    "Eff_Mavuika_VAT1": {
+     "_AllColorBrightness": [
+      1.2,
+      1.2,
+      1.2,
+      1
+     ],
+     "_Color": [
+      1.125,
+      1.125,
+      1.125,
+      0
+     ],
+     "_DisappearByVerColAlpha": 0,
+     "_HighlightColor": [
+      1.15,
+      1.15,
+      1.15,
+      0
+     ],
+     "_HighlightColor2": [
+      0.9,
+      0.82278544,
+      0.5399999,
+      1
+     ],
+     "_VerticalRampLerp": 1,
+     "_VerticalRampTint": [
+      1.1,
+      1.1,
+      1.1,
+      1
+     ]
+    },
+    "Eff_Mavuika_Hair1": {
+     "_AhomoColor": [
+      1.1,
+      0.8070753,
+      0.65999997,
+      1
+     ],
+     "_AllColorBrightness": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_DarkColor": [
+      1.06,
+      0.9336267,
+      0.63600004,
+      1
+     ],
+     "_HighlightsColor": [
+      1.5,
+      1.5,
+      1.5,
+      1
+     ],
+     "_LightColor": [
+      1.2,
+      1.1345515,
+      0.936,
+      1
+     ],
+     "_VertPower": 0
+    },
+    "Eff_Mavuika_Linereader_BL1_01": {
+     "_AllColorBrightness": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_DissolveRange1": -0.05,
+     "_DissolveSoft1": 50,
+     "_DissolveTex_ST": [
+      1.6,
+      0.75,
+      0.5,
+      0.5
+     ],
+     "_EdgeBlur": 0.25,
+     "_EdgeBlurPower": 1.75,
+     "_Fire02_Color": [
+      3.0000002,
+      2.5019498,
+      1.7999997,
+      0
+     ],
+     "_FireColor": [
+      0.72470593,
+      1.1,
+      0.87137264,
+      1
+     ],
+     "_FireNoiseInt": 0.9,
+     "_FireNoiseTex_ST": [
+      0.8,
+      1.4,
+      0.5,
+      0.5
+     ],
+     "_FireTex_ST": [
+      2.6,
+      0.75,
+      -1.1,
+      -0.3
+     ],
+     "_FireTex_Switch": 1,
+     "_HighlightTex_DarkColor": 0.9,
+     "_HighlightTex_LightColor": 1.1,
+     "_Mask2_ST": [
+      1,
+      1,
+      0.5,
+      0
+     ],
+     "_MaskTex_ST": [
+      -0.9,
+      1,
+      -0.1,
+      0
+     ],
+     "_OutlineColor": [
+      1.25,
+      1.1592095,
+      1.03125,
+      0
+     ],
+     "_OutlineWidth": 0.01,
+     "_RampTexBrightness": 1.5,
+     "_RampTexScale": 1,
+     "_RampTexWeakStrongLerp": 1,
+     "_Switch": 0
+    },
+    "Eff_Mavuika_Linereader_BR1_01": {
+     "_AllColorBrightness": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_DissolveRange1": -0.05,
+     "_DissolveSoft1": 50,
+     "_DissolveTex_ST": [
+      1.6,
+      -0.75,
+      0,
+      0
+     ],
+     "_EdgeBlur": 0.25,
+     "_EdgeBlurPower": 1.75,
+     "_Fire02_Color": [
+      2,
+      1.6679668,
+      1.2000003,
+      0
+     ],
+     "_FireColor": [
+      0.72470593,
+      1.1,
+      0.87137264,
+      1
+     ],
+     "_FireNoiseInt": 0.9,
+     "_FireNoiseTex_ST": [
+      0.8,
+      1.4,
+      0,
+      0
+     ],
+     "_FireTex_ST": [
+      2.6,
+      0.75,
+      -1.1,
+      -0.3
+     ],
+     "_FireTex_Switch": 1,
+     "_HighlightTex_DarkColor": 0.9,
+     "_HighlightTex_LightColor": 1.1,
+     "_Mask2_ST": [
+      1,
+      -1,
+      0,
+      0
+     ],
+     "_MaskTex_ST": [
+      -0.9,
+      1,
+      -0.1,
+      0
+     ],
+     "_OutlineColor": [
+      1.25,
+      1.1592095,
+      1.03125,
+      0
+     ],
+     "_OutlineWidth": 0.01,
+     "_RampTexBrightness": 1.5,
+     "_RampTexScale": 1,
+     "_RampTexWeakStrongLerp": 1,
+     "_Switch": 0
+    },
+    "Eff_Mavuika_Linereader_S1_01": {
+     "_AllColorBrightness": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "_DissolveRange1": -0.025,
+     "_DissolveSoft1": 50,
+     "_DissolveTex_ST": [
+      1.75,
+      0.5,
+      0,
+      0
+     ],
+     "_EdgeBlur": 0.25,
+     "_EdgeBlurPower": 1.75,
+     "_Fire02_Color": [
+      1.6,
+      1.4007798,
+      1.1199998,
+      0
+     ],
+     "_FireColor": [
+      0.72470593,
+      1.1,
+      0.87137264,
+      1
+     ],
+     "_FireNoiseInt": 0.75,
+     "_FireNoiseTex_ST": [
+      1,
+      1,
+      0.5,
+      0.5
+     ],
+     "_FireTex_ST": [
+      4,
+      0.75,
+      -1.85,
+      0.25
+     ],
+     "_FireTex_Switch": 1,
+     "_HighlightTex_DarkColor": 0.9,
+     "_HighlightTex_LightColor": 1.1,
+     "_Mask2_ST": [
+      1.25,
+      -1,
+      0.5,
+      1
+     ],
+     "_MaskTex_ST": [
+      -0.9,
+      1,
+      -0.1,
+      0
+     ],
+     "_OutlineColor": [
+      1.25,
+      1.1592095,
+      1.03125,
+      0
+     ],
+     "_OutlineWidth": 0.01,
+     "_RampTexBrightness": 1.5,
+     "_RampTexScale": 1,
+     "_RampTexWeakStrongLerp": 1,
+     "_Switch": 0
+    },
+    "Eff_Mavuika_Linereader_U1_01": {
+     "_AllColorBrightness": [
+      1.2,
+      1.2,
+      1.2,
+      1
+     ],
+     "_DissolveRange1": 0.045,
+     "_DissolveSoft1": 35,
+     "_OutlineColor": [
+      1.4,
+      1.1147354,
+      0.90999997,
+      0
+     ],
+     "_OutlineWidth": 0.1,
+     "_RampTexWeakStrongLerp": 1,
+     "_Switch": 0
+    }
+   }
+  }
+ }
+}

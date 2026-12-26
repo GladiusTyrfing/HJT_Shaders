@@ -545,8 +545,7 @@ def _scene(ctx):
             other += 1
     if other:
         add("Other lights in the scene: %d" % other)
-    comp = sc.compositing_node_group
-    for g in comp.nodes if comp else ():
+    for g in [n for e in sc.compositor_effects if e.node_group for n in e.node_group.nodes]:
         if g.type == "GROUP" and g.node_tree:
             vals = ["%s=%s" % (i.name, _val(i.default_value)) for i in g.inputs if not i.is_linked and hasattr(i, "default_value")]
             add("Compositor %s: %s" % (g.node_tree.name, "; ".join(vals)))

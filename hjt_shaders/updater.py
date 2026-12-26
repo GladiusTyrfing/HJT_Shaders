@@ -1,6 +1,8 @@
+import ast
 import hashlib
 import json
 import os
+import re
 import shutil
 import time
 
@@ -22,6 +24,8 @@ JOB.checked = 0.0
 JOB.notes = []
 JOB.notified = ""
 _LOADED = False
+_FINISH = {"step": ""}
+_VERSION = {"key": None, "v": "0.0.0"}
 
 
 def dev():
@@ -29,10 +33,14 @@ def dev():
 
 
 def current_version():
+    path = os.path.join(PKG_DIR, "blender_manifest.toml")
     try:
-        import tomllib
-        with open(os.path.join(PKG_DIR, "blender_manifest.toml"), "rb") as f:
-            return tomllib.load(f).get("version", "0.0.0")
+        key = os.stat(path).st_mtime_ns
+        if key != _VERSION["key"]:
+            import tomllib
+            with open(path, "rb") as f:
+                _VERSION.update(v=tomllib.load(f).get("version", "0.0.0"), key=key)
+        return _VERSION["v"]
     except Exception:
         return "0.0.0"
 
@@ -41,11 +49,34 @@ def beta():
     return "-" in current_version()
 
 
-def _skip(rel):
+def unfinished():
+    return releases.installed() and not beta() and any(
+        not os.path.isfile(os.path.join(PKG_DIR, "profiles", p, n)) for p in config.SHIPPED_PROFILES for n in ("__init__.py", "changelog.json"))
+
+
+def finishing():
+    return _FINISH["step"] != "DONE" and unfinished() and net.online_allowed()
+
+
+def _finish_step():
+    if JOB.busy():
+        return
+    step = _FINISH["step"]
+    if not step:
+        JOB.set(state="IDLE")
+        _FINISH["step"] = "CHECK" if check() else "DONE"
+    elif step == "CHECK" and JOB.state == "AVAILABLE":
+        _FINISH["step"] = "UPDATE" if update() else "DONE"
+    elif step == "CHECK" or JOB.state == "ERROR":
+        _FINISH["step"] = "DONE"
+        JOB.notified = ""
+
+
+def _skip(rel, shipped=None):
     parts = rel.split("/")
     if "__pycache__" in parts or rel.endswith((".pyc", ".pyo")):
         return True
-    return len(parts) > 2 and parts[0] == "profiles" and parts[1] not in config.SHIPPED_PROFILES
+    return len(parts) > 2 and parts[0] == "profiles" and parts[1] not in (shipped or config.SHIPPED_PROFILES)
 
 
 def _blob_sha(path):
@@ -54,14 +85,14 @@ def _blob_sha(path):
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def _local_files():
+def _local_files(shipped=None):
     out = {}
     for dp, dn, fn in os.walk(PKG_DIR):
         dn[:] = [d for d in dn if d != "__pycache__"]
         for name in fn:
             full = os.path.join(dp, name)
             rel = os.path.relpath(full, PKG_DIR).replace(os.sep, "/")
-            if not _skip(rel):
+            if not _skip(rel, shipped):
                 out[rel] = full
     return out
 
@@ -93,6 +124,14 @@ def load():
         JOB.state = "AVAILABLE"
 
 
+def _remote_shipped(sha):
+    with net.get(config.raw("%s/config.py" % SRC, ref=sha)) as r:
+        text = r.read().decode("utf-8")
+    m = re.search(r"^SHIPPED_PROFILES\s*=\s*(\(.*?\))", text, re.M | re.S)
+    names = ast.literal_eval(m.group(1)) if m else ()
+    return [str(n) for n in names] or list(config.SHIPPED_PROFILES)
+
+
 def _remote():
     commits = net.read_json(config.commits_api(SRC))
     if not commits:
@@ -104,18 +143,19 @@ def _remote():
         raise RuntimeError("the repository tree is too large to read in one request")
     files = {}
     prefix = SRC + "/"
+    shipped = _remote_shipped(sha)
     for e in tree.get("tree", []):
         if e.get("type") == "blob" and e["path"].startswith(prefix):
             rel = e["path"][len(prefix):]
-            if not _skip(rel):
+            if not _skip(rel, shipped):
                 files[rel] = e["sha"]
     msg = (c.get("commit", {}).get("message") or "").strip()
     date = (c.get("commit", {}).get("committer", {}).get("date") or "")[:10]
-    return {"sha": sha, "message": msg, "date": date}, files
+    return {"sha": sha, "message": msg, "date": date, "shipped": shipped}, files
 
 
-def _diff(remote):
-    local = _local_files()
+def _diff(remote, shipped=None):
+    local = _local_files(shipped)
     changed = sorted(rel for rel, sha in remote.items() if rel not in local or _blob_sha(local[rel]) != sha)
     removed = sorted(rel for rel in local if rel not in remote and rel.endswith(CODE_EXT))
     return changed, removed
@@ -144,7 +184,7 @@ def _remote_notes(sha, remote):
 def _check_worker():
     try:
         info, remote = _remote()
-        changed, removed = _diff(remote)
+        changed, removed = _diff(remote, info["shipped"])
         available = bool(changed or removed)
         JOB.files, JOB.removed = changed, removed
         JOB.notes = _remote_notes(info["sha"], remote) if available else []
@@ -158,7 +198,7 @@ def _check_worker():
 
 
 def notify():
-    if bpy.app.background or dev() or JOB.state != "AVAILABLE":
+    if bpy.app.background or dev() or finishing() or JOB.state != "AVAILABLE":
         return
     sha = (JOB.info or {}).get("sha", "")
     if not sha or sha == JOB.notified:
@@ -198,7 +238,7 @@ def check():
 def _download_worker():
     try:
         info, remote = _remote()
-        changed, removed = _diff(remote)
+        changed, removed = _diff(remote, info["shipped"])
         stage = releases.work_dir("staging")
         shutil.rmtree(stage, ignore_errors=True)
         os.makedirs(stage, exist_ok=True)
@@ -297,6 +337,9 @@ def auto_check():
     if not _LOADED:
         load()
         _LOADED = True
+    if finishing():
+        _finish_step()
+        return 1.0
     prefs = bpy.context.preferences.addons.get(__package__)
     on = getattr(prefs.preferences, "auto_update_check", True) if prefs else True
     if not on or JOB.busy():

@@ -382,7 +382,7 @@ def register():
     _session(False)
     atexit.unregister(_exit)
     atexit.register(_exit)
-    bpy.app.timers.register(_late_wrap, first_interval=0.1)
+    bpy.app.timers.register(_late_wrap, first_interval=0.1, persistent=True)
 
 
 def unregister():

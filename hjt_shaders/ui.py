@@ -74,6 +74,57 @@ def _update_status():
     return "", "NONE", False
 
 
+def _import_status():
+    up = deps.fbx_plus_updates()
+    if up is None:
+        return "", "NONE", 0.0
+    st = up.STATUS
+    if hasattr(up, "status_line"):
+        return *up.status_line(), st.checked_at
+    text, ic = {"CHECKING": ("Checking for updates", "SORTTIME"), "DOWNLOADING": ("Updating", "SORTTIME"),
+                "INSTALLED": ("Updated: restart Blender", "CHECKMARK"), "UP_TO_DATE": ("Up to date", "CHECKMARK"),
+                "READY": ("A new update is ready", "INFO"), "AVAILABLE": ("A new update is ready", "INFO"),
+                "ERROR": ("Update failed, try again", "CANCEL")}.get(st.state, ("", "NONE"))
+    return text, ic, st.checked_at
+
+
+def draw_updates(layout, context):
+    importer = studio_tab(context) == "IMPORT" and deps.fbx_plus_available()
+    if importer:
+        text, ic, checked = _import_status()
+        op, menu = "hjt_fbx_plus.update_check", "HJTFBX_MT_updates"
+    else:
+        text, ic, _available = _update_status()
+        checked = updater.JOB.checked
+        op, menu = "hjt_shaders.update_check", "HJT_MT_updates"
+    checking = ic == "SORTTIME"
+    row = layout.row(align=True)
+    btn = row.row(align=True)
+    btn.enabled = not checking
+    btn.operator(op, text=text if checking else "Check for Updates", icon="FILE_REFRESH")
+    if hasattr(bpy.types, menu):
+        row.menu(menu, text="", icon="DOWNARROW_HLT")
+    if checking:
+        return
+    when = time.strftime("%H:%M", time.localtime(checked)) if checked else ""
+    if not text:
+        text, ic = ("", "NONE") if when else ("Not checked yet", "NONE")
+    line = "  ·  ".join(x for x in (text, "checked %s" % when if when else "") if x)
+    r = layout.row()
+    r.alignment = "CENTER"
+    r.active = ic in ("INFO", "CANCEL")
+    r.label(text=line, icon=ic)
+
+
+class HJT_MT_updates(bpy.types.Menu):
+    bl_label = "Updates"
+
+    def draw(self, context):
+        p = _prefs()
+        if p:
+            self.layout.prop(p, "auto_update_check")
+
+
 def _icon_op(layout, op, name, fallback, **kw):
     ic = icons.get(name)
     if ic:
@@ -128,23 +179,15 @@ def draw_brand(layout):
     if j.state == "DOWNLOADING":
         layout.progress(factor=j.progress, type="BAR", text="Updating HJT Shaders")
         return
-    text, ic, available = _update_status()
-    if available:
+    if _update_status()[2]:
         row = layout.row(align=True)
         row.scale_y = 1.4
         row.alert = True
         row.operator("hjt_shaders.update_install", text="Install the new update", icon="IMPORT")
-    if updater.beta():
+    if updater.beta() and studio_tab(bpy.context) != "IMPORT":
         layout.label(text="Beta test version", icon="EXPERIMENTAL")
         return
-    strip = layout.row(align=True)
-    when = time.strftime("%H:%M", time.localtime(j.checked)) if j.checked else ""
-    strip.label(text=("%s  ·  checked %s" % (text, when)) if text and when else (text or "Updates not checked yet"),
-                icon=ic if text else "QUESTION")
-    strip.operator("hjt_shaders.update_check", text="", icon="FILE_REFRESH")
-    p = _prefs()
-    if p:
-        strip.prop(p, "auto_update_check", text="", icon="AUTO", toggle=True)
+    draw_updates(layout, bpy.context)
 
 
 def draw_data(layout, p):
@@ -374,7 +417,7 @@ class HJT_PT_dev(_Base, bpy.types.Panel):
         l.label(text=core.ROOT)
 
 
-classes = (HJT_PT_studio, HJT_PT_import, HJT_PT_page, HJT_PT_setup, HJT_PT_profile, HJT_PT_tools, HJT_PT_dev)
+classes = (HJT_MT_updates, HJT_PT_studio, HJT_PT_import, HJT_PT_page, HJT_PT_setup, HJT_PT_profile, HJT_PT_tools, HJT_PT_dev)
 
 
 def register():

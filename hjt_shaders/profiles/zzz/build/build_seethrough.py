@@ -16,7 +16,7 @@ def is_brow(m):
     return m and face_part(m.name) == "brows"
 
 
-hairs = [o for o in agent_col.objects if "seethrough" in roles(o)]
+hairs = [o for o in parts_of(agent_col) if "seethrough" in roles(o)]
 for o in hairs:
     old = o.modifiers.get("ZZZ See Through")
     if old:
@@ -24,7 +24,7 @@ for o in hairs:
 g_old = bpy.data.node_groups.get("ZZZ See Through Mask")
 if g_old and g_old.users == 0:
     bpy.data.node_groups.remove(g_old)
-brow_objs = sorted([o for o in agent_col.objects if "brows" in roles(o)], key=lambda o: "face" not in roles(o))
+brow_objs = sorted([o for o in parts_of(agent_col) if "brows" in roles(o)], key=lambda o: "face" not in roles(o))
 MAIN = "ZZZ_Head_" + AGENT
 
 
@@ -59,9 +59,9 @@ def bake(hairs, brow_objs, head, name):
         to_head = head_inv @ ev.matrix_world
         co_parts.append(np.array([tuple(to_head @ v.co) for v in me.vertices]).reshape(-1, 3))
         mats = [is_brow(m) for m in bo.data.materials]
-        face_mats = [bool(m) and (mat_base(m.name).endswith("_Face") or mat_base(m.name).endswith("_Face_Pro")) for m in bo.data.materials]
-        tri_parts.append(np.array([t.vertices[:] for t in me.loop_triangles if mats[t.material_index]]).reshape(-1, 3) + base_i)
-        ftri_parts.append(np.array([t.vertices[:] for t in me.loop_triangles if face_mats[t.material_index]]).reshape(-1, 3) + base_i)
+        face_mats = [bool(m) and (m.name == bo.get("zzz_face_mat") or face_part(m.name) == "face") for m in bo.data.materials]
+        tri_parts.append(np.array([t.vertices[:] for t in me.loop_triangles if t.material_index < len(mats) and mats[t.material_index]]).reshape(-1, 3) + base_i)
+        ftri_parts.append(np.array([t.vertices[:] for t in me.loop_triangles if t.material_index < len(face_mats) and face_mats[t.material_index]]).reshape(-1, 3) + base_i)
         base_i += len(me.vertices)
         ev.to_mesh_clear()
     co = np.concatenate(co_parts)
@@ -70,6 +70,8 @@ def bake(hairs, brow_objs, head, name):
     if was_excluded:
         lc.exclude = True
     s, f, u = co[:, 0], -co[:, 1], co[:, 2]
+    if not len(tris):
+        return {"skipped": "no triangles use the eyebrow material"}
     used = np.unique(tris)
     lo = np.array([s[used].min(), u[used].min()])
     hi = np.array([s[used].max(), u[used].max()])

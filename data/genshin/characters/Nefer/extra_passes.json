@@ -1,0 +1,13 @@
+{
+  "passes": {
+    "Eff_Avatar_Nefer_Cloak01_01": [
+      "Eff_Avatar_Nefer_Cloak01_02"
+    ],
+    "Eff_Avatar_Nefer_Cloak02_01": [
+      "Eff_Avatar_Nefer_Cloak02_02"
+    ],
+    "Eff_Avatar_Nefer_Cloak03_01": [
+      "Eff_Avatar_Nefer_Cloak03_02"
+    ]
+  }
+}

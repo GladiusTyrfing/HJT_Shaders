@@ -1,9 +1,9 @@
 schema_version = "1.0.0"
 
 id = "hjt_shaders"
-version = "1.2.0"
+version = "2.0.0"
 name = "HJT_Shaders"
-tagline = "Game toon shaders for Blender: pick a game, pick a model folder, apply"
+tagline = "Game toon shaders and rigs: pick a game, pick a model, apply"
 maintainer = "GladiusTyrfing (HJT Studio)"
 type = "add-on"
 
@@ -21,8 +21,8 @@ copyright = [
 ]
 
 [permissions]
-files = "Read exported character models, material data and textures; store downloaded game data"
-network = "Checks GitHub for add-on updates, downloads the game data each profile needs (textures, LUTs) and installs HJT FBX+ when you ask"
+files = "Read character models and textures, store downloaded game data"
+network = "Get updates, game data and the HJT FBX+ importer from GitHub"
 
 [build]
 paths_exclude_pattern = [

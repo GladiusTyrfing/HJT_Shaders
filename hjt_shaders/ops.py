@@ -235,6 +235,14 @@ class HJT_OT_pick_model(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def _still_importing(op):
+    from . import deps
+    if not deps.import_running():
+        return False
+    op.report({"ERROR"}, "Another model is still being imported. Wait until it is done, then set up the next one")
+    return True
+
+
 class HJT_OT_apply(bpy.types.Operator):
     bl_idname = "hjt_shaders.apply"
     bl_label = "Import + Apply Shader"
@@ -250,7 +258,7 @@ class HJT_OT_apply(bpy.types.Operator):
         if not p:
             self.report({"ERROR"}, "Pick a game")
             return {"CANCELLED"}
-        if _missing_data(self, p):
+        if _still_importing(self) or _missing_data(self, p):
             return {"CANCELLED"}
         try:
             folder = core.resolve_source(s.model_dir)
@@ -300,17 +308,18 @@ class HJT_OT_apply(bpy.types.Operator):
         except Exception as e:
             self.report({"ERROR"}, str(e))
             return {"CANCELLED"}
-        if _missing_data(self, p):
+        if _still_importing(self) or _missing_data(self, p):
             return {"CANCELLED"}
         jobs = []
         if self.asked:
             if _FOUND["files"]:
                 core.PICKED["file"] = _FOUND["files"][int(self.choice)]
             jobs = [j for j in (x.job(context) for x in self._steps(p)) if j]
+        core.leave_edit_mode(context)
         core.sync_names()
 
         def later(name, info):
-            notes = []
+            notes = [n for n in (_bad_files(info),) if n]
             _finish_apply(name, info, jobs, notes)
             if notes:
                 _popup("\n".join(notes), title=name, icon="INFO")
@@ -327,7 +336,7 @@ class HJT_OT_apply(bpy.types.Operator):
         if info and info.get("pending"):
             self.report({"INFO"}, "%s: %s, the shader is applied when it finishes" % (name, info["pending"]))
             return {"FINISHED"}
-        notes = []
+        notes = [n for n in (_bad_files(info),) if n]
         saved = _finish_apply(name, info, jobs, notes)
         self.report({"WARNING"} if notes else {"INFO"},
                     "%s: %s%s%s" % (p.NAME, name, " (saved)" if saved else "", "".join(". " + n for n in notes)))
@@ -353,6 +362,26 @@ def _finish_apply(name, info, jobs=(), notes=None):
     from . import net
     net.redraw()
     return saved
+
+
+def _bad_files(info):
+    names = set()
+    for d in [info or {}, *(v for v in (info or {}).values() if isinstance(v, dict))]:
+        names.update(d.get("bad_files") or ())
+    if not names:
+        return ""
+    names = sorted(names)
+    more = " and %d more" % (len(names) - 5) if len(names) > 5 else ""
+    return "Damaged files were skipped, export them again: %s%s" % (", ".join(names[:5]), more)
+
+
+def _kept(info):
+    kept = {k: v["skipped"] for k, v in (info or {}).items() if isinstance(v, dict) and isinstance(v.get("skipped"), str)}
+    if not kept:
+        return ""
+    names = sorted(kept)
+    more = " and %d more" % (len(names) - 3) if len(names) > 3 else ""
+    return "Not rebuilt: %s%s" % ("; ".join("%s (%s)" % (n, kept[n]) for n in names[:3]), more)
 
 
 def _after(info):
@@ -384,6 +413,7 @@ class HJT_OT_apply_existing(bpy.types.Operator):
             return {"CANCELLED"}
         if _missing_data(self, p):
             return {"CANCELLED"}
+        core.leave_edit_mode(context)
         core.sync_names()
         col = core.target_collection(context)
         if not col:
@@ -399,7 +429,9 @@ class HJT_OT_apply_existing(bpy.types.Operator):
         core.set_active_character(context, name)
         _after(info)
         saved = s.save_after and core.save_if_saved()
-        self.report({"INFO"}, "%s: %s%s" % (p.NAME, name, " (saved)" if saved else ""))
+        bad = _bad_files(info)
+        self.report({"WARNING"} if bad else {"INFO"},
+                    "%s: %s%s%s" % (p.NAME, name, " (saved)" if saved else "", ". " + bad if bad else ""))
         for k, v in (info or {}).items():
             print("[HJT_Shaders]", k, v)
         return {"FINISHED"}
@@ -441,6 +473,7 @@ class HJT_OT_rebuild(bpy.types.Operator):
         p = core.get(_settings(context).game)
         if not p or _missing_data(self, p):
             return {"CANCELLED"}
+        core.leave_edit_mode(context)
         core.sync_names()
         try:
             if "hard" in inspect.signature(p.rebuild).parameters:
@@ -455,7 +488,13 @@ class HJT_OT_rebuild(bpy.types.Operator):
         _after(info)
         print("[HJT_Shaders] rebuild", info)
         saved = _settings(context).save_after and core.save_if_saved()
-        self.report({"INFO"}, "Rebuilt %s%s" % (p.NAME, " (saved)" if saved else ""))
+        failed, bad = info.get("failed"), ". ".join(x for x in (_kept(info), _bad_files(info)) if x)
+        bad = ". " + bad if bad else ""
+        if failed:
+            self.report({"WARNING"}, "Rebuilt %s%s, but these failed: %s. The log has the details%s" % (
+                p.NAME, " (saved)" if saved else "", ", ".join(failed), bad))
+        else:
+            self.report({"WARNING"} if bad else {"INFO"}, "Rebuilt %s%s%s" % (p.NAME, " (saved)" if saved else "", bad))
         return {"FINISHED"}
 
 

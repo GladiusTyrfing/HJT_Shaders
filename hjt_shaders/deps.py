@@ -1,6 +1,7 @@
 import glob
 import os
 import shutil
+import sys
 import time
 
 import bpy
@@ -49,6 +50,12 @@ def fbx_plus_version():
     return _VERSION["v"]
 
 
+def fbx_plus_updates():
+    cls = getattr(bpy.types, "HJTFBX_PT_main", None)
+    mod = sys.modules.get(cls.__module__.rsplit(".", 2)[0] + ".blender.updater") if cls else None
+    return mod if hasattr(mod, "STATUS") else None
+
+
 def draw_import(layout, category):
     if fbx_plus_available():
         col = layout.column(align=True)
@@ -85,6 +92,14 @@ def fbx_plus_enabled_pref():
 
 
 IMPORT_SETTINGS = {"material_mode": "KEEP", "texture_storage": "REFERENCE"}
+
+
+_IMPORT = {"tick": None}
+
+
+def import_running():
+    fn = _IMPORT["tick"]
+    return fn is not None and bpy.app.timers.is_registered(fn)
 
 
 def start_import(path, on_done, timeout=900.0):
@@ -140,6 +155,7 @@ def start_import(path, on_done, timeout=900.0):
         else:
             finish(new, cols, bool(new) and not running, summary)
         return None
+    _IMPORT["tick"] = tick
     bpy.app.timers.register(tick, first_interval=0.25)
 
 
@@ -247,4 +263,4 @@ def _popup():
 
 def remind():
     if not bpy.app.background:
-        bpy.app.timers.register(_popup, first_interval=2.0)
+        bpy.app.timers.register(_popup, first_interval=2.0, persistent=True)
