@@ -538,7 +538,7 @@ Every eye expression of the newer characters, picked from a grid in the panel an
 
 <p align="center"><img src="assets/renders_genshin/nightsoul.webp" width="560" alt="Normal and Nightsoul"></p>
 
-- Natlan characters switch to their glowing **Nightsoul** look with one toggle, with the game's Nightsoul outline and their glowing parts.
+- Natlan characters switch to their glowing **Nightsoul** look with one toggle, with the game's Nightsoul outline and their glowing parts. **Strength** and **Glow Strength** make the colour and the outline glow stronger or weaker.
 
 ### Forms and character effects
 

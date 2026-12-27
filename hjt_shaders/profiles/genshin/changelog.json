@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "id": "2026-12-27",
+      "title": "Genshin Impact shader update",
+      "date": "2026-12-27",
+      "new": [
+        "Nightsoul: new Strength and Glow Strength values make its colour and its outline glow stronger or weaker. 1 is the game's look."
+      ]
+    },
+    {
       "id": "2026-12-26",
       "title": "Genshin Impact shader update",
       "date": "2026-12-26",

@@ -8974,9 +8974,11 @@ def normalize_max(b, c, label):
 NSCOL = [(n, t, d) for n, t, d, k in NIGHTSOUL_COLOR]
 NSBODY = [(n, t, d) for n, t, d, k in NIGHTSOUL_SPEC]
 NSSHELL = [(n, t, d) for n, t, d, k in NIGHTSOUL_SHELL]
-NSUI = NSBODY + [x for x in NSSHELL if x[0] not in {n for n, t, d in NSBODY}] + [("Nightsoul Behind", "FLOAT", 1.0),
-                                                                                  ("Nightsoul Wobble Smooth", "FLOAT", 0.0)]
-NSGLOW = ("Nightsoul Width", "Nightsoul Wobble", "Nightsoul Behind")
+NSPOWER = [("Nightsoul Strength", "FLOAT", 1.0)]
+NSGLOWPOWER = [("Nightsoul Glow Strength", "FLOAT", 1.0)]
+NSUI = NSPOWER + NSBODY + NSGLOWPOWER + [x for x in NSSHELL if x[0] not in {n for n, t, d in NSBODY}] + \
+    [("Nightsoul Behind", "FLOAT", 1.0), ("Nightsoul Wobble Smooth", "FLOAT", 0.0)]
+NSGLOW = ("Nightsoul Glow", "Nightsoul Width", "Nightsoul Wobble", "Nightsoul Behind")
 
 
 def nightsoul_color_group():
@@ -9022,7 +9024,7 @@ def nightsoul_group():
     sock(g, "Nightsoul", IN, BO, False)
     for n in ("Nightsoul Noise Maps", "Nightsoul Ramp Maps", "Nightsoul Mask Maps"):
         sock(g, n, IN, CL)
-    for n, t, d in NSBODY:
+    for n, t, d in NSPOWER + NSBODY:
         sock(g, n, IN, SOCK[t], d)
     le_socks(g)
     sock(g, "Lit Effect", OUT, CL)
@@ -9038,8 +9040,10 @@ def nightsoul_group():
     mk = b.evaluate(G["Nightsoul Mask Maps"], [("Mask UV", "VECTOR", uv0)], list(NIGHTSOUL_MASK), "paint mask")
     m = b.m("MULTIPLY", channel(b, mk["Mask"], mk["Mask Alpha"], G["Nightsoul Mask Channel"]), G["Nightsoul Body Opacity"],
             label="mask")
+    m = b.m("MULTIPLY", m, b.sat(G["Nightsoul Strength"]), label="fade below 1")
     ci, co, cur = le_chain(b, G, "Nightsoul", "Nightsoul")
-    live = b.mixv(m, (1.0, 1.0, 1.0), b.v("SCALE", fx_tint(b), scale=fx_bright(b)), label="live brightness and tint (masked)")
+    power = b.m("MULTIPLY", fx_bright(b), b.m("MAXIMUM", G["Nightsoul Strength"], 1.0), label="brighter above 1")
+    live = b.mixv(m, (1.0, 1.0, 1.0), b.v("SCALE", fx_tint(b), scale=power), label="live brightness and tint (masked)")
     tinted = normalize_max(b, b.mixc(m, cur["Color"], col), "nightsoul lit (max 1)")
     new = {"Color": b.v("MULTIPLY", b.mixc(m, cur["Color"], tinted, label="unmasked keeps lit"), live),
            "Emission Alpha": b.m("MULTIPLY_ADD", m, b.m("SUBTRACT", 1.0, cur["Emission Alpha"]), cur["Emission Alpha"])}
@@ -9052,7 +9056,7 @@ def nightsoul_outline_group():
     sock(g, "Nightsoul", IN, BO, False)
     for n in ("Nightsoul Noise Maps", "Nightsoul Ramp Maps"):
         sock(g, n, IN, CL)
-    for n, t, d in NSSHELL:
+    for n, t, d in NSGLOWPOWER + NSSHELL:
         sock(g, n, IN, SOCK[t], d)
     sock(g, "Nightsoul Behind", IN, F, 1.0)
     sock(g, "Nightsoul Wobble Smooth", IN, F, 0.0)
@@ -9064,7 +9068,8 @@ def nightsoul_outline_group():
                   Nightsoul__Ramp__Maps=G["Nightsoul Ramp Maps"],
                   **{n.replace(" ", "__"): G[n] for n, t, d in NSCOL}).outputs["Color"]
     col = normalize_max(b, b.v("SCALE", col, scale=G["Nightsoul Color Scale"]), "glow colour (max 1)")
-    col = b.v("SCALE", b.v("MULTIPLY", col, fx_tint(b)), scale=fx_bright(b), label="live brightness and tint")
+    power = b.m("MULTIPLY", fx_bright(b), b.m("MAXIMUM", G["Nightsoul Glow Strength"], 1.0), label="brighter above 1")
+    col = b.v("SCALE", b.v("MULTIPLY", col, fx_tint(b)), scale=power, label="live brightness and tint")
     b.new_frame("Width = height lerp(range x scale) + wobble noise(object pos) x height lerp(range x wobble); offset "
                 "0.005 x vertex alpha x width, sideways to the view (outline normal)", rows=12, color=(0.15, 0.2, 0.25))
     an = b.attr("gi_outline_normal", "GEOMETRY", "gi_outline_normal (GI Outline modifier)")
@@ -9126,6 +9131,7 @@ def nightsoul_outline_group():
     lp = b.new("ShaderNodeLightPath")
     show = b.m("MULTIPLY", b.switch("FLOAT", G["Nightsoul"], 0.0, 1.0, "Nightsoul on"), b.m("SUBTRACT", 1.0, lp.outputs["Is Shadow Ray"]),
                label="no shadow")
+    show = b.m("MULTIPLY", show, b.sat(G["Nightsoul Glow Strength"]), label="fade below 1")
     mx = b.new("ShaderNodeMixShader")
     b.put(mx.inputs[0], show)
     b.link(tr.outputs[0], mx.inputs[1])
@@ -10647,7 +10653,7 @@ def character_group(name, stages):
         b.new_frame("7n2 Nightsoul (Character_NyxState_Uber): flowing ramp colour on the body where the paint mask is set "
                     "(the glow outline is a separate shell)", rows=2, color=(0.25, 0.15, 0.12), colw=300)
         nsg = b.group("GI Nightsoul")
-        feed(nsg, ("Nightsoul", "Nightsoul Noise Maps", "Nightsoul Ramp Maps", "Nightsoul Mask Maps") + tuple(n for n, t, d in NSBODY))
+        feed(nsg, ("Nightsoul", "Nightsoul Noise Maps", "Nightsoul Ramp Maps", "Nightsoul Mask Maps") + tuple(n for n, t, d in NSPOWER + NSBODY))
         le, leon = chain(nsg, le, leon)
     if on("status frozen"):
         b.new_frame("7s1 Frozen status (Effect_Forzen, picked in Status effect): ice normal, parallax ice tint, cube reflection "
