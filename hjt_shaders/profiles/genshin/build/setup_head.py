@@ -9,17 +9,22 @@ targets = [o for o in model_objs(agent_col) if o.type == "MESH" and "face" in o.
 new_gen = any(m and m.get("gi_eye_writer") for o in model_objs(agent_col) if o.type == "MESH" for m in o.data.materials)
 hair_objs = [o for o in model_objs(agent_col) if new_gen and o.type == "MESH" and o not in targets and any(
     m and m.get("gi_hair_see") for m in o.data.materials)]
+veil_objs = [o for o in model_objs(agent_col) if o.type == "MESH" and o not in targets and o not in hair_objs and any(
+    m and m.get("gi_veil") for m in o.data.materials)]
 for o in model_objs(agent_col):
     if o.type == "MESH" and "gi_see_through" in o:
         del o["gi_see_through"]
 for o in hair_objs:
     o["gi_see_through"] = 1
 pupils = [o for o in model_objs(agent_col) if o.type == "MESH" and head_part(o) == "Pupil" and o not in targets]
-targets += hair_objs + pupils
+targets += hair_objs + veil_objs + pupils
+if veil_objs:
+    targets += [o for o in model_objs(agent_col) if o.type == "MESH" and o not in targets and head_part(o) in ("Face", "Face_Eye", "Brow")]
 result = {"faces": [], "empty": None}
 defaults = 0
+first_build = bpy.data.objects.get("GI_Head_" + AGENT) is None
 for o in model_objs(agent_col):
-    if o.type == "MESH" and o.data.shape_keys:
+    if first_build and o.type == "MESH" and o.data.shape_keys:
         for kb in o.data.shape_keys.key_blocks:
             if kb.name.endswith("_Default"):
                 kb.value = 1.0

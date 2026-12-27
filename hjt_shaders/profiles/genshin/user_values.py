@@ -97,7 +97,8 @@ def _read(m):
             ent["image"] = n.image.name if n.image else ""
         if ent["in"] or "image" in ent:
             nodes[k] = ent
-    return {"nodes": nodes, "settings": {k: getattr(m, k) for k in SETTINGS if hasattr(m, k)}}
+    return {"nodes": nodes, "settings": {k: getattr(m, k) for k in SETTINGS if hasattr(m, k)
+                                         and not (k == "surface_render_method" and m.get("gi_veil_hair"))}}
 
 
 def _same(a, b, tol=0.0):

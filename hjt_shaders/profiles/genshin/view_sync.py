@@ -72,6 +72,30 @@ def hair_alpha(scene, head, pos, fwd, persp):
     return _sat(1.0 - (1.0 - al) * s)
 
 
+def sync_veil(col, render=False):
+    parts = [o for o in col.all_objects if o.type == "MESH"]
+    veils = [o for o in parts if any(m and m.get("gi_veil") for m in o.data.materials)]
+    if render:
+        off = {o for c in [col, *col.children_recursive] if c.hide_render for o in c.all_objects}
+        worn = any(not o.hide_render and o not in off for o in veils)
+    else:
+        worn = any(o.visible_get() for o in veils)
+    for o in parts:
+        if "gi_veil_on" in o and o["gi_veil_on"] != float(worn):
+            o["gi_veil_on"] = float(worn)
+            o.update_tag()
+    want = "DITHERED" if worn else "BLENDED"
+    for m in {m for o in parts for m in o.data.materials if m and m.get("gi_veil_hair")}:
+        if m.surface_render_method != want:
+            m.surface_render_method = want
+
+
+def sync_veils(render=False):
+    for c in bpy.data.collections:
+        if c.get("gi_veiled"):
+            sync_veil(c, render)
+
+
 def rim_values(scene, cam_to_world, persp, half_h):
     pos = cam_to_world.translation
     right = cam_to_world.col[0].xyz.normalized()
@@ -210,6 +234,10 @@ def _gi_tick():
     except Exception:
         pass
     try:
+        sync_veils()
+    except Exception:
+        pass
+    try:
         scene, vals, rim = viewport_values()
         write(scene, vals)
         write_rim(scene, rim)
@@ -220,6 +248,7 @@ def _gi_tick():
 
 @persistent
 def _gi_render_pre(scene, *args):
+    sync_veils(True)
     if not scene.camera or "gi_outline_tan" not in scene.keys():
         return
     vals, rim = camera_values(scene)

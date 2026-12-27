@@ -6,6 +6,11 @@
       "date": "2026-12-27",
       "new": [
         "Nightsoul: new Strength and Glow Strength values make its colour and its outline glow stronger or weaker. 1 is the game's look."
+      ],
+      "fixed": [
+        "Eyes through hair: no more dark patches and dashes where lashes and brows show through a hair strand, like on Anastasya.",
+        "Masks: see-through masks like Columbina's now show the eyes and brows behind them. Hide the mask and they show through her hair instead.",
+        "Eyes: Columbina's open eyes now have the game's deep, starry look. Rebuild keeps the eye pose you set."
       ]
     },
     {

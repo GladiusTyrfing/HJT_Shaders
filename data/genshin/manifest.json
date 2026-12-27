@@ -265,12 +265,12 @@
    "size": 281272
   },
   "shared/gi_groups.blend": {
-   "sha256": "21bc7be8b4feb6330739a78f7ab0a1f170cebd73b55ab5550f633994361f8957",
-   "size": 5545606
+   "sha256": "cf9a05ffe306febfe96b030163f033b3cec1e7eb0b588d8d0682f4694590f13f",
+   "size": 6846426
   },
   "shared/gi_groups.json": {
-   "sha256": "e7977d319914658bf7fbefc76cad74e8665f9686871c62a6e55d272956a7d9f0",
-   "size": 16883
+   "sha256": "9706181e50887e338be7ab4335ee2ce22e0c59bde4431b18de969fa08e0b0d72",
+   "size": 18259
   },
   "shared/luts/Stages_AbyssalPalace_Dashe_LUT.png": {
    "sha256": "da521652d3e49f499c2826ded7553f7b552e4980fb1bbf58b9b4d4441f04f8e1",
@@ -313,8 +313,8 @@
    "size": 3151
   },
   "shared/shader_props.json": {
-   "sha256": "e41d601dba817cdc3b8311faff344d7713ceac555797f2479cafdfaec066bd63",
-   "size": 1185407
+   "sha256": "8e856c367ad917f467bdc7edc52666609a875a2c7a37f788738e00140bd7e752",
+   "size": 1187938
   },
   "shared/skin_tones/P0151.png": {
    "sha256": "acb4dd81fc0207896352048f34dc0f737c3c489215cec7748541d1c053171daa",
@@ -930,5 +930,5 @@
   }
  },
  "profile": "genshin",
- "revision": "172778bfd6a9b999"
+ "revision": "740a70f6dd0eea95"
 }

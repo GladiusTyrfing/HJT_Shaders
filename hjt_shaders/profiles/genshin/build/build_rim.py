@@ -16,6 +16,7 @@ RIM = "GI Rim Screen"
 ST = "GI See Through Screen"
 AOV = "gi_see_through"
 HEAD = "gi_head"
+VEIL = "gi_veil"
 OUTL = "gi_outline"
 RIMV = "gi_rim"
 RIMK = "gi_rim_k"
@@ -212,6 +213,7 @@ def see_through_group():
     sock(g, "Transparent", "INPUT", C, (0.0, 0.0, 0.0))
     sock(g, "Mask", "INPUT", F, 0.0, lo=0.0, hi=1.0)
     sock(g, "Head", "INPUT", F, 0.0, lo=0.0, hi=1.0)
+    sock(g, "Veil", "INPUT", F, 0.0, lo=0.0, hi=1.0)
     sock(g, "On", "INPUT", F, 1.0, lo=0.0, hi=1.0)
     sock(g, "Hair Alpha", "INPUT", F, 0.5, lo=0.0, hi=1.0)
     sock(g, "Depth", "INPUT", F, 2.0, lo=0.0)
@@ -238,7 +240,7 @@ def see_through_group():
     rad = b.m("MINIMUM", b.m("MAXIMUM", b.m("MULTIPLY", b.m("MULTIPLY", hpx, 0.003), per_m), 2.0), 400.0,
               label="zone radius (px)")
     zone = dilate_node(b, g, b.m("MAXIMUM", G["Head"], G["Mask"]), rad, "AOV mask grown")
-    b.new_frame("Transparent pass (the hair shader uses alpha .5 in its zone): Ta = coverage, c = sat(2 Ta) = how much "
+    b.new_frame("Transparent pass (the hair shader uses alpha .9 in its zone): Ta = coverage, c = sat(Ta / .9) = how much "
                 "of the pixel is hair, H = T / Ta = hair colour, O = (Image - T) / (1 - Ta) = what is behind the hair",
                 rows=8, color=(0.25, 0.2, 0.12), colw=260)
     cs = b.new("CompositorNodeSeparateColor", "Image channels")
@@ -246,18 +248,23 @@ def see_through_group():
     ts = b.new("CompositorNodeSeparateColor", "Transparent channels")
     g.links.new(G["Transparent"], ts.inputs[0])
     ta = ts.outputs["Alpha"]
-    c = b.m("MULTIPLY", ta, 2.0, clamp=True, label="c")
+    c = b.m("MULTIPLY", ta, 1.0 / 0.9, clamp=True, label="c")
     inv_ta = b.m("DIVIDE", 1.0, b.m("MAXIMUM", ta, 1e-4))
-    inv_bg = b.m("DIVIDE", 1.0, b.m("MAXIMUM", b.m("SUBTRACT", 1.0, ta), 0.4))
+    inv_bg = b.m("DIVIDE", 1.0, b.m("MAXIMUM", b.m("SUBTRACT", 1.0, ta), 0.04))
     b.new_frame("Game stencil 165: on mask pixels the hair is blended with the game's alpha (lerp(_HairTransparentValue, "
                 "1, t), t from the camera-to-head direction, x strength; sent each frame by the add-on), elsewhere in "
                 "the zone it is solid: out = O (1 - c v) + H c v, v = mask ? alpha : 1", rows=9,
                 color=(0.15, 0.2, 0.25), colw=260)
-    usable = b.m("MULTIPLY", b.m("MULTIPLY", b.m("SUBTRACT", G["Mask"], 0.6), 2.5, clamp=True), b.m("LESS_THAN", ta, 0.6),
+    usable = b.m("MULTIPLY", b.m("MULTIPLY", b.m("SUBTRACT", G["Mask"], 0.6), 2.5, clamp=True), b.m("LESS_THAN", ta, 0.97),
                  label="stencil, edge pixels stay hair")
     v = b.mixf(usable, 1.0, G["Hair Alpha"], "hair visibility")
     cv = b.m("MULTIPLY", c, v)
-    w = b.m("MULTIPLY", b.m("MULTIPLY", zone, b.m("GREATER_THAN", ta, 0.001)), G["On"], label="weight")
+    w = b.m("MULTIPLY", b.m("MULTIPLY", zone, b.m("GREATER_THAN", ta, 0.66)), G["On"], label="weight")
+    b.new_frame("Veil Over The Eyes", rows=5, color=(0.22, 0.15, 0.2), colw=260)
+    under = b.m("GREATER_THAN", G["Veil"], 0.001, label="eyes under a veil")
+    cv = b.mixf(under, cv, b.m("MULTIPLY", c, b.m("SUBTRACT", 1.0, G["Veil"])), "veil visibility")
+    w = b.mixf(under, w, b.m("GREATER_THAN", ta, 0.001), "weight")
+    b.new_frame("Result", rows=9, color=(0.2, 0.2, 0.2), colw=260)
     chans = []
     for name in ("Red", "Green", "Blue"):
         cx, tx = cs.outputs[name], ts.outputs[name]
@@ -353,7 +360,7 @@ def hs_group():
     ts = hb.new("CompositorNodeSeparateColor", "Transparent channels")
     h.links.new(H["Transparent"], ts.inputs[0])
     ta = ts.outputs["Alpha"]
-    bcast = hb.m("MULTIPLY", hb.m("GREATER_THAN", ta, 0.25), hb.m("GREATER_THAN", H["Head"], 0.5),
+    bcast = hb.m("MULTIPLY", hb.m("GREATER_THAN", ta, 0.66), hb.m("GREATER_THAN", H["Head"], 0.5),
                  label="Blended hair on head")
     pack = hb.xyz(hb.mixf(bcast, H["Depth"], -1.0e6, "caster depth"),
                   hb.m("MULTIPLY", H["Face"], hb.m("SUBTRACT", 1.0, bcast)),
@@ -667,7 +674,7 @@ else:
     for layer in sc.view_layers:
         layer.use_pass_z = True
         layer.eevee.use_pass_transparent = True
-        for nm, ty in ((AOV, "VALUE"), (HEAD, "VALUE"), (OUTL, "VALUE"), (RIMV, "COLOR"), (RIMK, "VALUE"), (RIMZ, "VALUE"),
+        for nm, ty in ((AOV, "VALUE"), (HEAD, "VALUE"), (VEIL, "VALUE"), (OUTL, "VALUE"), (RIMV, "COLOR"), (RIMK, "VALUE"), (RIMZ, "VALUE"),
                        (HSF, "VALUE"), (HSV, "COLOR"), (HSO, "VALUE"), (HSTI, "COLOR")):
             a = layer.aovs.get(nm)
             if a is None:
@@ -685,6 +692,7 @@ else:
     t.links.new(rl.outputs["Transparent"], sn.inputs["Transparent"])
     t.links.new(rl.outputs[AOV], sn.inputs["Mask"])
     t.links.new(rl.outputs[HEAD], sn.inputs["Head"])
+    t.links.new(rl.outputs[VEIL], sn.inputs["Veil"])
     b2.new_frame("Hair Shadow", rows=1, color=(0.25, 0.2, 0.12), colw=320)
     hn = b2.new("CompositorNodeGroup", HS)
     hn.node_tree = hg

@@ -122,6 +122,7 @@ def run(script, **extra):
     ns["put_back"] = core.put_back
     ns["place_comp"] = core.place_comp
     ns["shells"] = shells
+    ns["view_sync"] = view_sync
     gamedata.relink(ID)
     ns["LIGHT_PROPS"] = LIGHT_DEFAULTS
     ns["SCENE_PROPS"] = SCENE_PROPS

@@ -1,4 +1,6 @@
+import json
 import os
+import sys
 
 import bpy
 import numpy as np
@@ -12,11 +14,18 @@ MASK_TEX = "Avatar_Tex_Appear_Face_Mask"
 col = bpy.data.collections[AGENT]
 meshes = [o for o in model_objs(col) if o.type == "MESH"]
 hairs = [o for o in meshes if o.get("gi_see_through")]
+veils = [o for o in meshes if any(m and m.get("gi_veil") for m in o.data.materials)]
 base = part_name
 head = bpy.data.objects.get("GI_Head_" + AGENT)
 result = {"skipped": "no see-through in the game data (no eye mask on the face, no hair alpha limit)"}
 for _m in {m for o in meshes for m in o.data.materials if m and "gi_shell_self" in m}:
     del _m["gi_shell_self"]
+for _m in {m for o in meshes for m in o.data.materials if m and "gi_veil_hair" in m}:
+    del _m["gi_veil_hair"]
+for _o in [o for o in meshes if "gi_veil_on" in o]:
+    del _o["gi_veil_on"]
+if "gi_veiled" in col:
+    del col["gi_veiled"]
 
 
 def linked_mask():
@@ -241,6 +250,53 @@ def hook_hair(m, img, fl, co):
     return True
 
 
+def veil_node(objs):
+    names = [m.name for o in objs for m in o.data.materials if m and m.get("gi_veil")]
+    for o in objs:
+        names += [x for pair in json.loads(o.get("gi_extra_passes", "[]")) for x in pair]
+    for m in [bpy.data.materials[n] for n in names if n in bpy.data.materials]:
+        g = next((n for n in m.node_tree.nodes if n.type == "GROUP" and "Veil Eye Alpha" in n.inputs), None) if m.node_tree else None
+        if g is not None:
+            return m, g
+    return None, None
+
+
+VEIL_LINKS = (("gi_veil_skin", "Veil Distance Fade", "Veil Alpha", "Veil Distance Alpha"),
+              ("gi_veil_eye", "Veil Eye Distance Fade", "Veil Eye Alpha", "Veil Eye Distance Alpha"),
+              ("gi_veil_skin_range", None, None, "Veil Distance Range"),
+              ("gi_veil_eye_range", None, None, "Veil Eye Distance Range"))
+
+
+def link_veil(objs, veil_objs):
+    for o in objs:
+        for k, *_ in VEIL_LINKS:
+            o.driver_remove('["%s"]' % k)
+            if k in o:
+                del o[k]
+    m, g = veil_node(veil_objs)
+    if g is None:
+        return []
+    path = lambda name, i=None: 'node_tree.nodes["%s"].inputs[%d].default_value%s' % (
+        bpy.utils.escape_identifier(g.name), g.inputs.find(name), "" if i is None else "[%d]" % i)
+    done = []
+    for o in objs:
+        for k, fade, flat, vec in VEIL_LINKS:
+            o[k] = (0.0, 0.0, 0.0)
+            for i in range(2):
+                d = o.driver_add('["%s"]' % k, i).driver
+                d.type = "SCRIPTED"
+                for vn, p in (("v", path(vec, i)),) + ((("f", path(fade)), ("a", path(flat))) if fade else ()):
+                    var = d.variables.new()
+                    var.name = vn
+                    var.type = "SINGLE_PROP"
+                    var.targets[0].id_type = "MATERIAL"
+                    var.targets[0].id = m
+                    var.targets[0].data_path = p
+                d.expression = "v if f else a" if fade else "v"
+        done.append(o.name)
+    return done
+
+
 def hook_eye(m, eimg, himg, fl, co):
     g = char_group(m)
     if not g or "Hair Shadow Extrusion" not in g.inputs:
@@ -287,19 +343,55 @@ def new_image(name, rgba):
 
 names, parts, used = [], [], []
 face = next((o for o in meshes if "face" in o.get("gi_roles", "").split(",") and "gi_head_pos" in o), None)
-if hairs and head:
+if (hairs or veils) and head:
     result = {"skipped": "the face parts are deleted or hidden"}
-if hairs and head and face:
+if (hairs or veils) and head and face:
     bpy.context.view_layer.update()
     axes = [Vector(face["gi_head_pos"]), Vector(face["gi_head_right"]), Vector(face["gi_head_up"]),
             Vector(face["gi_head_fwd"])]
     mpx = mask_pixels()
     eye_mats = {m for o in meshes if head_part(o) == "Face_Eye" for m in o.data.materials if m}
-    for o in meshes:
-        if head_part(o) in ("Pupil", "Brow", "Face_Eye", "Face") and not o.hide_viewport:
-            masked = head_part(o) == "Face_Eye" or any(m in eye_mats for m in o.data.materials if m)
-            names.append(head_part(o))
-            parts.append(region_tris(o, mpx, axes, masked))
+    heads = [o for o in meshes if head_part(o) in ("Pupil", "Brow", "Face_Eye", "Face") and not o.hide_viewport]
+    lids = [kb for o in heads if head_part(o) == "Face_Eye" and o.data.shape_keys
+            for kb in o.data.shape_keys.key_blocks if kb.name.endswith("_Default")]
+
+    def head_parts():
+        return [head_part(o) for o in heads], [
+            region_tris(o, mpx, axes, head_part(o) == "Face_Eye" or any(m in eye_mats for m in o.data.materials if m)) for o in heads]
+
+    def pupil_shown():
+        area = []
+        for o in heads:
+            s, u, f, k, sk, fl, _ = region_tris(o, None, axes, False)
+            area.append((head_part(o) == "Pupil", s, u, f, k + sk + fl))
+        pup = [a for a in area if a[0] and a[4]]
+        if not pup:
+            return 0
+        ps, pu = np.concatenate([a[1] for a in pup]), np.concatenate([a[2] for a in pup])
+        plo = np.array([ps.min(), pu.min()])
+        psize = np.maximum(np.array([ps.max(), pu.max()]) - plo, 1e-6)
+        grid = {k: np.full((128, 256), -1e9, np.float32) for k in (True, False)}
+        for k, s, u, f, tr in area:
+            raster(grid[k], tr, s, u, plo, psize, f)
+        return int(((grid[True] > -1e8) & (grid[True] >= grid[False] - 0.0005)).sum())
+
+    poses = []
+    keep_lids = [kb.value for kb in lids]
+    try:
+        shown = []
+        for v in ((1.0, 0.0) if lids else (None,)):
+            for kb in lids:
+                kb.value = v
+            bpy.context.view_layer.update()
+            shown.append(pupil_shown() if lids else 0)
+            if not poses or shown[0] < shown[1] * 0.5:
+                poses.append(head_parts())
+    finally:
+        for kb, v in zip(lids, keep_lids):
+            kb.value = v
+        bpy.context.view_layer.update()
+    names = [n for ns, _ in poses for n in ns]
+    parts = [p for _, ps in poses for p in ps]
 
     def mask_at(uvs):
         hgt, wid = mpx.shape
@@ -322,24 +414,31 @@ if used:
     size = hi - lo
     EW = int(min(2048, max(256, size[0] / 0.0001)))
     EH = int(min(1024, max(128, size[1] / 0.0001)))
-    reg = np.full((EH, EW), -1e9, np.float32)
-    flo = np.full((EH, EW), -1e9, np.float32)
-    skin = np.full((EH, EW), -1e9, np.float32)
-    for n, (s, u, f, tris, sk, fl, cd) in zip(names, parts):
-        raster(reg, tris, s, u, lo, size, f)
-        raster(skin, sk, s, u, lo, size, f)
-        raster(flo, fl, s, u, lo, size, f)
-        if cd:
-            raster_masked(reg, skin, cd, s, u, f, lo, size, mpx)
-    solid = np.maximum(reg, skin)
-    eyes = (reg > -1e8) & (reg >= skin - 0.0005)
-    floating = (flo > -1e8) & (flo >= solid - 0.0005)
+    solid = np.full((EH, EW), -1e9, np.float32)
+    art = np.full((EH, EW), -1e9, np.float32)
+    eyes, floating = np.zeros((EH, EW), bool), np.zeros((EH, EW), bool)
+    for ns, ps in poses:
+        reg = np.full((EH, EW), -1e9, np.float32)
+        flo = np.full((EH, EW), -1e9, np.float32)
+        skin = np.full((EH, EW), -1e9, np.float32)
+        for n, (s, u, f, tris, sk, fl, cd) in zip(ns, ps):
+            raster(reg, tris, s, u, lo, size, f)
+            raster(skin, sk, s, u, lo, size, f)
+            raster(flo, fl, s, u, lo, size, f)
+            if cd:
+                raster_masked(reg, skin, cd, s, u, f, lo, size, mpx)
+        near = np.maximum(reg, skin)
+        ey = (reg > -1e8) & (reg >= skin - 0.0005)
+        fo = (flo > -1e8) & (flo >= near - 0.0005)
+        art = np.maximum(art, np.maximum(np.where(ey, reg, -1e9), np.where(fo, flo, -1e9)))
+        solid = np.maximum(solid, near)
+        eyes |= ey
+        floating |= fo
     mask = (eyes | floating).astype(np.float32)
     valid = (solid > -1e8) | floating
-    both = np.maximum(solid, np.where(floating, flo, -1e9))
+    both = np.maximum(solid, np.where(floating, art, -1e9))
     dmin = float(both[valid].min()) if valid.any() else plane_f
     drange = max(float(both[valid].max()) - dmin, 1e-4) if valid.any() else 1e-4
-    art = np.maximum(np.where(eyes, reg, -1e9), np.where(floating, flo, -1e9))
     sheet = fill(np.where(mask > 0.5, art, dmin), mask.astype(np.float64)) if (mask > 0.5).any() \
         else np.full_like(skin, dmin)
     rmin = float(both[mask > 0.5].min()) - 0.002 if (mask > 0.5).any() else dmin
@@ -368,18 +467,26 @@ if used:
     hrgba[..., 1] = 1.0
     hrgba[..., 3] = 1.0
     himg = new_image("GI Hair Cover " + AGENT, hrgba)
-    for o in hairs:
+    for o in hairs + veils:
         o["gi_eye_lo"] = (float(lo[0]), float(lo[1]), plane_f)
         o["gi_eye_size"] = (float(size[0]), float(size[1]), 1.0)
         o["gi_eye_depth"] = (dmin, drange, 0.0)
         o["gi_eye_band"] = (rmin, rmax, 0.0)
     hooked, eyes = [], []
+    veiled = link_veil([o for o in meshes if head_part(o) in ("Face", "Face_Eye", "Pupil", "Brow")], veils)
     hair_js = ({}, {}, {})
     for m in {m for o in hairs for m in o.data.materials if m and m.get("gi_hair_see")}:
         p = os.path.join(MATS, base(m) + ".json")
         hair_js = props(load_json(p)) if os.path.isfile(p) else ({}, {}, {})
         if hook_hair(m, img, hair_js[0], hair_js[1]):
             hooked.append(m.name)
+            if veils:
+                m["gi_veil_hair"] = 1
+    if veils:
+        for o in hairs + [x for x in meshes if head_part(x) in ("Face", "Face_Eye", "Pupil", "Brow")]:
+            o["gi_veil_on"] = -1.0
+        col["gi_veiled"] = 1
+        view_sync.sync_veil(col)
     eye_mats = {m for o in meshes if head_part(o) in ("Face_Eye", "Pupil") for m in o.data.materials if m}
     for m in eye_mats:
         if hook_eye(m, img, himg, hair_js[0], hair_js[1]):
@@ -396,6 +503,6 @@ if used:
             o["gi_eye_size"] = (float(size[0]), float(size[1]), 1.0)
             o["gi_hs_lo"] = (float(hlo[0]), float(hlo[1]), fmin + frange)
             o["gi_hs_size"] = (float(hsize[0]), float(hsize[1]), frange)
-    result = {"hairs": [o.name for o in hairs], "materials": hooked, "eye_materials": eyes,
+    result = {"poses": len(poses), "hairs": [o.name for o in hairs], "materials": hooked, "eye_materials": eyes, "veils": veiled,
               "mask_px": int(mask.sum()), "hair_px": int(hit.sum()),
               "rect_m": [round(float(v), 4) for v in (*lo, *size)], "plane_f": round(plane_f, 4)}

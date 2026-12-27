@@ -77,11 +77,28 @@ def is_toon_shader(name):
     return "_LightArea" in s or ("_FirstShadowMultColor" in s and ("_LightMapTex" in s or "_SkinTintColor" in s))
 
 
+def veil_kind(fl):
+    if "_EyeTransAlpha" not in fl or "_EnableCameraDirFade" not in fl:
+        return ""
+    return "shadow" if fl.get("_SrcBlendMode") == 0.0 and fl.get("_DstBlendMode") == 3.0 else "alpha"
+
+
+DEPTH_EYE_SHADER = "miHoYo/Avatar/Character_Eye_Columbina"
+
+
+def depth_eye(fl):
+    return "_UV2Radius" in fl and "_Layer1Enable" in fl
+
+
 def shader_name(js):
     js = normalize(js)
+    veil = veil_kind((js.get("m_SavedProperties") or {}).get("m_Floats") or {})
+    if veil:
+        return "miHoYo/Avatar/Character_Uber_TransparentVeil" + ("Shadow" if veil == "shadow" else "")
     name = (js.get("m_Shader") or {}).get("Name") or ""
     if not name or "/" not in name or unknown_shader(name):
-        name = identify_shader(js) or name
+        fl = (js.get("m_SavedProperties") or {}).get("m_Floats") or {}
+        name = DEPTH_EYE_SHADER if depth_eye(fl) else identify_shader(js) or name
     if name:
         return name
     sp = js.get("m_SavedProperties") or {}
@@ -458,6 +475,29 @@ DSIMPLE_SPEC = (("Devourer Simple", "BOOLEAN", False, ""),
                 ("Distance Tint Color", "RGBA", (1.0, 1.0, 1.0, 1.0), "_DistanceTintColor"),
                 ("Tint Start Distance", "FLOAT", 20.0, "_TintStartDistance"),
                 ("Tint Fade Distance", "FLOAT", 30.0, "_TintFadeDistance"))
+VEIL_SPEC = (("Veil Alpha", "FLOAT", 1.0, "_TransparentAlpha"), ("Veil Eye Alpha", "FLOAT", 0.6, "_EyeTransAlpha"),
+             ("Veil Distance Fade", "BOOLEAN", False, ""), ("Veil Eye Distance Fade", "BOOLEAN", False, ""),
+             ("Veil Distance Range", "VECTOR", (1.0, 5.0, 0.0), ""), ("Veil Eye Distance Range", "VECTOR", (1.0, 5.0, 0.0), ""),
+             ("Veil Distance Alpha", "VECTOR", (1.0, 0.5, 0.0), ""), ("Veil Eye Distance Alpha", "VECTOR", (0.6, 0.2, 0.0), ""),
+             ("Veil Side Fade", "BOOLEAN", False, "_EnableCameraDirFade"), ("Veil Side Range", "VECTOR", (0.0, 0.8, 0.0), ""),
+             ("Veil Side Alpha", "VECTOR", (0.25, 1.0, 0.0), ""))
+
+
+def veil_values(fl):
+    f = lambda k, d: float(fl.get(k, d))
+    on = lambda a, b_: f(a, 0.0) > 0.5 and f(b_, 1.0) > 0.5
+    return {"Veil Alpha": f("_TransparentAlpha", 1.0), "Veil Eye Alpha": f("_EyeTransAlpha", 0.6),
+            "Veil Distance Fade": on("_EnableTransAlphaDistFade", "_TransparentAlphaDistanceEnable"),
+            "Veil Eye Distance Fade": on("_EnableEyeTransDistFade", "_EyeTransDistanceEnable"),
+            "Veil Distance Range": (f("_TransparentAlphaDistanceMin", 1.0), f("_TransparentAlphaDistanceMax", 5.0), 0.0),
+            "Veil Eye Distance Range": (f("_EyeTransDistanceMin", 1.0), f("_EyeTransDistanceMax", 5.0), 0.0),
+            "Veil Distance Alpha": (f("_TransparentAlphaDistanceAlphaMin", 1.0), f("_TransparentAlphaDistanceAlphaMax", 0.5), 0.0),
+            "Veil Eye Distance Alpha": (f("_EyeTransDistanceAlphaMin", 0.6), f("_EyeTransDistanceAlphaMax", 0.2), 0.0),
+            "Veil Side Fade": f("_EnableCameraDirFade", 0.0) > 0.5,
+            "Veil Side Range": (f("_CameraDirFadeHorizontalMin", 0.0), f("_CameraDirFadeHorizontalMax", 0.8), 0.0),
+            "Veil Side Alpha": (f("_CameraDirFadeAlphaMin", 0.25), f("_CameraDirFadeAlphaMax", 1.0), 0.0)}
+
+
 WANIMAL_SPEC = (("Water Animal", "BOOLEAN", False, ""),
                 ("Water Light Color", "RGBA", (1.0, 1.0, 1.0, 1.0), "_LightColor"),
                 ("Water Dark Color", "RGBA", (1.0, 1.0, 1.0, 1.0), "_DarkColor"),
@@ -567,6 +607,37 @@ DLERP_SPEC = (("Dissolve Lerp", "BOOLEAN", False, "_EnableDirectionDissolve"),
                ("Lerp Vertex Tint", "FLOAT", 0.0, "_TintVertexColorToggle"))
 DLERP_MAPS = (("Base One", "RGBA"), ("Base One Alpha", "FLOAT"), ("Base One Ramp", "RGBA"), ("Base One Ramp Alpha", "FLOAT"),
               ("Lerp Noise", "RGBA"), ("Lerp Noise Alpha", "FLOAT"))
+DEYE_STAR = (("On", "BOOLEAN", False, "_UseCharacterShining"), ("Tiling", "FLOAT", 20.0, "_ShiningTiling"),
+             ("Size", "FLOAT", 0.02, "_ShiningSize"), ("Frequency", "FLOAT", 4.0, "_ShiningFrequencncy"),
+             ("Density", "FLOAT", 0.1, "_ShiningDensity"), ("Intensity", "FLOAT", 1.0, "_ShiningIntensity"),
+             ("Color", "RGBA", (1.0, 1.0, 1.0, 1.0), "_ShiningColor"), ("Color Blend", "FLOAT", 0.0, "_ShiningColorBlend"),
+             ("Size Near", "FLOAT", 1.0, "_ShiningSizeNear"), ("Size Far", "FLOAT", 1.0, "_ShiningSizeFar"),
+             ("Max Distance", "FLOAT", 1.0, "_ShiningMaxDistance"), ("Far Near", "FLOAT", 1.0, "_ShiningFarNearBlend"),
+             ("Center Clamp", "BOOLEAN", False, "_UseShiningPhaseCenterClamp"),
+             ("Not Use Mask", "BOOLEAN", False, "_ShiningNotUseMask"), ("Depth Scale", "FLOAT", 1.0, "_ShiningDepthScale"))
+DEYE_SPEC = (("Depth Eye UV Set", "INT", 2, ""), ("Depth Eye Disc Center", "VECTOR", (0.5, 0.5, 0.0), "_UV2Center"),
+             ("Depth Eye Disc Radius", "FLOAT", 0.4, "_UV2Radius"), ("Depth Eye Disc Feather", "FLOAT", 0.5, "_UV2Feather"),
+             ("Depth Eye Depth Min", "FLOAT", 0.0, "_DepthMin"), ("Depth Eye Depth Max", "FLOAT", 1.0, "_DepthMax"),
+             ("Depth Eye Depth Power", "FLOAT", 2.0, "_DepthPower"), ("Depth Eye Parallax Scale", "FLOAT", 0.2, "_ParallaxScale"),
+             ("Depth Eye Offset On", "BOOLEAN", False, "_EnableDepthOffset"),
+             ("Depth Eye Offset", "VECTOR", (0.0, 0.0, 0.0), "_DepthCenterOffset"),
+             ("Depth Eye Offset Bend", "FLOAT", 0.0, ""), ("Depth Eye Iris Center", "VECTOR", (0.5, 0.5, 0.0), "_UV1IrisCenter"),
+             ("Depth Eye Iris Scale", "VECTOR", (1.0, 1.0, 0.0), "_UV1IrisScale"),
+             ("Depth Eye Streaks On", "BOOLEAN", False, "_Layer1Enable"),
+             ("Depth Eye Streaks Intensity", "FLOAT", 1.0, "_Layer1Intensity"),
+             ("Depth Eye Streaks Parallax", "FLOAT", 0.0, "_Layer1ParallaxScale"),
+             ("Depth Eye Streaks Scroll", "VECTOR", (0.0, 0.0, 0.0), "_Layer1UVScroll"),
+             ("Depth Eye Caustic Center", "VECTOR", (0.5, 0.5, 0.0), "_CausticCenter"),
+             ("Depth Eye Caustic Intensity", "FLOAT", 0.0, "_CausticIntensity"),
+             ("Depth Eye Caustic Back Min", "FLOAT", 0.0, "_CausticBackLightMin"),
+             ("Depth Eye Caustic Sharpness", "FLOAT", 1.0, "_CausticDirectionSharpness"),
+             ("Depth Eye Caustic Angle", "FLOAT", 1.0, "_CausticAngleResponse"),
+             ("Depth Eye Caustic Light", "FLOAT", 0.0, "_CausticLightInfluence"),
+             ("Depth Eye Caustic Front Back", "FLOAT", 0.5, "_CausticFrontBackTransition"),
+             ("Depth Eye Caustic Offset", "VECTOR", (0.0, 0.0, 0.0), ""),
+             ("Depth Eye Caustic Tint", "RGBA", (1.0, 1.0, 1.0, 1.0), "_CausticTint")) + tuple(
+    ("Depth Eye Stars %d %s" % (_k, n), t, d, key + ("" if _k == 1 else "2")) for _k in (1, 2) for n, t, d, key in DEYE_STAR)
+DEYE_MAPS = (("Iris", "RGBA"), ("Iris Alpha", "FLOAT"), ("Star Masks", "RGBA"), ("Streaks", "RGBA"))
 YUVEYE_SPEC = (("YUV Eye", "BOOLEAN", False, "_EnableYUVEyeBlend"),
                ("Personality Blend", "FLOAT", 2.0, "_PersonalityBlend"),
                ("Chroma UV", "INT", 1, "_ChromaUVChannel"))
@@ -876,7 +947,7 @@ EFFECT_DETECT = (
     ("star twinkle", "Twinkle", lambda fl, co, tx: fl.get("_EnableStarTwinkle", 0) > 0.5 and "_StarTwinkleTex" in tx),
     ("shell fur", "Shell Fur", lambda fl, co, tx: fl.get("_EnableShell", 0) > 0.5 and "_ShellHeight" in tx and "_ShellMask" in tx),
     ("star cloth", "Star Cloth", lambda fl, co, tx: fl.get("_EnableCharacterSkirkStar", 0) > 0.5),
-    ("sparkle", "Sparkle", lambda fl, co, tx: fl.get("_UseCharacterShining", 0) > 0.5 and fl.get("_ShiningDensity", 0) > 0
+    ("sparkle", "Sparkle", lambda fl, co, tx: not depth_eye(fl) and fl.get("_UseCharacterShining", 0) > 0.5 and fl.get("_ShiningDensity", 0) > 0
      and fl.get("_ShiningTiling", 0) > 0),
     ("light flow", "Light Flow", lambda fl, co, tx: "_CharacterGradientLightFlowTex" in tx and "_EnableCharacterGradientLightFlow" in fl),
     ("mask ramp", "Mask Ramp", lambda fl, co, tx: fl.get("_EnableMetatronMaskRamp", 0) > 0.5 and "_MetatronMaskTex" in tx),
@@ -1261,6 +1332,8 @@ def name_hint(mname, word):
 
 
 def hair_see(fl, mname):
+    if veil_kind(fl):
+        return False
     if "_UseHairAlphaLimitation" in fl or "_UseHairAlphaMask" in fl:
         return _on(fl, "_UseHairAlphaLimitation") or _on(fl, "_UseHairAlphaMask")
     return name_hint(mname, "Hair")
@@ -1275,8 +1348,9 @@ def head_receiver(role, fl, tx, mname):
 
 
 def head_flags(items):
-    out = {"eye stencil": False, "face": False}
+    out = {"eye stencil": False, "face": False, "veil": False}
     for sname, role, fl, co, tx in items:
+        out["veil"] = out["veil"] or veil_kind(fl) == "alpha"
         fl, co, tx = live_props(sname, fl, co, tx)
         out["face"] = out["face"] or role in ("face", "eye_uber")
         out["eye stencil"] = out["eye stencil"] or eye_writer(fl, tx)
@@ -1295,10 +1369,14 @@ CORE_DETECT = (
      or (_on(fl, "_UseDetailColorMask") and "_DetailColorMask" in tx)),
     ("face", "Face", lambda r, m, s, fl, co, tx: r == "face"),
     ("expression", "Expression", lambda r, m, s, fl, co, tx: _on(fl, "_FacialUVExpressionEnable") and "_FacialExpAtlasTex" in tx),
-    ("eye", "Eye", lambda r, m, s, fl, co, tx: r == "eye_uber"),
+    ("eye", "Eye", lambda r, m, s, fl, co, tx: r == "eye_uber" and not depth_eye(fl)),
+    ("depth eye", "Depth Eye", lambda r, m, s, fl, co, tx: r == "eye_uber" and depth_eye(fl)),
     ("eye mask", "Eye Cut", lambda r, m, s, fl, co, tx: eye_writer(fl, tx) and r in ("face", "toon")),
     ("see through", "See Through", lambda r, m, s, fl, co, tx: _head_flag("eye stencil")
      and (r in ("face", "eye_uber") or eye_writer(fl, tx) or hair_see(fl, m))),
+    ("veil", "Veil", lambda r, m, s, fl, co, tx: veil_kind(fl) == "alpha"),
+    ("veil eyes", "Veil Eyes", lambda r, m, s, fl, co, tx: bool((globals().get("HEAD_FLAGS") or {}).get("veil"))
+     and head_receiver(r, fl, tx, m)),
     ("hair shadow", "Hair Shadow", lambda r, m, s, fl, co, tx: _head_flag("face")
      and (head_receiver(r, fl, tx, m) or hair_caster(fl, m))),
     ("outline shell", "Shell", lambda r, m, s, fl, co, tx: _head_flag("eye stencil") and hair_see(fl, m)
@@ -1339,7 +1417,7 @@ STAGE_LABEL = dict([(s, lbl) for s, lbl, hit in STAGE_DETECT] + [(s, lbl) for s,
                    + [("weapon", "Weapon"), ("weapon lamp", "Lamp")])
 FEATURE_STAGE = {"Metal": "metal", "Main Tex Coloring": "extras", "Emission Pulsing": "extras", "Material Mask IDs": "extras",
                  "Lerp Tex Ramp": "extras", "Detail Color Mask": "extras", "Face": "face", "Expression": "expression",
-                 "Eye Uber": "eye", "Use Eye Mask": "eye mask", "See Through": "see through", "Hair Shadow": "hair shadow",
+                 "Eye Uber": "eye", "Depth Eye": "depth eye", "Use Eye Mask": "eye mask", "See Through": "see through", "Hair Shadow": "hair shadow",
                  "Hair Shadow Caster": "hair shadow", "Outline Shell": "outline shell", "Leather": "leather",
                  "Uber Crystal": "uber crystal", "SDF Crack": "sdf crack", "Fresnel Noise": "fresnel noise", "Base V2": "v2 layer", "YUV Eye": "yuv eye", "Skin Tone": "skin tone", "Dissolve Lerp": "dissolve lerp", "Cutoff Mask": "cutoff mask", "Track": "track", "Devourer Simple": "devourer simple", "Water Animal": "water animal", "Magnetic": "magnetic", "Tint Blend": "tint blend", "Effect Blend": "effect", "Clip Bump": "clip bump", "Texture Line": "texture line",
                  "Death Dissolve": "death", "Emission Ramp": "emission ramp", "Mag Force": "mag force",
@@ -1420,6 +1498,10 @@ def is_shader_tree(tree):
 def mat_role(js):
     fl, co, tx = props(js)
     name = shader_name(js)
+    if veil_kind(fl):
+        return "veil_shadow" if veil_kind(fl) == "shadow" else "toon"
+    if depth_eye(live_props(name, fl, co, tx)[0]) and "_MainTex" in tx:
+        return "eye_uber"
     if is_weapon(js):
         return "toon" if "_LightMapTex" in tx or wd_family(name) else "effect"
     if any(k in name for k in EFFECT_SHADERS):

@@ -1674,6 +1674,28 @@ def yuv_eye_inputs(mat, t, g, b, js, fl, co, tx, by):
     return True
 
 
+def depth_eye_inputs(mat, t, g, b, js, fl, co, tx, by):
+    if "Depth Eye Maps" not in g.inputs:
+        return False
+    main, lay = image(tx.get("_MainTex", ""), False), image(tx.get("_LayersTex", ""), True)
+    texs = [(main, "Iris UV", [("Color", "Iris"), ("Alpha", "Iris Alpha")], "Linear", "REPEAT")] if main else []
+    if lay:
+        texs += [(lay, "Iris UV", [("Color", "Star Masks")], "Linear", "REPEAT"), (lay, "Streak UV", [("Color", "Streaks")], "Linear", "REPEAT")]
+    link_in(t, multi_box(t, "Depth Eye Maps", ["Iris UV", "Streak UV"], list(DEYE_MAPS), texs, -2000, by - 3800), g, "Depth Eye Maps")
+    vals = spec_vals(DEYE_SPEC, js, fl, co)
+    kw = mat_keywords(js)
+    for k, key in ((1, "ENABLE_CHARACTER_SHINING_ON"), (2, "ENABLE_CHARACTER_SHINING_2_ON")):
+        n = "Depth Eye Stars %d " % k
+        vals[n + "On"] = (key in kw if kw else vals[n + "On"]) and vals[n + "Density"] > 0.0
+    lo, do = co.get("_CausticLightDirectionOffset") or {}, co.get("_DepthCenterOffset") or {}
+    vals["Depth Eye Caustic Offset"] = (-lo.get("r", 0.0), -lo.get("b", 0.0), lo.get("g", 0.0))
+    vals["Depth Eye Offset Bend"] = do.get("b", 0.0)
+    vals["Depth Eye UV Set"] = 2 if mat_has_uv(mat, "UV2") else 0
+    vals.update({"Depth Eye": True, "Face": False, "Specular": False, "Metal": False, "Shadow Ramp": False})
+    put_vals(g, vals)
+    return True
+
+
 def needs_tone(img):
     import numpy as np
     if img is None or not img.size[0]:
@@ -3406,6 +3428,14 @@ def status_death_inputs(mat, t, g, b, js, fl, co, tx, by):
     return True
 
 
+def veil_inputs(mat, t, g, b, js, fl, co, tx, by):
+    if "Veil Alpha" not in g.inputs:
+        return False
+    put_vals(g, veil_values(fl))
+    put_vals(g, {"Rim": False, "Self Shadow": False, "Alpha Clip": False})
+    return True
+
+
 def char_lamp_inputs(mat, t, g, b, js, fl, co, tx, by):
     if "Lamp Maps" not in g.inputs or is_weapon(js):
         return False
@@ -3435,7 +3465,7 @@ def character_style_inputs(mat, t, g, b, js, fl, co, tx, by):
     return True
 
 
-PROP_STAGES = ((stockings_inputs, "Stockings"), (shining_inputs, "Shining"), (uber_crystal_inputs, "Crystal"), (sdf_crack_inputs, "SDF Crack"), (fresnel_noise_inputs, "Fresnel Noise"), (v2_inputs, "Base V2"), (yuv_eye_inputs, "YUV Eye"), (skin_tone_inputs, "Skin Tone"), (dissolve_lerp_inputs, "Dissolve Lerp"), (cutoff_mask_inputs, "Cutoff Mask"), (material_mask_inputs, "Material Mask IDs"), (track_inputs, "Track"), (devourer_simple_inputs, "Devourer Simple"), (water_animal_inputs, "Water Animal"), (magnetic_inputs, "Magnetic"), (tint_blend_inputs, "Tint Blend"), (nbr_prop_inputs, "Nbr Specular"), (starflow_prop_inputs, "Starflow"), (effect_blend_inputs, "Effect Blend"),
+PROP_STAGES = ((veil_inputs, "Veil"), (stockings_inputs, "Stockings"), (shining_inputs, "Shining"), (uber_crystal_inputs, "Crystal"), (sdf_crack_inputs, "SDF Crack"), (fresnel_noise_inputs, "Fresnel Noise"), (v2_inputs, "Base V2"), (yuv_eye_inputs, "YUV Eye"), (depth_eye_inputs, "Depth Eye"), (skin_tone_inputs, "Skin Tone"), (dissolve_lerp_inputs, "Dissolve Lerp"), (cutoff_mask_inputs, "Cutoff Mask"), (material_mask_inputs, "Material Mask IDs"), (track_inputs, "Track"), (devourer_simple_inputs, "Devourer Simple"), (water_animal_inputs, "Water Animal"), (magnetic_inputs, "Magnetic"), (tint_blend_inputs, "Tint Blend"), (nbr_prop_inputs, "Nbr Specular"), (starflow_prop_inputs, "Starflow"), (effect_blend_inputs, "Effect Blend"),
                (mermaid_inputs, "Mermaid"), (char_dissolve_inputs, "Character Dissolve"), (char_lamp_inputs, "Weapon Lamp"),
                (nightsoul_inputs, "Nightsoul"), (noise_flow_inputs, "Noise Flow"), (status_frozen_inputs, "Status Frozen"),
                (status_petrified_inputs, "Status Petrified"), (status_death_inputs, "Death"),
@@ -3934,6 +3964,34 @@ def build_unlit(mat, tx, alpha=False, custom=None):
     return {"mode": "transparent" if alpha else "unlit"}
 
 
+def build_veil_shadow(mat, js, fl, co, tx, custom=None):
+    t = mat.node_tree
+    b = B(t, -1400, 500)
+    b.rowh = 300
+    b.new_frame("Textures", rows=3, color=(0.25, 0.2, 0.15), colw=320)
+    img = image(tx.get("_MainTex", ""), False)
+    n = b.new("ShaderNodeTexImage", "_MainTex", image=img, interpolation="Linear") if img else None
+    b.new_frame("GI Veil Shadow", rows=1, color=(0.15, 0.2, 0.25), colw=320)
+    g = b.new("ShaderNodeGroup", "GI Veil Shadow")
+    g.node_tree = bpy.data.node_groups["GI Veil Shadow"]
+    g.width = 260
+    if n:
+        link_in(t, n.outputs["Alpha"], g, "Main Alpha")
+    shift = (co.get("_HairShadowStencilShift") or {}).get("g", 0.0)
+    put_vals(g, {"Main Tex Alpha Cutoff": fl.get("_MainTexAlphaCutoff", 0.5) if fl.get("_MainTexAlphaUse", 0) > 0.5 else 0.0,
+                 "Shadow Color": colr(co, "_FirstShadowMultColor", (1.0, 1.0, 1.0, 1.0)),
+                 "Shadow Shift": min(max(1.0 + shift, 0.0), 2.0) * 0.0075})
+    put_vals(g, {k: v for k, v in veil_values(fl).items() if k in g.inputs})
+    restore_custom(t, g, custom or {}, b)
+    b.new_frame("Output", rows=1)
+    out = b.new("ShaderNodeOutputMaterial")
+    t.links.new(g.outputs["Shader"], out.inputs["Surface"])
+    t.links.new(g.outputs["Displacement"], out.inputs["Displacement"])
+    mat.displacement_method = "DISPLACEMENT"
+    mat.surface_render_method = "BLENDED"
+    return {"mode": "veil shadow"}
+
+
 def capture_custom(t):
     g = next((n for n in t.nodes if n.type == "GROUP" and n.node_tree and "Custom Emission Map" in n.inputs), None)
     keep = {}
@@ -4252,6 +4310,16 @@ def build(mat, js):
     mat.surface_render_method = "DITHERED"
     mat.use_transparency_overlap = True
     have = bpy.data.node_groups.get
+    veil = veil_kind(fl)
+    if veil:
+        mat["gi_veil"] = 1
+    elif "gi_veil" in mat:
+        del mat["gi_veil"]
+    if veil == "shadow" and have("GI Veil Shadow"):
+        for tag in ("gi_hair_see", "gi_eye_writer", "gi_backuv", "gi_family"):
+            if tag in mat:
+                del mat[tag]
+        return build_veil_shadow(mat, js, fl, co, tx, custom)
     if "Monster_Lava_Liquid" in sname and sname != OLD_LAVA and have("GI Lava"):
         mat["gi_role"] = "lava"
         return build_lava(mat, js, fl, co, tx)
@@ -4288,7 +4356,7 @@ def build(mat, js):
             mat[tag] = 1
         elif tag in mat:
             del mat[tag]
-    if role in ("unlit", "pupil", "effect", "transparent") or not have(fam):
+    if role in ("unlit", "pupil", "effect", "transparent", "veil_shadow") or not have(fam):
         return build_unlit(mat, tx, alpha=role == "transparent", custom=custom)
     mat["gi_family"] = fam
     fin = {i.name for i in bpy.data.node_groups[fam].interface.items_tree if getattr(i, "in_out", "") == "INPUT"}
@@ -4416,7 +4484,7 @@ def build(mat, js):
         mat["gi_feat"] = ",".join(sorted(set(mat.get("gi_feat", "").split(",")) - {""} | {"Expression"}))
         mat["gi_exp_atlas"] = TEX.get(tx["_FacialExpAtlasTex"], "")
     set_input(g, "Alpha Clip", abs(fl.get("_MainTexAlphaUse", 0) - 1.0) < 0.1 and float(fl.get("_MainTexAlphaCutoff", 0.5)) > 0.0)
-    if role == "eye_uber":
+    if role == "eye_uber" and "Eye Uber" in g.inputs:
         eye_inputs(g, fl, co)
         mat["gi_feat"] = "Eye Uber"
     set_input(g, "Hair Map", fl.get("_UseHairMap", 0) > 0.5 and "_BumpMap" in imgs)
@@ -4502,7 +4570,10 @@ def build(mat, js):
     tdecl = set(_shader_props().get(shader_name(js)) or ())
     solid = ("_TransparentAlphaOffset" in tdecl and fl.get("_TransparentAlphaOffset", 0.0) >= 1.0
              and fl.get("_TransparentAlpha", 1.0) >= 0.999)
-    if "Character_Uber_Transparent" in sname and not solid:
+    if veil:
+        mat.surface_render_method = "BLENDED"
+        mat.use_transparency_overlap = False
+    elif "Character_Uber_Transparent" in sname and not solid:
         mat["gi_feat"] = "Alpha Blend"
         set_input(g, "Alpha Blend", True)
         mat.surface_render_method = "BLENDED"
@@ -4685,6 +4756,23 @@ for _n in list(jsons):
     jsons[_n] = apply_material_values(_n, jsons[_n])
 
 
+def pair_veils():
+    kinds = {k: veil_kind(props(j)[0]) for k, j in jsons.items()}
+    out = {}
+    for k, kind in kinds.items():
+        if kind != "shadow":
+            continue
+        tex = props(jsons[k])[2].get("_MainTex")
+        mates = [m for m, x in kinds.items() if x == "alpha" and tex and props(jsons[m])[2].get("_MainTex") == tex]
+        if mates:
+            out[k] = mates
+        else:
+            fl = normalize(jsons[k])["m_SavedProperties"]["m_Floats"]
+            fl.update({"_SrcBlendMode": 5.0, "_DstBlendMode": 10.0, "_MainTexAlphaUse": 0.0})
+    return out
+
+
+VEIL_PAIRS = pair_veils()
 AVATAR_MODEL = KIND in ("character", "npc") or any(mat_role(j) == "face" for j in jsons.values())
 HEAD_FLAGS = head_flags([(shader_name(j), mat_role(j)) + tuple(props(j)) for j in jsons.values()])
 MONSTER_MODEL = KIND == "monster" or any(n.startswith(("Monster_", "Codex_Monster_")) for n in (
@@ -4693,22 +4781,29 @@ MONSTER_MODEL = KIND == "monster" or any(n.startswith(("Monster_", "Codex_Monste
 
 def planned_families(only=None):
     want = {}
+
+    def slots(o):
+        for m in o.data.materials:
+            if m:
+                yield m.name
+                yield from VEIL_PAIRS.get(mat_base(m.name), ())
+
     for o in model_objs(col):
         if o.type != "MESH":
             continue
-        for m in o.data.materials:
-            js = jsons.get(mat_base(m.name)) if m else None
+        for mname in slots(o):
+            js = jsons.get(mat_base(mname))
             if not js:
                 continue
             sname, role = shader_name(js), mat_role(js)
-            if role in ("unlit", "pupil", "effect", "transparent"):
+            if role in ("unlit", "pupil", "effect", "transparent", "veil_shadow"):
                 continue
             fl_, co_, tx_ = props(js)
             if prop_effect(fl_, co_, tx_, mat_keywords(js)) or next((1 for suffix, grp, fn in effect_builders() if sname.endswith(suffix)), None) \
                     or ported_parent(sname):
                 continue
-            name, stages = family_for(sname, role, is_weapon(js), KIND, fl_, co_, tx_, m.name, mat_keywords(js))
-            if only is None or m.name in only:
+            name, stages = family_for(sname, role, is_weapon(js), KIND, fl_, co_, tx_, mname, mat_keywords(js))
+            if only is None or mname in only:
                 want[name] = stages
     return sorted(want.items())
 
@@ -5321,6 +5416,9 @@ def extra_pass_data():
                 for n in mats[subs:]:
                     if n not in [x[1] for x in have] and os.path.isfile(os.path.join(MATS, n + ".json")):
                         have.append((ROOT, n))
+    for base, mates in VEIL_PAIRS.items():
+        have = out.setdefault(base, [])
+        have += [(ROOT, n) for n in mates if n not in [x[1] for x in have]]
     return out
 
 
