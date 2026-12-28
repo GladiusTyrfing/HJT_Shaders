@@ -3,6 +3,7 @@ import os
 import re
 
 KEY = "hjt_missing"
+OWN_KEY = "hjt_own"
 IMG_EXT = (".png", ".exr", ".tga", ".jpg", ".jpeg", ".dds", ".tif", ".tiff", ".bmp")
 SKIP_SUFFIX = ("_Outline", "_outline", "_BackFace", "_Backface", "_Extra")
 CUBE_FACES = ("px", "nx", "py", "ny", "pz", "nz")
@@ -74,14 +75,15 @@ def scan(col, extra_dirs=(), skip=None, skip_obj=None):
         if _helper_object(o) or (skip_obj and skip_obj(o)):
             continue
         if not any(s.material for s in o.material_slots):
-            no_mat.append(o.name)
+            if not col.get(core.KEEP_NAMES):
+                no_mat.append(o.name)
             continue
         for s in o.material_slots:
             m = s.material
             if not m:
                 continue
             b = _base(m.name)
-            if b in used or b.endswith(SKIP_SUFFIX) or _helper_object(m) or m.get("gs_look_of") or (skip and skip(m)):
+            if b in used or b.endswith(SKIP_SUFFIX) or _helper_object(m) or m.get("gs_look_of") or m.get(OWN_KEY) or (skip and skip(m)):
                 continue
             used.add(b)
             path = _find(jsons, b)

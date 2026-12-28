@@ -50,7 +50,7 @@ def profile_items(self, context):
 
 MODEL_EXT = (".fbx", ".uemodel", ".obj")
 ARCHIVE_EXT = (".zip", ".7z", ".rar")
-SKIP_DIRS = ("_trident_textures", "_as", "_mat", "__MACOSX")
+SKIP_DIRS = ("_trident_textures", "_as", "_mat", "__MACOSX", "HJT_Model")
 UNPACK_MARK = ".hjt_unpacked"
 PICKED = {"file": ""}
 
@@ -106,9 +106,14 @@ def unpack_archive(path):
     return dest
 
 
+def clean_path(path):
+    return (path or "").strip().strip('"').strip()
+
+
 def resolve_source(path):
     PICKED["file"] = ""
-    if not (path or "").strip():
+    path = clean_path(path)
+    if not path:
         raise RuntimeError("Pick a model folder first")
     path = os.path.abspath(bpy.path.abspath(path)).rstrip("\\/")
     if os.path.isdir(path):
@@ -257,7 +262,7 @@ def exclude_env_lights():
         if hasattr(p, "env_on") and hasattr(p, "char_light"):
             cols += [c for c in p.characters() if not p.env_on(c) and p.char_light(c) is not None]
     ex = bpy.data.collections.get(ENV_EXCLUDES)
-    old = [c for c in (bpy.data.collections.get(n) for n in _ENV_OLD) if c is not None]
+    old = [c for c in bpy.data.collections if c != ex and c.library is None and c.name.startswith((ENV_EXCLUDES,) + _ENV_OLD)]
     if cols:
         ex = ex or bpy.data.collections.new(ENV_EXCLUDES)
         for o in list(ex.objects):
@@ -540,6 +545,36 @@ def detect(folder):
     return None
 
 
+def _open_sidebars():
+    return [a.spaces.active for w in bpy.context.window_manager.windows for a in w.screen.areas
+            if getattr(a.spaces.active, "show_region_ui", False)]
+
+
+def reload_addon(pkg):
+    shut = [sp.as_pointer() for sp in _open_sidebars()]
+    for sp in _open_sidebars():
+        sp.show_region_ui = False
+
+    def show():
+        for w in bpy.context.window_manager.windows:
+            for a in w.screen.areas:
+                if a.spaces.active.as_pointer() in shut:
+                    a.spaces.active.show_region_ui = True
+
+    def swap():
+        import addon_utils
+        import sys
+        try:
+            addon_utils.disable(pkg, default_set=False)
+            for name in [n for n in sys.modules if n == pkg or n.startswith(pkg + ".")]:
+                del sys.modules[name]
+            addon_utils.enable(pkg, default_set=False, persistent=True)
+        finally:
+            bpy.app.timers.register(show, first_interval=0.2)
+
+    bpy.app.timers.register(swap, first_interval=0.3)
+
+
 def file_window_open():
     wm = bpy.context.window_manager
     for w in (wm.windows if wm else ()):
@@ -612,6 +647,7 @@ def part_meshes(col):
 
 SRC_KEY = "hjt_src_name"
 SUB_KEY = "hjt_sub"
+KEEP_NAMES = "hjt_keep_names"
 _HEX = re.compile(r"[0-9a-f]{6,8}")
 _DROP = {"separatemesh", "model", "avatar", "monster", "npc", "male", "female", "mesh"}
 
@@ -627,7 +663,7 @@ def unclear_name(name):
 
 def rename_collection(p, col, new):
     old = col.name
-    if not new or new == old or re.sub(r"\.\d+$", "", old) == new:
+    if col.get(KEEP_NAMES) or not new or new == old or re.sub(r"\.\d+$", "", old) == new:
         return old
     if SRC_KEY not in col.keys():
         col[SRC_KEY] = old
@@ -661,6 +697,8 @@ def owned(o):
 
 def tidy_names(col, skip=None, every=False):
     done = {}
+    if col.get(KEEP_NAMES):
+        return done
     widgets = rig_widgets(col)
     objs = [o for o in col.all_objects if o.type in ("MESH", "ARMATURE") and o not in widgets
             and not owned(o) and not (skip and skip(o))]
@@ -1041,6 +1079,37 @@ def hjt_shaders_save(*_):
     recover_and_keep()
 
 
+def gather_imported(cols):
+    fresh = set(cols)
+    tree = set()
+    for r in _scene_roots():
+        tree |= {r, *r.children_recursive}
+    out = []
+    for c in cols:
+        if not c.get("gs_game") or c in tree:
+            continue
+        loose = [(o, u) for o in c.all_objects for u in o.users_collection if u in tree and u not in fresh]
+        if not loose:
+            continue
+        loose[0][1].children.link(c)
+        for o, u in loose:
+            u.objects.unlink(o)
+        out.append(c.name)
+    return out
+
+
+@bpy.app.handlers.persistent
+def hjt_shaders_imported(ctx, *_):
+    try:
+        cols = [i.id for i in ctx.import_items if isinstance(i.id, bpy.types.Collection)]
+        if any(c.get("gs_game") for c in cols):
+            gather_imported(cols)
+            exclude_env_lights()
+    except Exception as e:
+        from . import logs
+        logs.error("Keeping an appended model together failed", e)
+
+
 def relink_all():
     from . import gamedata
     return sum(gamedata.relink(p.ID) for p in profiles())
@@ -1079,7 +1148,8 @@ def _relink_once():
 def _drop_handler():
     for lst, name in ((bpy.app.handlers.load_post, "hjt_shaders_relink"),
                       (bpy.app.handlers.depsgraph_update_post, "hjt_shaders_models_moved"),
-                      (bpy.app.handlers.save_pre, "hjt_shaders_save")):
+                      (bpy.app.handlers.save_pre, "hjt_shaders_save"),
+                      (bpy.app.handlers.blend_import_post, "hjt_shaders_imported")):
         for h in list(lst):
             if getattr(h, "__name__", "") == name:
                 lst.remove(h)
@@ -1096,6 +1166,7 @@ def register():
     bpy.app.handlers.load_post.append(hjt_shaders_relink)
     bpy.app.handlers.depsgraph_update_post.append(hjt_shaders_models_moved)
     bpy.app.handlers.save_pre.append(hjt_shaders_save)
+    bpy.app.handlers.blend_import_post.append(hjt_shaders_imported)
     if not bpy.app.timers.is_registered(_relink_once):
         bpy.app.timers.register(_relink_once, first_interval=0.5)
 

@@ -226,7 +226,8 @@ class _Base:
 def draw_tabs(layout, context):
     if not hasattr(context.window_manager, TAB_PROP):
         return
-    row = layout.row(align=True)
+    many = len(TABS) + len(PAGES) > 3
+    row = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True) if many else layout.row(align=True)
     row.scale_y = 1.3
     row.prop(context.window_manager, TAB_PROP, expand=True)
 

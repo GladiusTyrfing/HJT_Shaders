@@ -6,8 +6,10 @@ from .. import core
 from . import bodies
 from . import body
 from . import edit
+from . import face
 from . import frames
 from . import merge
+from . import offsets
 from . import parts
 from . import remove
 from . import settings
@@ -15,7 +17,7 @@ from . import snap
 
 SID = "rig"
 NAMES = ("{} Rig", "{} Rig Widgets")
-HIDDEN = {"ORG", "MCH", "DEF", merge.HELPERS_COLL, merge.SKELETON_COLL}
+HIDDEN = merge.HIDDEN
 
 
 def show(context, p, col):
@@ -99,31 +101,16 @@ def draw(layout, context, p, col):
             r = sp.row(align=True)
             r.prop(pb, '["IK_FK"]', text="IK - FK", slider=True)
             fk = pb.get("IK_FK", 0.0) >= 0.5
-            for to in ("IK", "FK") if frames.whole(context) else ("IK" if fk else "FK",):
+            both = frames.whole(context) or (fk and snap.follows(rig, lb) > 0.0)
+            for to in ("IK", "FK") if both else ("IK" if fk else "FK",):
                 op = r.operator("hjt_shaders.rig_snap", text="To " + to, icon="SNAP_ON")
                 op.rig = rig.name
                 op.limb = lb.label
                 op.to = to
     settings.draw(layout, rig, LABEL_W)
     shown = _layers(rig)
-    loose = [lc for name in parts.LAYERS for lc in shown if lc.name == name]
-    groups = _layer_rows([lc for lc in shown if lc.name not in parts.LAYERS])
     if shown:
-        box = layout.box()
-        box.label(text="Layers")
-        c = box.column(align=True)
-        for base, items in groups:
-            sp = c.split(factor=LABEL_W, align=True)
-            sp.label(text=base.replace(".", " "))
-            r = sp.row(align=True)
-            for lc, part in items:
-                r.prop(lc, "is_visible", text=part or base.replace(".", " "), toggle=True)
-        for i in range(0, len(loose), PARTS_IN_ROW):
-            sp = c.split(factor=LABEL_W, align=True)
-            sp.label(text="" if i else "Parts")
-            r = sp.row(align=True)
-            for lc in loose[i:i + PARTS_IN_ROW]:
-                r.prop(lc, "is_visible", text=lc.name, toggle=True)
+        _draw_layers(layout, rig, _layer_rows(shown))
     r = layout.row(align=True)
     op = r.operator("hjt_shaders.rig_reset_pose", icon="LOOP_BACK")
     op.rig = rig.name
@@ -131,21 +118,66 @@ def draw(layout, context, p, col):
 
 
 LABEL_W = 0.25
-PARTS_IN_ROW = 3
+LAYER_GROUPS = (("Face", ((face.UPPER, "Upper"), (face.MOUTH, "Mouth"), (face.EYES, "Eyes"))),
+                ("Torso", (("Torso", "Main"), (merge.TORSO_FK, "FK"), ("Torso (Tweak)", "Tweak"))),
+                ("Fingers", (("Fingers", "Main"), ("Fingers (Detail)", "Detail"))),
+                ("Main", (("Root", "Root"), (offsets.LAYER, "Offsets"))))
+LIMB_LAYER = re.compile(r"^(Arm|Leg)( \d+)?\.([LR]) \((.+)\)$")
+LIMB_PARTS = ("IK", "FK", "Tweak")
+PART_NAMES = {parts.WEAPON: "Weapons"}
+
+
+def _layer_button(row, lc, text, starred):
+    r = row.row(align=True)
+    s = r.row(align=True)
+    s.active = lc.is_solo or not starred
+    s.prop(lc, "is_visible", text=text, toggle=True)
+    r.prop(lc, "is_solo", text="", icon="SOLO_ON" if lc.is_solo else "SOLO_OFF")
+
+
+def _draw_layers(layout, rig, groups):
+    starred = rig.data.collections.is_solo_active
+    head, body = layout.panel("hjt_rig_layers", default_closed=False)
+    head.label(text="Layers")
+    if starred:
+        head.operator("hjt_shaders.rig_clear_stars", icon="SOLO_OFF").rig = rig.name
+    if body is None:
+        return
+    c = body.box().column(align=True)
+    for i, blocks in enumerate(groups):
+        if i:
+            c.separator(factor=0.5)
+        across = c.split() if len(blocks) > 1 else c
+        for title, rows in blocks:
+            k = across.column(align=True)
+            if title:
+                k.label(text=title)
+            for items in rows:
+                r = k.split() if len(items) > 1 else k.row(align=True)
+                for lc, text in items:
+                    _layer_button(r, lc, text, starred)
 
 
 def _layer_rows(layers):
-    rows = {}
-    for c in layers:
-        m = re.match(r"^(.*?)\s*\(([^)]*)\)$", c.name)
-        base, part = (m.group(1), m.group(2)) if m else (c.name, "")
-        rows.setdefault(base, []).append((c, part))
-    for items in rows.values():
-        items.sort(key=lambda t: (t[1] != "", PART_ORDER.get(t[1], 9)))
-    return list(rows.items())
-
-
-PART_ORDER = {"IK": 0, "FK": 1, "Tweak": 2, "Detail": 3, "Upper Face": 0, "Mouth": 1, "Eye Target": 2}
+    left = {c.name: c for c in layers}
+    take = lambda names: [(left.pop(n), text) for n, text in names if n in left]
+    out = [[(title, [items])] for title, names in LAYER_GROUPS for items in [take(names)] if items]
+    loose = take([(n, PART_NAMES.get(n, n)) for n in parts.LAYERS])
+    limbs = {}
+    for n in list(left):
+        m = LIMB_LAYER.match(n)
+        if m:
+            kind, number, side, part = m.groups()
+            limbs.setdefault((kind, number or ""), {}).setdefault(side, []).append((left.pop(n), part))
+    rank = lambda item: (LIMB_PARTS.index(item[1]) if item[1] in LIMB_PARTS else len(LIMB_PARTS), item[1])
+    for k in sorted(limbs):
+        both = len(limbs[k]) == 2
+        out.append([("%s%s %s" % (*k, s), [[x] for x in items] if both else [items]) for s in sorted(limbs[k]) for items in [sorted(limbs[k][s], key=rank)]])
+    if left:
+        out.append([("", [[(c, n)] for n, c in left.items()])])
+    if loose:
+        out.append([("Parts", [loose[i:i + 2] for i in range(0, len(loose), 2)])])
+    return out
 
 
 def _col(self):
@@ -171,11 +203,13 @@ class RigOptions:
                                      description="A slider that lets the foot roll over the tip of the toe instead of the ball of the foot")
     pivots: bpy.props.BoolProperty(name="Movable pivots", default=body.OPTIONS["pivots"],
                                    description="An extra control on the torso, hands and feet: put it anywhere, then turn it to rotate them around that point")
+    offsets: bpy.props.BoolProperty(name="Offset controls", default=body.OPTIONS["offsets"],
+                                    description="Smaller controls inside the main torso control (two) and each hand IK control (one). They add to the main control, so you can keep one motion apart from another")
     face: bpy.props.BoolProperty(name="Face controls", default=body.OPTIONS["face"],
                                  description="Controls on the face for mouth, eyelids and brows, and a target the eyes look at. Every other face shape stays a normal shape key on the mesh")
 
     def draw_options(self, layout):
-        for title, keys in (("Body", ("fixes",)), ("Face", ("face",)), ("Arms and legs", ("tweaks", "poles", "stretch", "wrist_pivot", "toe_roll", "pivots"))):
+        for title, keys in (("Body", ("fixes", "offsets")), ("Face", ("face",)), ("Arms and legs", ("tweaks", "poles", "stretch", "wrist_pivot", "toe_roll", "pivots"))):
             box = layout.box()
             box.label(text=title)
             c = box.column()
@@ -257,7 +291,7 @@ class HJT_OT_rig_edit(RigOptions, bpy.types.Operator):
             self.report({"ERROR"}, why)
             return {"CANCELLED"}
         self.rig = rig.name
-        for k, v in edit.current(col, rig).items():
+        for k, v in edit.offered(col, rig).items():
             setattr(self, k, v)
         return context.window_manager.invoke_props_dialog(self, width=320, title="Edit %s" % rig.name, confirm_text="Apply")
 
@@ -349,6 +383,22 @@ class HJT_OT_rig_body_show(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HJT_OT_rig_clear_stars(bpy.types.Operator):
+    bl_idname = "hjt_shaders.rig_clear_stars"
+    bl_label = "Clear stars"
+    bl_description = "Take the star off every layer, so the layers that are switched on show again"
+    bl_options = {"REGISTER", "UNDO"}
+    rig: bpy.props.StringProperty()
+
+    def execute(self, context):
+        rig = snap.rig_named(self.rig)
+        if rig is None:
+            return {"CANCELLED"}
+        for c in rig.data.collections_all:
+            c.is_solo = False
+        return {"FINISHED"}
+
+
 class HJT_OT_rig_enable_rigify(bpy.types.Operator):
     bl_idname = "hjt_shaders.rig_enable_rigify"
     bl_label = "Turn on Rigify"
@@ -364,7 +414,7 @@ class HJT_OT_rig_enable_rigify(bpy.types.Operator):
 
 
 CLASSES = [HJT_OT_rig_body, HJT_OT_rig_edit, HJT_OT_rig_revert, HJT_OT_rig_body_pick, HJT_OT_rig_body_show,
-           HJT_OT_rig_enable_rigify]
+           HJT_OT_rig_clear_stars, HJT_OT_rig_enable_rigify]
 
 
 PAGE = "RIGS"

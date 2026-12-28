@@ -11,6 +11,7 @@ from . import bodies as bodies_mod
 from . import body
 from . import helpers
 from . import merge
+from . import offsets
 from . import snap
 
 MAX_LIST = 40
@@ -120,7 +121,8 @@ def _rig(context, col, arm, rig, picked, add, warn):
     add("")
     add("  Bone collections:")
     for bc in rig.data.collections_all:
-        add("    %-24s bones %3d  visible %s" % (bc.name, len(bc.bones), bc.is_visible))
+        add("    %-24s bones %3d  visible %s%s" % (bc.name, len(bc.bones), bc.is_visible, "  starred" if bc.is_solo else ""))
+    add("  Offset controls: %s" % ("yes" if offsets.present(rig) else "no"))
     add("")
     add("  IK / FK:")
     limbs = snap.limbs(rig)

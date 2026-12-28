@@ -8,9 +8,11 @@ from mathutils import Matrix, Vector
 from .. import core
 from . import bodies as bodies_mod
 from . import face
+from . import follow
 from . import helpers
 from . import merge
 from . import metarig
+from . import offsets
 from . import settings
 from . import snap
 from . import util
@@ -26,11 +28,11 @@ KEY_WAS = "hjt_rig_was"
 KEY_COLL = "hjt_rig_coll"
 KEY_OPTS = "hjt_rig_options"
 KEY_BUILT = "hjt_rig_built"
-BUILD = 7
+BUILD = 9
 WIDGET = "WGT-"
 RING = 48
 OPTIONS = {"fingers": True, "finger_ik": True, "fixes": True, "tweaks": True, "stretch": False, "poles": False, "wrist_pivot": False, "toe_roll": False,
-           "pivots": False, "face": True}
+           "pivots": False, "offsets": True, "face": True}
 
 
 class RigError(Exception):
@@ -496,6 +498,9 @@ def build_one(context, col, arm, body, rd, wc, multi, rigs, parts, names, opts, 
     merge.hold_toes(rig)
     merge.keep_finger_twist(rig)
     tied = merge.tie_tweaks(context, rig) if opts["tweaks"] else set()
+    follow.add(context, rig, tied)
+    if opts["offsets"]:
+        offsets.add(context, rig)
     held = merge.add_bones(context, rig, arm, names, mapped, drivers, tied)
     if rd.HIPS_CARRY:
         merge.hang_on_hips(context, rig, body.tag, mapped)

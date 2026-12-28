@@ -1,7 +1,5 @@
 import os
-import sys
 
-import addon_utils
 import bpy
 
 PKG = __package__
@@ -32,11 +30,8 @@ def do_reload():
         if not bpy.app.timers.is_registered(do_reload):
             bpy.app.timers.register(do_reload, first_interval=1.0)
         return 1.0
-    addon_utils.disable(PKG, default_set=False)
-    for name in [n for n in sys.modules if n == PKG or n.startswith(PKG + ".")]:
-        del sys.modules[name]
-    addon_utils.enable(PKG, default_set=False, persistent=True)
-    print("[HJT_Shaders] reloaded from", ROOT)
+    core.reload_addon(PKG)
+    print("[HJT_Shaders] reloading from", ROOT)
     return None
 
 

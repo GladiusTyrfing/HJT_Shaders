@@ -10,7 +10,7 @@ ITEMS = ((NOW, "This frame", "Switch on the current frame only"),
          (KEYS, "All keys", "Switch the whole animation: every key of that limb is moved to the new controls"),
          (RANGE, "Frame range", "Switch only between two frames; the animation before and after stays as it is"))
 WORTH_HIDING = 12
-BASE = ("root", "torso", "hips", "chest", "torso_pivot")
+BASE = ("root", "torso", "hips", "chest", "torso_pivot") + snap.TORSO_OFFSETS
 ROTATIONS = {"QUATERNION": "rotation_quaternion", "AXIS_ANGLE": "rotation_axis_angle"}
 PROPS = {
     "hjt_rig_frames": bpy.props.EnumProperty(name="Switch on", items=ITEMS, default=NOW, description="Which frames the IK, FK, target and follow buttons change"),
@@ -183,7 +183,7 @@ def _split(fc, frame):
     fc.update()
 
 
-def _key_same(rig, pb, frame):
+def key_same(rig, pb, frame):
     curves = {(fc.data_path, fc.array_index): fc for fc in snap.curves(rig) or ()}
     for attr in ("location", ROTATIONS.get(pb.rotation_mode, "rotation_euler"), "scale"):
         for i in range(len(getattr(pb, attr))):
@@ -198,7 +198,7 @@ def _hold_outside(context, rig, names, limits):
     for f in (limits[0] - 1, limits[1] + 1):
         _go(context, f)
         for n in names:
-            _key_same(rig, rig.pose.bones[n], f)
+            key_same(rig, rig.pose.bones[n], f)
             if f < limits[0]:
                 for _, k in snap.keys_at(rig, n, f):
                     k.interpolation = "CONSTANT"
@@ -220,7 +220,7 @@ def _smooth(pb, last):
     return e
 
 
-def _spread(context, rig, sources, pb, key, to, read, write, may_move):
+def _spread(context, rig, sources, pb, key, to, read, write, may_move, also=()):
     limits = _limits(context)
     found = _keyed(rig, set(sources) | {pb.name}, limits)
     if not found:
@@ -243,6 +243,8 @@ def _spread(context, rig, sources, pb, key, to, read, write, may_move):
                 _hold_outside(context, rig, [n for n in may_move if n in P], limits)
             if key is not None:
                 _set_prop(rig, pb, key, to, limits)
+            for k, v in also:
+                _set_prop(rig, pb, k, v, limits)
             last = {}
             for i, (f, state) in enumerate(zip(frames, kept)):
                 _go(context, f)
@@ -272,15 +274,17 @@ def _limb_sources(rig, lb):
 
 def limb(context, rig, lb, to):
     pb = rig.pose.bones[lb.props_bone]
+    live = snap.can_follow(rig, lb)
 
     def write(poses):
         if to == "IK":
-            return snap.snap_ik_to_fk(context, rig, lb, poses)
+            return snap.snap_ik_to_fk(context, rig, lb, poses) + snap.rest_fk(context, rig, lb)
         return snap.snap_fk_to_ik(context, rig, lb, poses)
 
-    ik = lb.resets + [lb.ik, lb.pole, lb.ik_base] + [c for c, _ in lb.extra_ik]
+    ik = lb.resets + [lb.ik, lb.pole, lb.ik_base] + [c for c, _ in lb.extra_ik] + (lb.fk if live else [])
     return _spread(context, rig, _limb_sources(rig, lb), pb, "IK_FK", 0.0 if to == "IK" else 1.0,
-                   lambda: snap.org_poses(rig, lb), write, ik if to == "IK" else lb.fk)
+                   lambda: snap.org_poses(rig, lb) if to == "IK" else snap.fk_goal(rig, lb), write, ik if to == "IK" else lb.fk,
+                   ((snap.FOLLOW, 1.0 if to == "IK" else 0.0),) if live else ())
 
 
 def _used(rig, name):
@@ -308,20 +312,33 @@ def let_go(context, rig, names, toe_roll=False):
     body, out = "torso_pivot", "MCH-torso_pivot"
     kept = [n for n in ("neck", "head", "face_eyes") if n in P]
     if body in names and _used(rig, body) and out in P:
+        top = P[body].parent.name
 
         def write_torso(state):
             m, held = state
             snap._clear(P[body], False)
             context.view_layer.update()
-            P["torso"].matrix = m @ B[out].matrix_local.inverted() @ B["torso"].matrix_local
+            P[top].matrix = m @ B[out].matrix_local.inverted() @ B[top].matrix_local
             context.view_layer.update()
             for n, x in zip(kept, held):
                 P[n].matrix = x
                 context.view_layer.update()
-            return [body, "torso"] + kept
+            return [body, top] + kept
 
-        _all_at_once(context, rig, ["torso", body] + kept, P["torso"], None, None,
+        _all_at_once(context, rig, ["torso", top, body] + kept, P["torso"], None, None,
                      lambda: (P[out].matrix.copy(), [P[n].matrix.copy() for n in kept]), write_torso, [])
+    chain = [n for n in snap.TORSO_OFFSETS if n in P and n in names]
+    if any(_used(rig, n) for n in chain):
+
+        def write_offsets(m):
+            for n in chain:
+                snap._clear(P[n])
+            context.view_layer.update()
+            P["torso"].matrix = m
+            context.view_layer.update()
+            return ["torso"] + chain
+
+        _all_at_once(context, rig, ["torso"] + chain, P["torso"], None, None, lambda: P[chain[-1]].matrix.copy(), write_offsets, [])
     for lb in snap.limbs(rig):
         pr = P[lb.props_bone]
         if pr["IK_FK"] >= 1.0 and not keyed(rig, pr, "IK_FK"):
@@ -342,7 +359,7 @@ def pole(context, rig, lb, on):
         return [lb.pole if on else lb.ik_base]
 
     return _spread(context, rig, _limb_sources(rig, lb), pb, "pole_vector", on,
-                   lambda: snap.org_poses(rig, lb), write, [lb.pole, lb.ik_base])
+                   lambda: snap.bend_poses(rig, lb), write, [lb.pole, lb.ik_base])
 
 
 def parent(context, rig, pb, key, to, ctrl):

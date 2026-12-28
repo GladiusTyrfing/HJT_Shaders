@@ -1,11 +1,21 @@
 {
   "entries": [
     {
-      "id": "2026-12-26",
-      "title": "HJT Shaders update",
-      "date": "2026-12-26",
+      "id": "2026-12-28",
+      "title": "HJT Shaders 2.0.1",
+      "date": "2026-12-28",
       "fixed": [
-        "Transparent background: Blender's own Film > Transparent button now works with the Genshin shader."
+        "Transparent background: Blender's own Film > Transparent button now works with the Genshin shader.",
+        "Updates: the sidebar closes for a moment while an update installs, so moving the mouse over it can no longer crash Blender.",
+        "Set up Model: a path pasted with quotes around it now works.",
+        "Appending: a model appended from another file now stays together in its own collection.",
+        "Rigs: To IK no longer changes the foot's size when the whole rig is scaled."
+      ],
+      "new": [
+        "Offsets: rigs have two smaller controls inside the torso control and one inside each hand IK control. Older rigs get them with Edit.",
+        "FK: FK controls sit on the IK pose, so you can pose them before you switch. Hands, forearms, feet and shins can also be moved.",
+        "Rig Layers: a star next to each layer shows only the starred ones. Left and right arms and legs now sit side by side.",
+        "Face rig: controls move further before full strength, so they are easier to set. Control Travel in Rig Settings tunes it; older rigs: Edit."
       ]
     },
     {

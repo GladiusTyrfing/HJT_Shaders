@@ -9,12 +9,16 @@ PARENT_TEXT = "Switch parent of "
 SIDES = (("L", "Hand L"), ("R", "Hand R"), ("2L", "Hand 2 L"), ("2R", "Hand 2 R"))
 FINGERS = (("thumb", "Thumb"), ("f_index", "Index"), ("f_middle", "Middle"), ("f_ring", "Ring"), ("f_pinky", "Pinky"))
 NAMES = {"None": "World"}
+HAND_W = 0.18
+SWITCH_W = 0.11
 TEXT = {
     "neck_follow": "1: the neck turns with the chest. 0: it stays straight on the body when the chest turns",
     "head_follow": "1: the head turns with the chest and neck. 0: it stays level with the body when they turn",
+    "FK_follows_IK": "1: the FK controls sit on the IK pose, and moving one adds to it, so you can pose FK before you switch. 0: FK keeps its own pose",
     "FK_limb_follow": "FK only. 0: the limb turns with the body. 1: it keeps its angle when the body turns",
     "IK_Stretch": "IK only. How much the limb may get longer when its control is pulled too far",
     "Toe_Roll": "0: rolling the foot forward turns on the ball of the foot. 1: it turns on the tip of the toe",
+    "control_travel": "How far the face controls move for their full effect. Higher: slower and more exact. Lower: quicker. The expression stays the same",
     "eye_follow": "1: the eyes look at the eye target. 0: only the eye bones' own animation moves them",
     "FK_IK": "1: the finger reaches for the control at its tip. 0: only the finger's own controls move it",
 }
@@ -65,24 +69,6 @@ def fingers(rig, side):
     return out
 
 
-def _values(pb):
-    return [pb.location.copy(), pb.rotation_quaternion.copy(), pb.rotation_euler.copy(), tuple(pb.rotation_axis_angle), pb.scale.copy()]
-
-
-def _put(pb, v):
-    pb.location, pb.rotation_quaternion, pb.rotation_euler, pb.rotation_axis_angle, pb.scale = v
-
-
-def _put_at(rig, pb, v, frame):
-    _put(pb, v)
-    head = 'pose.bones["%s"].' % bpy.utils.escape_identifier(pb.name)
-    for fc in snap.curves(rig) or ():
-        if fc.data_path.startswith(head):
-            attr = fc.data_path[len(head):]
-            if attr in {"location", "rotation_quaternion", "rotation_euler", "rotation_axis_angle", "scale"}:
-                getattr(pb, attr)[fc.array_index] = fc.evaluate(frame)
-
-
 def auto_key(context):
     return context.scene.tool_settings.use_keyframe_insert_auto
 
@@ -99,21 +85,21 @@ def switch_parent(context, rig, pb, key, to):
     if ctrl is None:
         pb[key] = to
         return
-    before, keep = _values(ctrl), ctrl.matrix.copy()
+    before, keep = snap.values(ctrl), ctrl.matrix.copy()
     pb[key] = to
     rig.update_tag()
     context.view_layer.update()
     ctrl.matrix = keep
     if all(ctrl.lock_rotation):
-        _put(ctrl, [ctrl.location.copy()] + before[1:])
+        snap.put(ctrl, [ctrl.location.copy()] + before[1:])
     if auto_key(context):
         frame = context.scene.frame_current
-        after = _values(ctrl)
-        _put_at(rig, ctrl, before, frame - 1)
+        after = snap.values(ctrl)
+        snap.put_at(rig, ctrl, before, frame - 1)
         snap.key_bone(ctrl, frame - 1)
         for _, k in snap.keys_at(rig, ctrl.name, frame - 1):
             k.interpolation = "CONSTANT"
-        _put(ctrl, after)
+        snap.put(ctrl, after)
         snap.key_bone(ctrl, frame)
         snap.key_switch(rig, pb, key, was, to, frame)
     rig.update_tag()
@@ -137,11 +123,11 @@ def put_finger(context, rig, f, side, pb, on, state):
     poses, tip = state
     if on:
         if tip is not None:
-            v = _values(pb)
+            v = snap.values(pb)
             m = pb.matrix.copy()
             m.translation = tip
             pb.matrix = m
-            _put(pb, [pb.location.copy()] + v[1:])
+            snap.put(pb, [pb.location.copy()] + v[1:])
         return [pb.name]
     for n, pose in poses.items():
         P[n].matrix = pose @ B["ORG-" + n].matrix_local.inverted() @ B[n].matrix_local
@@ -275,8 +261,8 @@ def draw(layout, rig, width):
     if body is None:
         return
 
-    def line(c, label):
-        sp = c.split(factor=width, align=True)
+    def line(c, label, first=width):
+        sp = c.split(factor=first, align=True)
         sp.label(text=label)
         return sp.row(align=True)
 
@@ -291,20 +277,24 @@ def draw(layout, rig, width):
             line(c, "Head").prop(torso, '["head_follow"]', text="Follow", slider=True)
         if "torso_parent" in torso.keys():
             _follow(line(c, "Torso"), rig, torso, "torso_parent")
-    eyes = P.get("face_eyes")
-    if eyes is not None:
+    eyes, travel = P.get("face_eyes"), P.get("MCH-face_travel")
+    if eyes is not None or travel is not None:
         box = body.box()
         box.label(text="Face")
-        r = line(box.column(align=True), "Eyes")
-        r.prop(eyes, '["eye_follow"]', text="Look At Target", slider=True)
-        _follow(r, rig, eyes, "eyes_parent")
+        c = box.column(align=True)
+        if travel is not None and "control_travel" in travel.keys():
+            line(c, "Controls").prop(travel, '["control_travel"]', text="Control Travel", slider=True)
+        if eyes is not None:
+            r = line(c, "Eyes")
+            r.prop(eyes, '["eye_follow"]', text="Look At", slider=True)
+            _follow(r, rig, eyes, "eyes_parent")
     limbs = snap.limbs(rig)
     if limbs:
         box = body.box()
         box.label(text="IK controls")
         c = box.column(align=True)
         r = line(c, "")
-        for t in ("Hand / foot follows", "Elbow / knee", "Target follows"):
+        for t in ("Follows", "Elbow / knee", "Target follows"):
             r.label(text=t)
         for lb in limbs:
             pb = P[lb.props_bone]
@@ -319,33 +309,66 @@ def draw(layout, rig, width):
                     s = r.row(align=True)
                     s.enabled = on
                     _follow(s, rig, pb, "pole_parent")
-        box = body.box()
-        box.label(text="Limbs")
-        c = box.column(align=True)
+        fk = [(k, name) for k, name in ((snap.FOLLOW, "Follows IK"), ("FK_limb_follow", "Limb Follow"))
+              if any(k in P[lb.props_bone].keys() for lb in limbs)]
+        if fk:
+            box = body.box()
+            box.label(text="FK controls")
+            c = box.column(align=True)
+            r = line(c, "")
+            for _, name in fk:
+                r.label(text=name)
+            for lb in limbs:
+                pb = P[lb.props_bone]
+                r = line(c, lb.label)
+                for k, _ in fk:
+                    if k in pb.keys():
+                        r.prop(pb, '["%s"]' % k, text="", slider=True)
+                    else:
+                        r.label(text="")
+        more = []
         for lb in limbs:
             pb = P[lb.props_bone]
-            r = line(c, lb.label)
-            if "FK_limb_follow" in pb.keys():
-                r.prop(pb, '["FK_limb_follow"]', text="FK Limb Follow", slider=True)
-            if "IK_Stretch" in pb.keys() and snap.can_stretch(rig, lb):
-                r.prop(pb, '["IK_Stretch"]', text="Stretch", slider=True)
-            heel = next((P[n] for n in lb.resets if n in P and "Toe_Roll" in P[n].keys()), None)
-            if heel is not None:
-                r.prop(heel, '["Toe_Roll"]', text="Toe Roll", slider=True)
+            found = [(pb, "IK_Stretch", "Stretch")] if "IK_Stretch" in pb.keys() and snap.can_stretch(rig, lb) else []
+            found += [(P[n], "Toe_Roll", "Toe Roll") for n in lb.resets if n in P and "Toe_Roll" in P[n].keys()][:1]
+            if found:
+                more.append((lb.label, found))
+        if more:
+            box = body.box()
+            box.label(text="Limbs")
+            c = box.column(align=True)
+            for label, found in more:
+                r = line(c, label)
+                for pb, k, name in found:
+                    r.prop(pb, '["%s"]' % k, text=name, slider=True)
     hands = [(s, label, fingers(rig, s)) for s, label in SIDES]
     if any(found for _, _, found in hands):
         box = body.box()
         box.label(text="Finger IK")
         c = box.column(align=True)
+        names = [n for _, n in FINGERS if any(n == name for _, _, found in hands for name, _, _ in found)]
+
+        def hand(label):
+            sp = line(c, label, HAND_W).split(factor=SWITCH_W, align=True)
+            return sp.row(align=True), sp.row(align=True)
+
+        switch, r = hand("")
+        switch.label(text="")
+        for n in names:
+            r.label(text=n)
         for s, label, found in hands:
             if not found:
                 continue
-            r = line(c, label)
+            switch, r = hand(label)
             on = all(pb["FK_IK"] > 0.5 for _, _, pb in found)
-            op = r.operator("hjt_shaders.rig_finger_ik", text="On" if on else "Off", depress=on)
+            op = switch.operator("hjt_shaders.rig_finger_ik", text="On" if on else "Off", depress=on)
             op.rig, op.side = rig.name, s
-            for name, _, pb in found:
-                r.prop(pb, '["FK_IK"]', text=name, slider=True)
+            mine = {name: pb for name, _, pb in found}
+            for n in names:
+                if n in mine:
+                    r.prop(mine[n], '["FK_IK"]', text="", slider=True)
+                else:
+                    r.label(text="")
 
 
 CLASSES = [HJT_OT_rig_parent, HJT_OT_rig_pole, HJT_OT_rig_finger_ik]

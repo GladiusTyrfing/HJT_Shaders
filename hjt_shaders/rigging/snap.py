@@ -9,10 +9,15 @@ CONTROL_SKIP = "HJT-"
 HEEL = "foot_heel_ik"
 MOST_ROLL = math.radians(80.0)
 STRETCH = "HJT Rig Stretch"
+FOLLOW = "FK_follows_IK"
+TORSO_OFFSETS = ("torso_offset_1", "torso_offset_2")
+MOVED = "moved"
+MOST_OFF = 0.001
+VALUES = ("location", "rotation_quaternion", "rotation_euler", "rotation_axis_angle", "scale")
 
 KINDS = (
-    ("Arm", ("upper_arm", "forearm", "hand"), "hand", "upper_arm", ("hand_ik_wrist", "hand_ik_pivot"), ()),
-    ("Arm 2", ("upper_arm2", "forearm2", "hand2"), "hand2", "upper_arm2", ("hand2_ik_wrist", "hand2_ik_pivot"), ()),
+    ("Arm", ("upper_arm", "forearm", "hand"), "hand", "upper_arm", ("hand_ik_offset", "hand_ik_wrist", "hand_ik_pivot"), ()),
+    ("Arm 2", ("upper_arm2", "forearm2", "hand2"), "hand2", "upper_arm2", ("hand2_ik_offset", "hand2_ik_wrist", "hand2_ik_pivot"), ()),
     ("Leg", ("thigh", "shin", "foot", "toe"), "foot", "thigh", ("foot_heel_ik", "foot_spin_ik", "foot_ik_pivot"), ("toe",)),
 )
 
@@ -73,12 +78,73 @@ def _onto(rig, ctrl, org, org_pose):
     P[ctrl].matrix = org_pose @ B[org].matrix_local.inverted() @ B[ctrl].matrix_local
 
 
+def values(pb):
+    return [pb.location.copy(), pb.rotation_quaternion.copy(), pb.rotation_euler.copy(), tuple(pb.rotation_axis_angle), pb.scale.copy()]
+
+
+def put(pb, v):
+    pb.location, pb.rotation_quaternion, pb.rotation_euler, pb.rotation_axis_angle, pb.scale = v
+
+
+def put_at(rig, pb, v, frame):
+    put(pb, v)
+    head = 'pose.bones["%s"].' % bpy.utils.escape_identifier(pb.name)
+    for fc in curves(rig) or ():
+        if fc.data_path.startswith(head):
+            attr = fc.data_path[len(head):]
+            if attr in VALUES:
+                getattr(pb, attr)[fc.array_index] = fc.evaluate(frame)
+
+
+def follows(rig, lb):
+    return float(rig.pose.bones[lb.props_bone].get(FOLLOW, 0.0))
+
+
+def can_follow(rig, lb):
+    return FOLLOW in rig.pose.bones[lb.props_bone].keys()
+
+
 def org_poses(rig, lb):
-    return {n: rig.pose.bones[n].matrix.copy() for n in lb.org}
+    P = rig.pose.bones
+    out = {n: P[n].matrix.copy() for n in lb.org}
+    out[MOVED] = P[lb.props_bone]["IK_FK"] > 0.0 and any(not P[n].bone.use_connect and P[n].location.length > 1e-4 for n in lb.fk[1:3])
+    return out
+
+
+def _from(rig, names, lb):
+    P, B = rig.pose.bones, rig.data.bones
+    return {org: P[n].matrix @ B[n].matrix_local.inverted() @ B[org].matrix_local for n, org in zip(names, lb.org)}
+
+
+def fk_goal(rig, lb):
+    if rig.pose.bones[lb.props_bone]["IK_FK"] < 1.0 and follows(rig, lb) < 0.999:
+        return org_poses(rig, lb)
+    return _from(rig, lb.fk, lb)
+
+
+def bend_poses(rig, lb):
+    if follows(rig, lb) <= 0.0:
+        return org_poses(rig, lb)
+    return {**org_poses(rig, lb), **_from(rig, (lb.ik_base, lb.ik_mid, "MCH-" + lb.pole), lb), MOVED: False}
+
+
+def rest_fk(context, rig, lb):
+    if not can_follow(rig, lb):
+        return []
+    for n in lb.fk:
+        _clear(rig.pose.bones[n])
+    rig.pose.bones[lb.props_bone][FOLLOW] = 1.0
+    rig.update_tag()
+    context.view_layer.update()
+    return list(lb.fk)
 
 
 def snap_fk_to_ik(context, rig, lb, poses=None):
-    poses = poses or org_poses(rig, lb)
+    poses = poses or fk_goal(rig, lb)
+    if can_follow(rig, lb):
+        rig.pose.bones[lb.props_bone][FOLLOW] = 0.0
+        rig.update_tag()
+        context.view_layer.update()
     for ctrl, org in zip(lb.fk, lb.org):
         _onto(rig, ctrl, org, poses[org])
         context.view_layer.update()
@@ -136,6 +202,50 @@ def key_switch(rig, pb, key, was, now, frame):
         pb.keyframe_insert('["%s"]' % key, frame=f, group=pb.name)
         for _, k in keys_at(rig, pb.name, f, '["%s"]' % key):
             k.interpolation = "CONSTANT"
+
+
+def _next_switch(rig, pb, frame):
+    path = 'pose.bones["%s"]["IK_FK"]' % bpy.utils.escape_identifier(pb.name)
+    fc = next((c for c in curves(rig) or () if c.data_path == path), None)
+    return min((k.co.x for k in fc.keyframe_points if k.co.x > frame + 0.01), default=None) if fc is not None else None
+
+
+def _hold(rig, name, frame):
+    for _, k in keys_at(rig, name, frame):
+        k.interpolation = "CONSTANT"
+
+
+def key_follow(context, rig, lb, before, was):
+    from . import frames
+    frame = context.scene.frame_current
+    P = rig.pose.bones
+    pr = P[lb.props_bone]
+    now = float(pr[FOLLOW])
+    if now == was:
+        return
+    path = 'pose.bones["%s"]["%s"]' % (bpy.utils.escape_identifier(pr.name), FOLLOW)
+    fc = next((c for c in curves(rig) or () if c.data_path == path), None)
+    end = _next_switch(rig, pr, frame)
+    after = fc.evaluate(end) if fc is not None and end is not None else was
+    for n in lb.fk:
+        pb = P[n]
+        new = values(pb)
+        for f in (frame - 1, end):
+            if f is not None:
+                put_at(rig, pb, before[n], f)
+                frames.key_same(rig, pb, f)
+        _hold(rig, n, frame - 1)
+        put(pb, new)
+        key_bone(pb, frame)
+        if end is not None:
+            _hold(rig, n, frame)
+    key_switch(rig, pr, FOLLOW, was, now, frame)
+    if end is not None:
+        pr[FOLLOW] = after
+        pr.keyframe_insert('["%s"]' % FOLLOW, frame=end, group=pr.name)
+        for _, k in keys_at(rig, pr.name, end, '["%s"]' % FOLLOW):
+            k.interpolation = "CONSTANT"
+        pr[FOLLOW] = now
 
 
 def insert_keys(context, rig, lb, moved, held, was, key="IK_FK"):
@@ -208,9 +318,9 @@ def _roll_foot(context, rig, lb, org, pose):
     lean = (heading.inverted() @ turn).normalized()
     if min(lean.angle, 2.0 * math.pi - lean.angle) > MOST_ROLL:
         return False
+    at = pose @ B[org].matrix_local.inverted() @ B[lb.ik].matrix_local
     flat = heading.to_matrix().to_4x4() @ B[lb.ik].matrix_local
-    flat.translation = (pose @ B[org].matrix_local.inverted() @ B[lb.ik].matrix_local).translation
-    P[lb.ik].matrix = flat
+    P[lb.ik].matrix = Matrix.LocRotScale(at.translation, flat.to_quaternion(), at.to_scale())
     rest = B[heel.name].matrix_local.to_quaternion()
     basis = rest.inverted() @ lean @ rest
     off = 1.0
@@ -232,9 +342,29 @@ def _roll_foot(context, rig, lb, org, pose):
     return (want.translation - end.matrix.translation).length < 1e-4
 
 
+def _in_plane(rig, lb, poses):
+    a, b, c = (poses[n].translation for n in lb.org[:3])
+    along = (c - a).normalized()
+    if not poses.get(MOVED) or _side(b, a, along).length < 1e-4 * (c - a).length:
+        return poses
+    up = poses[lb.org[0]]
+    y = (b - a).normalized()
+    x = y.cross(along).normalized()
+    if x.dot(up.to_3x3().col[0]) < 0.0:
+        x = -x
+    m = Matrix((x, y, x.cross(y))).transposed().to_4x4()
+    m.translation = a
+    return {**poses, lb.org[0]: m}
+
+
+def off_by(rig, lb, poses):
+    P = rig.pose.bones
+    return max((P[n].matrix.translation - poses[n].translation).length for n in lb.org[1:3])
+
+
 def snap_ik_to_fk(context, rig, lb, poses=None):
     P = rig.pose.bones
-    poses = poses or org_poses(rig, lb)
+    poses = _in_plane(rig, lb, poses or org_poses(rig, lb))
     _clear_resets(context, rig, lb)
     end_org = lb.org[len(lb.org) - 1 - len(lb.extra_ik)]
     if not _roll_foot(context, rig, lb, end_org, poses[end_org]):
@@ -319,11 +449,11 @@ def set_pole(context, rig, lb, on, key):
     was = bool(pr["pole_vector"])
     if was == on:
         return
-    poses = org_poses(rig, lb)
+    poses = bend_poses(rig, lb)
     pr["pole_vector"] = on
     rig.update_tag()
     context.view_layer.update()
-    if pr["IK_FK"] < 0.5 and abs(_bend_error(rig, lb, poses)) > 1e-4:
+    if (pr["IK_FK"] < 0.5 or follows(rig, lb) > 0.0) and abs(_bend_error(rig, lb, poses)) > 1e-4:
         match_bend(context, rig, lb, poses)
     if key:
         both = [n for n in (lb.pole, lb.ik_base) if n in rig.pose.bones]
@@ -349,6 +479,7 @@ class HJT_OT_rig_snap(bpy.types.Operator):
     bl_idname = "hjt_shaders.rig_snap"
     bl_label = "Snap"
     bl_description = ("Line up the other control set (IK or FK) with the current pose, then switch to it. "
+                      "FK controls you moved ahead of the switch keep the pose you gave them. "
                       "With Auto Keying on, the switch is keyed on this frame and the frames before it stay as they are")
     bl_options = {"REGISTER", "UNDO"}
     rig: bpy.props.StringProperty()
@@ -369,19 +500,31 @@ class HJT_OT_rig_snap(bpy.types.Operator):
                 return {"FINISHED"}
             self.report({"INFO"}, "No keys on %s there; switched on this frame" % lb.label)
         props = rig.pose.bones[lb.props_bone]
-        was = props["IK_FK"]
+        was, was_follow = props["IK_FK"], follows(rig, lb)
+        live = can_follow(rig, lb)
+        before = {n: values(rig.pose.bones[n]) for n in lb.fk}
+        poses = None
         if self.to == "IK":
-            held = lb.fk
-            moved = snap_ik_to_fk(context, rig, lb)
+            poses = org_poses(rig, lb)
+            held = [] if live else lb.fk
+            moved = snap_ik_to_fk(context, rig, lb, poses)
             props["IK_FK"] = 0.0
+            rest_fk(context, rig, lb)
         else:
             held = moved_by_ik(rig, lb)
             moved = snap_fk_to_ik(context, rig, lb)
             props["IK_FK"] = 1.0
         if context.scene.tool_settings.use_keyframe_insert_auto:
+            if live and was_follow != follows(rig, lb):
+                moved = [n for n in moved if n not in lb.fk]
+                key_follow(context, rig, lb, before, was_follow)
             insert_keys(context, rig, lb, moved, held, was)
         rig.update_tag()
         context.view_layer.update()
+        if poses and poses[MOVED]:
+            off = off_by(rig, lb, poses)
+            if off > MOST_OFF:
+                self.report({"INFO"}, "%s: its FK parts were moved apart, so IK is as close as it can get (%.0f mm off)" % (lb.label, off * 1000))
         return {"FINISHED"}
 
 

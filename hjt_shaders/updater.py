@@ -279,16 +279,10 @@ def _apply(stage, changed, removed):
 
 
 def _reload():
-    import addon_utils
-    import sys
     from . import core
     if core.file_window_open():
         return 1.0
-    pkg = __package__
-    addon_utils.disable(pkg, default_set=False)
-    for name in [n for n in sys.modules if n == pkg or n.startswith(pkg + ".")]:
-        del sys.modules[name]
-    addon_utils.enable(pkg, default_set=False, persistent=True)
+    core.reload_addon(__package__)
     return None
 
 

@@ -1,6 +1,7 @@
 import json
 
 import bpy
+from bpy_extras import anim_utils
 
 from .. import core
 from . import bodies as bodies_mod
@@ -8,13 +9,15 @@ from . import body
 from . import face
 from . import frames
 from . import merge
+from . import offsets
 from . import parts
 from . import settings
 from . import snap
 from . import util
 
 LIVE = ("stretch", "poles")
-PIVOTS = {"pivots": ("torso_pivot", "hand_ik_pivot", "hand2_ik_pivot", "foot_ik_pivot"), "wrist_pivot": ("hand_ik_wrist", "hand2_ik_wrist")}
+PIVOTS = {"pivots": ("torso_pivot", "hand_ik_pivot", "hand2_ik_pivot", "foot_ik_pivot"), "wrist_pivot": ("hand_ik_wrist", "hand2_ik_wrist"),
+          "offsets": snap.TORSO_OFFSETS + ("hand_ik_offset", "hand2_ik_offset")}
 KEY_BUILT = body.KEY_BUILT
 OBJECT_ATTRS = ("rotation_mode", "location", "rotation_euler", "rotation_quaternion", "rotation_axis_angle", "scale", "delta_location",
                 "delta_rotation_euler", "delta_rotation_quaternion", "delta_scale", "lock_location", "lock_rotation", "lock_scale",
@@ -22,6 +25,7 @@ OBJECT_ATTRS = ("rotation_mode", "location", "rotation_euler", "rotation_quatern
 DATA_ATTRS = ("display_type", "show_names", "show_axes", "show_bone_custom_shapes", "show_bone_colors", "pose_position",
               "relation_line_position", "axes_position")
 LIMB_SCALE_BUILD = 4
+LOOSE_FK_BUILD = 8
 BONE_ATTRS = ("rotation_mode", "location", "rotation_quaternion", "rotation_euler", "rotation_axis_angle", "scale", "lock_location", "lock_rotation",
               "lock_rotation_w", "lock_rotations_4d", "lock_scale", "custom_shape_scale_xyz", "custom_shape_translation",
               "custom_shape_rotation_euler", "ik_stretch")
@@ -35,8 +39,16 @@ def current(col, rig):
     limbs = snap.limbs(rig)
     opts["tweaks"] = bool(merge.tweak_parts(rig))
     opts["face"] = face.present(rig)
+    opts["offsets"] = offsets.present(rig)
     opts["stretch"] = any(snap.can_stretch(rig, lb) for lb in limbs)
     opts["poles"] = any(rig.pose.bones[lb.props_bone].get("pole_vector") for lb in limbs)
+    return opts
+
+
+def offered(col, rig):
+    opts = current(col, rig)
+    if (_built(rig) or {}).get("build", 1) < LOOSE_FK_BUILD:
+        opts["offsets"] = True
     return opts
 
 
@@ -120,7 +132,7 @@ def _layers(old, new, built):
     for c in old.data.collections_all:
         if c.name in there:
             there[c.name].is_visible = c.is_visible
-            there[c.name].is_solo = c.is_solo
+            there[c.name].is_solo = c.is_solo and c.name not in merge.HIDDEN
         elif known is not None and c.name not in known:
             n = new.data.collections.new(c.name)
             for b in c.bones:
@@ -134,10 +146,118 @@ def _turned(a, b):
     return c.to_4x4() if c.to_quaternion().angle > 1e-3 else None
 
 
+def _actions(rig):
+    def walk(strips):
+        for s in strips:
+            if s.action is not None:
+                yield s.action, s.action_slot
+            yield from walk(s.strips)
+
+    ad = rig.animation_data
+    if ad is None:
+        return
+    if ad.action is not None:
+        yield ad.action, ad.action_slot
+    for t in ad.nla_tracks:
+        yield from walk(t.strips)
+
+
+def _curves(rig, names):
+    heads = tuple('pose.bones["%s"]' % bpy.utils.escape_identifier(n) for n in names)
+    for action, slot in _actions(rig):
+        bag = anim_utils.action_get_channelbag_for_slot(action, slot) if slot is not None else None
+        for fc in bag.fcurves if bag is not None else ():
+            if fc.data_path.startswith(heads):
+                yield fc
+
+
+def _face_pose(rig, by):
+    for (n, prop, i), k in by.items():
+        spot = getattr(rig.pose.bones[n], prop)
+        spot[i] = face.remap(spot[i], k)
+
+
+def _plays(ob):
+    def walk(strips):
+        for s in strips:
+            if s.action is not None:
+                yield s
+            yield from walk(s.strips)
+
+    ad = ob.animation_data
+    if ad is None:
+        return
+    if ad.action is not None:
+        yield ad
+    for t in ad.nla_tracks:
+        yield from walk(t.strips)
+
+
+def _own_action(holder, fresh):
+    old, slot = holder.action, holder.action_slot
+    span = [(k, getattr(holder, k)) for k in ("action_frame_start", "action_frame_end", "frame_start", "frame_end") if hasattr(holder, k)]
+    if old not in fresh:
+        fresh[old] = old.copy()
+    holder.action = fresh[old]
+    holder.action_slot = next(s for s in fresh[old].slots if s.handle == slot.handle)
+    for k, v in span:
+        setattr(holder, k, v)
+
+
+def _face_keys(rig, old, name, by):
+    paths = {('pose.bones["%s"].%s' % (bpy.utils.escape_identifier(n), prop), i): k for (n, prop, i), k in by.items()}
+
+    def curves(action, slot):
+        bag = anim_utils.action_get_channelbag_for_slot(action, slot)
+        return [fc for fc in (bag.fcurves if bag is not None else ()) if (fc.data_path, fc.array_index) in paths]
+
+    pair = lambda h: (h.action, h.action_slot.handle)
+    busy = {pair(h) for o in bpy.data.objects if o not in (rig, old) for h in _plays(o) if h.action_slot is not None}
+    fresh, todo = {}, {}
+    for h in list(_plays(rig)):
+        if h.action_slot is None or not curves(h.action, h.action_slot):
+            continue
+        if pair(h) in busy or not h.action.is_editable:
+            _own_action(h, fresh)
+        todo[pair(h)] = h.action, h.action_slot
+    for action in bpy.data.actions:
+        for slot in action.slots if action.is_editable else ():
+            if slot.identifier == "OB" + name and (action, slot.handle) not in busy and action not in fresh.values():
+                todo.setdefault((action, slot.handle), (action, slot))
+    for action, slot in todo.values():
+        for fc in curves(action, slot):
+            k = paths[fc.data_path, fc.array_index]
+            for p in fc.keyframe_points:
+                p.co.y, p.handle_left.y, p.handle_right.y = (face.remap(v, k) for v in (p.co.y, p.handle_left.y, p.handle_right.y))
+            fc.update()
+
+
+def _still(rig, names):
+    for fc in _curves(rig, names):
+        if fc.data_path.endswith(".location"):
+            for k in fc.keyframe_points:
+                k.co.y = k.handle_left.y = k.handle_right.y = 0.0
+            fc.update()
+
+
+def _fresh_fk(old, new):
+    P = old.pose.bones
+    for lb in snap.limbs(new):
+        pr = P.get(lb.props_bone)
+        names = [n for n in lb.fk if n in P]
+        used = pr is None or pr.get("IK_FK", 0.0) > 0.0 or any(True for _ in _curves(old, names))
+        used = used or any(fc.data_path.endswith('["IK_FK"]') for fc in _curves(old, [lb.props_bone]))
+        used = used or any(abs(P[n].matrix_basis[i][j] - (i == j)) > 1e-5 for n in names for i in range(3) for j in range(4))
+        new.pose.bones[lb.props_bone][snap.FOLLOW] = 0.0 if used else 1.0
+
+
 def _pose_state(old, new, game):
     built = _built(old)
-    older = (built or {}).get("build", 1) < LIMB_SCALE_BUILD
+    was = (built or {}).get("build", 1)
+    older = was < LIMB_SCALE_BUILD
     free = {lb.props_bone: tuple(new.pose.bones[lb.props_bone].lock_scale) for lb in snap.limbs(new)} if older else {}
+    loose = [n for lb in snap.limbs(new) for n in lb.fk[:3] if n in old.pose.bones] if was < LOOSE_FK_BUILD else []
+    stuck = [n for n in loose if old.data.bones[n].use_connect]
     for a in old.pose.bones:
         b = new.pose.bones.get(a.name)
         if b is None:
@@ -159,6 +279,14 @@ def _pose_state(old, new, game):
             new.pose.bones[n].ik_stretch = 0.0
     for n, locks in free.items():
         new.pose.bones[n].lock_scale = locks
+    for n in loose:
+        new.pose.bones[n].lock_location = (False, False, False)
+    for n in stuck:
+        new.pose.bones[n].location = (0.0, 0.0, 0.0)
+    if stuck:
+        _still(old, stuck)
+    if was < LOOSE_FK_BUILD:
+        _fresh_fk(old, new)
     _layers(old, new, built)
 
 
@@ -302,10 +430,15 @@ def rebuild(context, col, rig, opts):
             new[body.KEY_OPTS] = json.dumps(opts)
             _object_state(rig, new)
             _pose_state(rig, new, set(names))
+            travel = face.moved(rig, new)
+            _face_pose(new, travel)
             _motion(context, rig, new)
             context.view_layer.update()
             _swap(col, rig, new)
             face.connect(col, new, rd)
+            if travel:
+                _face_keys(new, rig, name, travel)
+                context.scene.frame_set(context.scene.frame_current, subframe=context.scene.frame_subframe)
         except Exception as e:
             if context.view_layer.objects.active and context.view_layer.objects.active.mode != "OBJECT":
                 bpy.ops.object.mode_set(mode="OBJECT")

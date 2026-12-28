@@ -6,7 +6,10 @@ from . import core
 
 
 def _model_dir_changed(self, context):
-    raw = self.model_dir
+    raw = core.clean_path(self.model_dir)
+    if raw != self.model_dir:
+        self.model_dir = raw
+        return
     path = bpy.path.abspath(raw)
     if raw and not raw.endswith(("\\", "/")) and os.path.isdir(path):
         self.model_dir = raw + os.sep

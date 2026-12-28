@@ -17,6 +17,7 @@ UNTWIST_TOP = 0.8
 UNTWIST_MIDDLE = 0.2
 HELPERS_COLL = "HJT Helpers"
 SKELETON_COLL = "Skeleton"
+HIDDEN = {"ORG", "MCH", "DEF", HELPERS_COLL, SKELETON_COLL}
 TORSO_FK = "Torso (FK)"
 HEAD = "spine.006"
 KEY_OF = "hjt_rig_of"

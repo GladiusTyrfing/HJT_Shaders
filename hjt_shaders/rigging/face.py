@@ -10,6 +10,7 @@ from mathutils.geometry import convex_hull_2d
 
 from . import bodies
 from . import parts
+from . import offsets
 from . import util
 
 KEY = "hjt_rig_face"
@@ -26,6 +27,8 @@ LEFT, RIGHT, MIDDLE, QUIET = (0.16, 0.47, 0.95), (0.93, 0.2, 0.2), (0.97, 0.78, 
 SIDE = {"L": LEFT, "R": RIGHT, "": MIDDLE}
 STEP = 0.15
 TILT = math.radians(20.0)
+TRAVEL, TRAVEL_BONE = "control_travel", "MCH-face_travel"
+LEAST, MORE, MOST, CLEAR, STAGE = 0.2, 1.5, 0.45, 0.08, 0.08
 SPLIT = "hjt_rig_face_split"
 VOWELS = (("I", (1, 0), ("ii",)), ("", (1, 1), ("ii",)), ("", (0, 1), ("bpm", "triangle")), ("", (-1, 1), ("uu",)), ("U", (-1, 0), ("uu",)),
           ("O", (-1, -1), ("oo", "uuoo")), ("A", (0, -1), ("aatalk", "aa1", "aa2", "aashout")), ("E", (1, -1), ("ee",)))
@@ -170,12 +173,12 @@ def _spot(found, test):
     return Vector((float(c[0]), min(h[1] for h in hits), float(c[2])))
 
 
-def _stages(sizes):
+def _stages(sizes, step=STEP):
     out = [s / max(sizes[-1], 1e-9) for s in sizes]
     out[-1] = 1.0
     for i in range(len(out) - 2, -1, -1):
-        out[i] = min(out[i], out[i + 1] - STEP)
-    return [max(p, STEP * (i + 1)) for i, p in enumerate(out)]
+        out[i] = min(out[i], out[i + 1] - step)
+    return [max(p, step * (i + 1)) for i, p in enumerate(out)]
 
 
 class _Skin:
@@ -461,7 +464,7 @@ class _Plan:
 class _Handles:
     def __init__(self, plan, found, size, head, skin, rd):
         self.plan, self.found, self.size, self.head, self.skin, self.words = plan, found, size, head, skin, rd.FACE_HANDLES
-        self.used, self.limits, self.lids = set(), {}, {}
+        self.used, self.limits, self.lids, self.rooms = set(), {}, {}, {}
 
     def chain(self, name, axis, sign, shapes, most=0.35):
         shapes = sorted((s for s in shapes if self.found.get(s) and s not in self.used), key=lambda s: max(p[5] for p in self.found[s]))
@@ -472,9 +475,10 @@ class _Handles:
         else:
             spot = max(self.found[shapes[-1]], key=lambda p: p[5])
             reach = min(max(abs(float(spot[6][axis])), 0.07 * self.size), most * self.size)
-        tops = _stages([max(p[5] for p in self.found[s]) for s in shapes])
+        tops = _stages([max(p[5] for p in self.found[s]) for s in shapes], min(0.3, 0.8 / len(shapes)))
         for k, s in enumerate(shapes):
             self.plan.join(s, "any", [(name, axis, sign / reach)], tops[k - 1] if k else 0.0, tops[k], tops[k + 1] if k + 1 < len(tops) else None)
+        self.rooms.setdefault((name, axis, sign), []).append((reach, reach * min(b - a for a, b in zip([0.0] + tops, tops))))
         lim = self.limits.setdefault(name, {})
         lo, hi = lim.get(axis, (0.0, 0.0))
         lim[axis] = (min(lo, sign * reach), max(hi, sign * reach))
@@ -491,6 +495,34 @@ class _Handles:
             d.skin(self.skin, at, pts, fill=True)
         self.plan.add(name, at, d, parent if parent in self.limits else self.head,
                       UPPER if name.startswith(("face_brow", "face_lid")) else MOUTH, color, limits=self.limits[name], wide=wide)
+
+    def clear(self, name, axis, sign, far):
+        at = {b["name"]: b for b in self.plan.bones if b["limits"]}
+        if name not in at:
+            return far
+        for b in at.values():
+            off = b["at"] - at[name]["at"]
+            gap = sign * off[axis] if b["name"] != name and b["parent"] != name and abs(off[2 - axis]) < 0.15 * self.size else 0.0
+            if gap > 0.0 and abs(gap - far) < CLEAR * self.size:
+                near = gap - CLEAR * self.size
+                far = near if near > LEAST * self.size else gap + CLEAR * self.size
+        return far
+
+    def widen(self):
+        grow = {}
+        for (name, axis, sign), rooms in self.rooms.items():
+            most = max(r for r, _ in rooms)
+            k = MORE
+            if axis < 3:
+                k = max(k, LEAST * self.size / min(r for r, _ in rooms), STAGE * self.size / min(g for _, g in rooms))
+                k = max(self.clear(name, axis, sign, min(k * most, max(MOST * self.size, most))) / most, 1.0)
+            grow[name, axis, sign] = k
+            lo, hi = self.limits[name][axis]
+            self.limits[name][axis] = (lo, hi * k) if sign > 0 else (lo * k, hi)
+        for moves in self.plan.moves.values():
+            for i, (how, parts, a, b, c) in enumerate(moves):
+                if how == "any":
+                    moves[i] = (how, [(n, axis, k / grow.get((n, axis, 1 if k > 0 else -1), 1.0)) for n, axis, k in parts], a, b, c)
 
     def pair(self, area, side, words, falls=()):
         out = []
@@ -658,19 +690,19 @@ def _vowels(h, x, z, size, parent):
         return
     have = {way for _, way, shapes in ring if shapes}
     mixed = [(label, way, shapes) for label, way, shapes in ring if label and not shapes and 0 not in way and {(way[0], 0), (0, way[1])} <= have]
-    lift = 0.12 * size if ring[2][2] else 0.0
+    lift = LEAST * size if ring[2][2] else 0.0
     ring = [r for r in ring if r[2] or 0 in r[1]]
     name = "face_jaw"
     opened = [s for _, way, shapes in ring if way == (0, -1) for s in shapes]
     drop = max((p[5] for s in opened for p in found[s]), default=0.0)
-    wide, deep = 0.12 * size, min(max(drop, 0.15 * size), 0.25 * size)
+    wide, deep = 0.25 * size, MORE * min(max(drop, 0.15 * size), 0.25 * size)
     cross = lambda a, b: a[0] * b[1] - a[1] * b[0]
-    span = lambda v: (wide * v[0], (deep if v[1] < 0 else 0.12 * size) * v[1])
+    span = lambda v: (wide * v[0], (deep if v[1] < 0 else LEAST * size) * v[1])
     xs = np.linspace(-0.42 * size, 0.42 * size, 15)
     chin = np.polyfit(np.abs(xs), [h.skin.chin(x + u, z - 0.1 * size, size) for u in xs], 2)
     chin = lambda p, fit=chin: float(np.polyval(fit, math.hypot(p - x, 0.09 * size)))
     edge = min(max(z - chin(x), 0.35 * size), 0.75 * size)
-    mid, away = z - 0.5 * (edge + 0.07 * size), 0.33 * (edge - 0.17 * size)
+    mid = z - 0.5 * (edge + 0.07 * size)
     at = Vector((x, h.skin.y(x, mid), mid))
     guide = _Draw()
     for i, (label, way, shapes) in enumerate(ring):
@@ -683,10 +715,11 @@ def _vowels(h, x, z, size, parent):
         for k, s in enumerate(shapes):
             h.plan.join(s, "fan", parts, tops[k - 1] if k else 0.0, tops[k], tops[k + 1] if k + 1 < len(tops) else None)
         h.used.update(shapes)
+    room = lambda k: all(mid - k * deep - 0.04 * size > chin(x + k * wide * u) + 0.07 * size for u in (0, 1))
+    near = next((k for k in np.arange(1.0, 0.4, -0.02) if room(k)), 0.4)
     for label, way, shapes in ring + mixed:
         if label and (shapes or 0 not in way):
-            long = math.hypot(*way)
-            u, v = 1.4 * away * way[0] / long, away * way[1] / long
+            u, v = (near * p for p in span(way)) if way[1] else span(way)
             guide.text(label, u, v, 0.066 * size, "CENTER", h.skin.y(x + u, mid + v) - at.y)
     h.limits[name] = {0: (-wide, wide), 2: (-deep, lift)}
     h.plan.add("MCH-" + name, at, guide, parent if parent in h.limits else h.head, MOUTH, QUIET, track=True)
@@ -701,6 +734,7 @@ def _on_face(plan, found, mouth, size, head, skin, rd):
     _on_brows(h, size)
     if mouth is not None:
         _on_mouth(h, mouth, size)
+    h.widen()
 
 
 def _irises(meshes, space, rig, eyes, size, middle):
@@ -835,6 +869,87 @@ def _dress(rig, plan, wc):
             setattr(c, "max_" + x, hi)
 
 
+def _with_travel(plan, head):
+    out = []
+    for spec in plan.bones:
+        if spec["limits"] and not spec["track"]:
+            out.append({"name": "MCH-travel-" + spec["name"], "at": spec["at"].copy(), "draw": None, "parent": spec["parent"], "layer": "MCH",
+                        "color": None, "limits": None, "track": False, "free": True, "wide": 1.0, "moves": spec["name"]})
+            spec["parent"] = out[-1]["name"]
+        out.append(spec)
+    if len(out) > len(plan.bones):
+        out.append({"name": TRAVEL_BONE, "at": next(s["at"] for s in out if "moves" in s).copy(), "draw": None, "parent": head, "layer": "MCH",
+                    "color": None, "limits": None, "track": False, "free": True, "wide": 1.0})
+    plan.bones = out
+
+
+def _travel(rig, plan):
+    P = rig.pose.bones
+    if TRAVEL_BONE not in P:
+        return
+    pb = P[TRAVEL_BONE]
+    pb[TRAVEL] = 1.0
+    pb.id_properties_ui(TRAVEL).update(min=0.5, max=3.0, soft_min=0.5, soft_max=3.0, default=1.0)
+    for i in range(3):
+        d = pb.driver_add("scale", i).driver
+        d.type = "AVERAGE"
+        v = d.variables.new()
+        v.type = "SINGLE_PROP"
+        v.targets[0].id = rig
+        v.targets[0].data_path = 'pose.bones["%s"]["%s"]' % (TRAVEL_BONE, TRAVEL)
+    for spec in plan.bones:
+        if "moves" not in spec:
+            continue
+        for n, power in ((spec["name"], 1.0), (spec["moves"], -1.0)):
+            c = P[n].constraints.new("COPY_SCALE")
+            c.name = "Face Travel"
+            c.target, c.subtarget = rig, TRAVEL_BONE
+            c.owner_space = c.target_space = "LOCAL"
+            c.power, c.use_offset = power, power < 0.0
+
+
+def _reaches(rig):
+    out = {}
+    for pb in rig.pose.bones:
+        c = pb.constraints.get("Face Limit")
+        if c is not None and c.type == "LIMIT_LOCATION":
+            for i, x in enumerate("xyz"):
+                out[pb.name, "location", i] = getattr(c, "min_" + x), getattr(c, "max_" + x)
+        c = pb.constraints.get("Face Tilt")
+        if c is not None and c.type == "LIMIT_ROTATION":
+            out[pb.name, "rotation_euler", 1] = c.min_y, c.max_y
+    return out
+
+
+def _tops(rig):
+    out = {}
+    for shape, moves in json.loads(rig.data.get(KEY) or "{}") or ():
+        for how, parts, _, b, _ in moves:
+            if how == "any":
+                n, axis, k = parts[0]
+                out.setdefault((n, *_way(axis)), {})[tuple(shape), k > 0] = b / k
+    return out
+
+
+def moved(old, new):
+    was, now, tops, ends, out = _reaches(old), _reaches(new), _tops(old), _tops(new), {}
+    for k in was.keys() & now.keys():
+        a, b = tops.get(k, {}), ends.get(k, {})
+        pts = sorted({0.0: 0.0, **{x: y for x, y in zip(was[k], now[k]) if x and y}, **({s: b[n] for n, s in a.items()} if a.keys() == b.keys() else {})}.items())
+        pts = [p for i, p in enumerate(pts) if not i or p[0] - pts[i - 1][0] > 1e-7]
+        if len(pts) > 1 and any(abs(y - x) > 1e-7 for x, y in pts):
+            out[k] = pts
+    return out
+
+
+def remap(v, pts):
+    (a, x), (b, y) = next(((p, q) for p, q in zip(pts, pts[1:]) if v <= q[0]), pts[-2:])
+    if v < pts[0][0] or v > pts[-1][0]:
+        a, x, b, y = (0.0, 0.0, *(pts[0] if v < pts[0][0] else pts[-1]))
+        return v * y / b if b else v
+    return x + (v - a) * (y - x) / (b - a)
+
+
 def _prop_driver(rig, fc, bone, key, expression):
     d = fc.driver
     d.type = "SCRIPTED"
@@ -852,7 +967,7 @@ def _aim(rig, body, eyes, turn):
     head = body.bones[HEAD]
     yaw, pitch = (math.radians(a) for a in turn)
     chest = next((body.bones[c] for c in CHEST if body.bones.get(c) in P), None)
-    spots = [(n, b) for n, b in (("root", "root"), ("torso", "torso"), ("chest", chest), ("head", head)) if b in P]
+    spots = [(n, b) for n, b in (("root", "root"), ("torso", offsets.last(rig, "torso")), ("chest", chest), ("head", head)) if b in P]
     start = next(i for i, (n, _) in enumerate(spots) if n == "head")
     ctrl[PARENT] = start
     ctrl.id_properties_ui(PARENT).update(min=0, max=len(spots) - 1, soft_min=0, soft_max=len(spots) - 1, default=start,
@@ -918,11 +1033,13 @@ def build(context, rig, arm, body, rd, meshes, wc, space):
         _plates(rig, meshes, space, rd, max(0.7 * abs(sum(tops) / len(tops) - head.head_local.z), 0.02) if tops else 0.05, wc)
     if plan is None or not plan.bones:
         return
+    _with_travel(plan, body.bones[HEAD])
     twice = [b["name"] for b in plan.bones if b["name"] in rig.data.bones]
     if twice:
         raise RuntimeError("The model has bones named like face controls: %s" % ", ".join(twice[:4]))
     _add_bones(context, rig, plan)
     _dress(rig, plan, wc)
+    _travel(rig, plan)
     if eyes:
         _aim(rig, body, eyes, rd.EYE_TURN)
     rig.data[KEY] = json.dumps([[list(shape), moves] for shape, moves in plan.moves.items()])
