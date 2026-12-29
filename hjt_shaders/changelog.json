@@ -1,6 +1,20 @@
 {
   "entries": [
     {
+      "id": "2026-12-29",
+      "title": "HJT Shaders 2.0.2",
+      "date": "2026-12-29",
+      "fixed": [
+        "Settings: they follow the model you select, so a file with models from several games shows the right game's settings.",
+        "Bloom and Final colours: a game's effects turn off while all its models are hidden, so they no longer tint another game's model.",
+        "Appending: only the model you pick is added, and its hidden parts stay hidden. Save the source file once with this version first.",
+        "Character Report: no longer warns about missing shaders on small parts that have one."
+      ],
+      "new": [
+        "Model list: files with several games get a button per game, and ZZZ models show their character's name."
+      ]
+    },
+    {
       "id": "2026-12-28",
       "title": "HJT Shaders 2.0.1",
       "date": "2026-12-28",

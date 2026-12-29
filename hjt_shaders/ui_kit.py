@@ -80,6 +80,11 @@ KINDS = (("agent", "Agents", "OUTLINER_OB_ARMATURE"), ("bangboo", "Bangboo", "GH
          ("prop", "Props", "OBJECT_DATA"), ("other", "Other", "QUESTION"))
 
 
+def model_label(p, c):
+    fn = getattr(p, "model_label", None)
+    return (fn(c) if fn else "") or c.name
+
+
 def _char_rows(layout, cs, act, p):
     col = layout.box().column(align=True)
     for c in cs:
@@ -87,7 +92,7 @@ def _char_rows(layout, cs, act, p):
         row = col.row(align=True)
         vis = core.char_visible(c.name)
         row.operator("hjt_shaders.char_visible", text="", icon="HIDE_OFF" if vis else "HIDE_ON").name = c.name
-        op = row.operator(p.SHOW_OP, text=c.name, depress=on, icon="LAYER_ACTIVE" if on else "LAYER_USED")
+        op = row.operator(p.SHOW_OP, text=model_label(p, c), depress=on, icon="LAYER_ACTIVE" if on else "LAYER_USED")
         op.name = c.name
         q = row.row(align=True)
         if not c.get("gs_model_dir"):
@@ -107,9 +112,32 @@ def kinds_of(p):
     return getattr(p, "KINDS", None) or KINDS
 
 
-def _profile(context):
-    s = getattr(context.scene, "hjt_shaders", None)
-    return core.get(s.game) if s else None
+def _browsing(context, act):
+    s = context.scene.hjt_shaders
+    return bool(s.list_for) and act is not None and s.list_for == act.name
+
+
+def list_profile(context, p, act):
+    q = core.get(context.scene.hjt_shaders.list_game) if _browsing(context, act) else None
+    return q if q is not None and q.characters() else p
+
+
+def _browse(context, game="", kind=""):
+    s = context.scene.hjt_shaders
+    p, act = core.shown(context)
+    s.list_game = game or getattr(list_profile(context, p, act), "ID", "")
+    s.char_tab = kind
+    s.list_for = act.name if act else ""
+
+
+def draw_games(body, games, p):
+    bar = body.row(align=True)
+    bar.scale_y = 1.35
+    for q, n in games:
+        ic = icons.get("game_" + getattr(q, "ICON", q.ID))
+        kw = {"icon_value": ic} if ic else {"icon": "OUTLINER_COLLECTION"}
+        bar.operator("hjt_shaders.list_game", text=str(n), depress=q == p, **kw).game = q.ID
+    body.label(text=p.NAME)
 
 
 def kind_icon(kid, fallback, p=None):
@@ -120,8 +148,13 @@ def kind_icon(kid, fallback, p=None):
 
 
 def draw_characters(body, context, p):
-    cs = p.characters()
     act = p.active(context)
+    games = [(q, len(q.characters())) for q in core.profiles() if hasattr(q, "characters")]
+    games = [g for g in games if g[1]]
+    if len(games) > 1:
+        p = list_profile(context, p, act)
+        draw_games(body, games, p)
+    cs = p.characters()
     if not cs:
         body.label(text="None yet: pick a model folder and Apply", icon="INFO")
         return
@@ -133,9 +166,9 @@ def draw_characters(body, context, p):
     for c in cs:
         groups.setdefault(p.char_kind(c), []).append(c)
     present = [k for k in kinds if groups.get(k[0])]
-    tab = context.scene.hjt_shaders.char_tab
+    tab = context.scene.hjt_shaders.char_tab if _browsing(context, act) else ""
     if tab not in groups:
-        own = p.char_kind(act) if act else ""
+        own = p.char_kind(act) if act in cs else ""
         tab = own if own in groups else present[0][0]
     bar = body.row(align=True)
     bar.scale_y = 1.35
@@ -160,11 +193,28 @@ class HJT_OT_char_tab(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, props):
-        title = next((t for k, t, i in kinds_of(_profile(context)) if k == props.kind), props.kind)
+        p = list_profile(context, *core.shown(context))
+        title = next((t for k, t, i in kinds_of(p) if k == props.kind), props.kind)
         return "Show the %s in the list" % title
 
     def execute(self, context):
-        context.scene.hjt_shaders.char_tab = self.kind
+        _browse(context, kind=self.kind)
+        return {"FINISHED"}
+
+
+class HJT_OT_list_game(bpy.types.Operator):
+    bl_idname = "hjt_shaders.list_game"
+    bl_label = "Show Game"
+    bl_options = {"INTERNAL"}
+    game: bpy.props.StringProperty()
+
+    @classmethod
+    def description(cls, context, props):
+        p = core.get(props.game)
+        return "Show the %s models in the list. The settings follow the model you select" % (p.NAME if p else props.game)
+
+    def execute(self, context):
+        _browse(context, game=self.game)
         return {"FINISHED"}
 
 
@@ -201,7 +251,7 @@ class HJT_MT_char_kind(bpy.types.Menu):
         op.name = c.name
         op.kind = ""
         lay.separator()
-        p = _profile(context)
+        p = core.get(c.get("gs_game", "")) or core.shown(context)[0]
         for kid, title, icon in kinds_of(p):
             kw = {"icon": "CHECKBOX_HLT"} if cur == kid else kind_icon(kid, icon, p)
             op = lay.operator("hjt_shaders.char_kind", text=title, **kw)
@@ -610,7 +660,7 @@ def draw_models(col, context, p, act, notes=True):
     title, icon, closed, fn = SHARED["characters"]
     if hasattr(p, "char_kind"):
         title = "Models"
-    body = section(col, p.ID, "characters", title, icon, closed, info=str(len(p.characters())))
+    body = section(col, p.ID, "characters", title, icon, closed, info=str(len(core.models())))
     if body:
         fn(body, context, p)
     if act and notes:
@@ -664,8 +714,10 @@ class HJT_OT_prop_show(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, props):
-        return "%s %s. The game only shows it during a skill. Rebuild keeps your choice" % (
-            "Show" if props.value else "Hide", props.part or "every prop of this model")
+        col = bpy.data.collections.get(props.name)
+        tip = getattr(core.get(col.get("gs_game", "")) if col else None, "PROP_TIP", "The game only shows it during a skill")
+        return "%s %s. %s. Rebuild keeps your choice" % (
+            "Show" if props.value else "Hide", props.part or "every prop of this model", tip)
 
     def execute(self, context):
         col = bpy.data.collections.get(self.name)
@@ -764,7 +816,7 @@ class HJT_OT_emission_mask(bpy.types.Operator):
 
 
 classes = (HJT_OT_select_light, HJT_OT_emission_add, HJT_OT_emission_remove, HJT_OT_emission_mask, HJT_OT_char_kind,
-           HJT_OT_char_tab, HJT_MT_char_kind, HJT_OT_ui_tab, HJT_OT_prop_show)
+           HJT_OT_char_tab, HJT_OT_list_game, HJT_MT_char_kind, HJT_OT_ui_tab, HJT_OT_prop_show)
 
 
 def register():

@@ -390,7 +390,7 @@ def load_image(name, cs):
     return img
 
 
-COPY_DROP = ("zzz_outline_mat", "zzz_keep_outline", "zzz_built", "zzz_user_changed")
+COPY_DROP = ("zzz_outline_mat", "zzz_through_mat", "zzz_keep_outline", "zzz_built", "zzz_user_changed")
 
 
 def drop_outline(mat):
@@ -399,7 +399,7 @@ def drop_outline(mat):
         owner = om["zzz_outline_of"]
         if owner == mat.name or (om.name == linked and owner not in bpy.data.materials):
             bpy.data.materials.remove(om)
-    for k in ("zzz_outline_mat", "zzz_keep_outline"):
+    for k in ("zzz_outline_mat", "zzz_keep_outline", "zzz_through_mat"):
         if k in mat.keys():
             del mat[k]
 
@@ -818,7 +818,6 @@ def build(mat, js):
         g.inputs["Nose Line"].default_value = True
         g.inputs["Nose Line Hori"].default_value = fl.get("_NoseLineHoriDisp", 0.92)
         g.inputs["Nose Line LookDown"].default_value = fl.get("_NoseLineLkDnDisp", 0.62)
-    g.inputs["See Through Stencil"].default_value = face_part(mat.name) == "brows"
     if is_eye:
         g.inputs["Eye"].default_value = True
         if "Albedo" in imgs:

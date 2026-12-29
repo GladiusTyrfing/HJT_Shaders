@@ -21,10 +21,11 @@ SWITCHES = ("MatCap", "Specular", "Rim", "Emission", "Hair Shadow", "Cloth Shadi
             "Soft Shadows")
 SHADER_GROUP = "ZZZ Avatar Standard"
 SHARED_ANCHOR = "ZZZ Shared"
+HOLDER_KEY = "zzz_shared"
 LIGHT_NAME = "ZZZ_Light"
 GROUP_PREFIX = "ZZZ "
 POST = {"compositor": "ZZZ Compositor", "grade": "ZZZ Character Grade", "bloom": "ZZZ Bloom", "tonemap": "ZZZ Game Tonemap",
-        "mask": "zzz_character"}
+        "mask": "zzz_character", "layer": view_sync.FACE_VL}
 
 
 def find_model(folder):
@@ -78,6 +79,7 @@ def run(script, **extra):
     ns["__name__"] = "zzz"
     ns["DATA"] = gamedata.root(ID)
     ns["MAKE_SHADER"] = make_shader
+    ns["HOLDER_KEY"] = HOLDER_KEY
     ns["read_json"] = gamefiles.read_json
     ns["parts_of"] = shader_parts
     ns["sub_col"] = core.sub_col
@@ -134,7 +136,20 @@ def _group_links():
     return keep
 
 
+def _drop_moved_links(keep):
+    known = set(keep)
+    for mn in {k[0] for k in keep}:
+        m = bpy.data.materials.get(mn)
+        t = m.node_tree if m else None
+        for l in list(t.links) if t else ():
+            if (mn, l.from_node.name, l.from_socket.name, l.to_node.name, l.to_socket.name) in known:
+                continue
+            if any(n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("ZZZ ") for n in (l.from_node, l.to_node)):
+                t.links.remove(l)
+
+
 def _restore_links(keep):
+    _drop_moved_links(keep)
     made = 0
     for mn, fn, fs, tn, ts in keep:
         m = bpy.data.materials.get(mn)
@@ -213,6 +228,31 @@ def tidy_fake_users():
     return n
 
 
+def own_groups():
+    g = bpy.data.node_groups.get(SHARED_ANCHOR)
+    if g is not None and g.library is None:
+        scenes = [s for s in bpy.data.scenes if s.library is None]
+        if scenes and not any(s.get(HOLDER_KEY) == g for s in scenes):
+            (bpy.context.scene if bpy.context.scene in scenes else scenes[0])[HOLDER_KEY] = g
+    for t in bpy.data.node_groups:
+        if t.library is None and is_shader_tree(t) and "gs_keep" in t.keys():
+            del t["gs_keep"]
+
+
+def update_opened():
+    if characters() or any(is_shader_tree(t) and t.users for t in bpy.data.node_groups):
+        own_groups()
+        return
+    for s in bpy.data.scenes:
+        if s.library is None and HOLDER_KEY in s.keys():
+            del s[HOLDER_KEY]
+
+
+def models_added():
+    if characters():
+        own_groups()
+
+
 def ensure_shared(force=False):
     out = {"heads": tidy_heads(), "fake_users": tidy_fake_users()}
     hg = src_hash("build_groups.py", "zzz_lib.py")
@@ -220,6 +260,7 @@ def ensure_shared(force=False):
     lost = bool(g) and any(n not in bpy.data.node_groups for n in g.get("gs_keep", {}).keys())
     if force or not g or g.get("gs_hash") != hg or lost:
         out.update(_rebuild_groups(hg))
+    own_groups()
     return _ensure_post(out, force)
 
 
@@ -247,6 +288,9 @@ def make_shader(name, stages, outline):
     g = bpy.data.node_groups.get(name)
     if g is not None and g.get("gs_hash") == hg and g.get("zzz_avatar"):
         return name
+    if bpy.data.node_groups.get(SHARED_ANCHOR) is None:
+        _rebuild_groups(hg)
+        own_groups()
     if g is None:
         run("build_groups.py", ONLY_SHADERS=[(name, tuple(stages), bool(outline))])
         bpy.data.node_groups[name]["gs_hash"] = hg
@@ -330,9 +374,9 @@ def build_character(col, force=False):
         out["head"] = run("setup_head.py", **ctx)
         if "hair_proxy" in roles:
             out["stencil"] = run("build_hair_stencil.py", **ctx)
-        if "seethrough" in roles.split(","):
-            out["seethrough"] = run("build_seethrough.py", **ctx)
     out["kept_values"] = user_values.finish(col)
+    if "seethrough" in roles.split(","):
+        out["seethrough"] = run("build_seethrough.py", **ctx)
     rig = bangboo_rig(col)
     if rig:
         out["bangboo_faces"] = wire_bangboo(rig)
@@ -622,11 +666,11 @@ def _after_slots(col):
     roles = ",".join(o.get("zzz_roles", "") for o in col.all_objects).split(",")
     if "face" in roles:
         run("setup_head.py", **ctx)
-        if "seethrough" in roles:
-            run("build_seethrough.py", **ctx)
     if any("hair_proxy" in o.get("zzz_roles", "") for o in col.all_objects):
         run("build_hair_stencil.py", **ctx)
     user_values.finish(col)
+    if "seethrough" in roles:
+        run("build_seethrough.py", **ctx)
     sync_env_lights()
 
 
@@ -677,26 +721,6 @@ class HJT_OT_zzz_rim_type(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class HJT_OT_zzz_st_mode(bpy.types.Operator):
-    bl_idname = "hjt_shaders.zzz_st_mode"
-    bl_label = "See-through Mode"
-    bl_description = ("Dithered: the fringe turns see-through in the viewport and in renders. "
-                      "Blend: final renders (F12) show the eyes and brows through the fringe exactly like the game, "
-                      "from any angle; the viewport keeps the dithered look")
-    bl_options = {"UNDO"}
-    mode: bpy.props.IntProperty(min=0, max=1)
-
-    def execute(self, context):
-        sc = context.scene
-        sc["zzz_st_mode"] = self.mode
-        n = view_sync.exact_layer(sc)
-        t = core.comp_tree(sc, POST["compositor"])
-        if t:
-            t.update_tag()
-        self.report({"INFO"}, "See-through: %s" % ("Blend in F12 renders (%d faces)" % n if self.mode else "Dithered"))
-        return {"FINISHED"}
-
-
 def _linked(n, name):
     s = n.inputs.get(name)
     return s is not None and s.is_linked
@@ -707,11 +731,12 @@ def _on(n, name):
     return s is not None and bool(s.default_value)
 
 
-def is_seethrough_only(m):
-    if "zzz_seethrough" in m.keys():
-        return bool(m["zzz_seethrough"])
-    base = m.name.split(".")[0]
-    return base.endswith("_Hair_T") or base.endswith("_Hair_Pro_T")
+def _copies(m):
+    for k in ("zzz_outline_mat", "zzz_through_mat"):
+        x = bpy.data.materials.get(m.get(k, "")) if m.get(k) else None
+        n = _shader_node_of(x) if x is not None and x.get("zzz_outline_of") == m.name else None
+        if n is not None:
+            yield n
 
 
 class HJT_OT_zzz_switch(bpy.types.Operator):
@@ -729,41 +754,47 @@ class HJT_OT_zzz_switch(bpy.types.Operator):
         for m, n in _shader_nodes(col):
             if self.switch == "MatCap" and not _linked(n, "MatCap Map"):
                 continue
-            if self.switch == "See Through":
-                if not _linked(n, "See Through Map"):
-                    if "See Through" in n.inputs:
-                        n.inputs["See Through"].default_value = False
-                    continue
-                if is_seethrough_only(m) and "Transparent" in n.inputs:
-                    n.inputs["Transparent"].default_value = self.value
             if self.switch in n.inputs:
                 n.inputs[self.switch].default_value = self.value
-            om = _shader_node_of(bpy.data.materials.get(m.get("zzz_outline_mat", "")))
-            if om and self.switch in om.inputs:
-                om.inputs[self.switch].default_value = self.value
+            for om in _copies(m):
+                if self.switch in om.inputs:
+                    om.inputs[self.switch].default_value = self.value
         return {"FINISHED"}
 
 
 BLOCKERS = "ZZZ Shadow Blockers"
 
 
+def own_lights():
+    return [o for o in bpy.data.objects if o.type == "LIGHT" and o.library is None
+            and (o.name == LIGHT_NAME or "zzz_rim_color" in o.data.keys())]
+
+
+def link_blockers():
+    col = bpy.data.collections.get(BLOCKERS) or bpy.data.collections.new(BLOCKERS)
+    models = [c for c in bpy.data.collections if c.library is None and c.get("gs_game")]
+    models += [c for c in characters() if c not in models]
+    for o in list(col.objects):
+        col.objects.unlink(o)
+    for c in list(col.children):
+        if c not in models:
+            col.children.unlink(c)
+    for c in models:
+        if c.name not in col.children:
+            col.children.link(c)
+    for ch in col.collection_children:
+        ch.light_linking.link_state = "EXCLUDE"
+    for o in own_lights():
+        if o.light_linking.blocker_collection != col:
+            o.light_linking.blocker_collection = col
+    return col
+
+
 def set_shadows(scene, self_on, cast_on):
     scene["zzz_self_shadow"] = int(self_on)
     scene["zzz_cast_shadow"] = int(cast_on)
-    col = bpy.data.collections.get(BLOCKERS) or bpy.data.collections.new(BLOCKERS)
-    for c in list(col.children):
-        col.children.unlink(c)
-    for o in list(col.objects):
-        col.objects.unlink(o)
-    for c in characters():
-        col.children.link(c)
-    for ch in col.collection_children:
-        ch.light_linking.link_state = "EXCLUDE"
-    blocker, enable = col, 1.0 if self_on else 0.0
-    for o in scene.objects:
-        if o.type != "LIGHT" or not (o.name == LIGHT_NAME or "zzz_rim_color" in o.data.keys()):
-            continue
-        o.light_linking.blocker_collection = blocker
+    blocker, enable = link_blockers(), 1.0 if self_on else 0.0
+    for o in own_lights():
         for idb in (o, o.data):
             idb["zzz_shadow_enable"] = enable
         o.data.update_tag()
@@ -822,6 +853,7 @@ def drop_face_lights():
 def post_light_link(lo):
     drop_face_lights()
     sync_env_lights()
+    link_blockers()
     return []
 
 
@@ -1287,10 +1319,7 @@ def fx_twins(m):
     n = _fx_group(t)
     if n is not None:
         out.append(n)
-    om = bpy.data.materials.get(m.get("zzz_outline_mat", "")) if m.get("zzz_outline_mat") else None
-    on = _shader_node_of(om)
-    if on is not None:
-        out.append(on)
+    out += _copies(m)
     return out
 
 
@@ -1480,7 +1509,7 @@ class HJT_OT_zzz_bb_key(bpy.types.Operator):
 classes = (HJT_OT_zzz_show, HJT_OT_zzz_rebuild_char, HJT_OT_zzz_form, HJT_OT_zzz_switch, HJT_OT_zzz_shadows, HJT_OT_zzz_outline,
            HJT_OT_zzz_select_light, HJT_OT_zzz_screen_step, HJT_OT_zzz_screen_set, HJT_OT_zzz_screen_key,
            HJT_OT_zzz_bb_expr, HJT_OT_zzz_bb_key, HJT_OT_zzz_wengine,
-           HJT_OT_zzz_st_mode, HJT_OT_zzz_rim_type, HJT_OT_zzz_env_lights)
+           HJT_OT_zzz_rim_type, HJT_OT_zzz_env_lights)
 
 def register_extra():
     view_sync.register_extra()
@@ -1488,6 +1517,14 @@ def register_extra():
 
 def unregister_extra():
     view_sync.unregister_extra()
+
+
+def model_label(col):
+    name = col.get("zzz_agent_name")
+    if not name or not col.name.lower().startswith("avatar_"):
+        return ""
+    outfit, copy = col.get("zzz_outfit"), re.search(r"\.\d+$", col.name)
+    return name + (" (%s)" % outfit if outfit else "") + (copy.group() if copy else "")
 
 
 SHOW_OP = "hjt_shaders.zzz_show"
@@ -1639,13 +1676,12 @@ def _draw_features(body, context):
     if not nodes:
         body.label(text="No ZZZ materials on this character", icon="INFO")
         return
-    has_fringe = any(n.inputs["See Through Map"].is_linked for m, n in nodes if "See Through Map" in n.inputs)
+    has_fringe = any("See Through" in n.inputs for m, n in nodes)
     outline = any(_has_mod(o, "ZZZ Outline") for o in outline_objs(act.all_objects))
     shadows = (("zzz_self_shadow", "Self Shadow", "self"),)
     cells = ui_kit.feature_cells(body, _me(), list(SWITCHES) + [l for k, l, w in shadows] + (["Outline"] if outline else []))
     for sw in SWITCHES:
-        on = any(n.inputs[sw].default_value for m, n in nodes if sw in n.inputs
-                 and (sw != "See Through" or n.inputs["See Through Map"].is_linked))
+        on = any(n.inputs[sw].default_value for m, n in nodes if sw in n.inputs)
         cell = cells[sw]
         if sw == "See Through" and not has_fringe:
             cell = cell.row(align=True)
@@ -1673,14 +1709,6 @@ def _draw_see_through(body, context):
     if not st:
         body.label(text="No see-through fringe on this character", icon="INFO")
         return
-    if "zzz_st_mode" in context.scene.keys():
-        mode = int(context.scene.get("zzz_st_mode", 0))
-        row = body.row(align=True)
-        for v, text in ((0, "Dithered"), (1, "Blend")):
-            op = row.operator("hjt_shaders.zzz_st_mode", text=text, depress=mode == v)
-            op.mode = v
-        if mode == 1:
-            body.label(text="Blend shows in F12 renders only", icon="INFO")
     if "zzz_see_through_strength" in context.scene.keys():
         body.prop(context.scene, '["zzz_see_through_strength"]', text="Strength (0 off, 1 game, 2 double)", slider=True)
     for m, n in st:

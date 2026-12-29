@@ -465,12 +465,12 @@ class HJT_OT_cleanup(bpy.types.Operator):
 class HJT_OT_rebuild(bpy.types.Operator):
     bl_idname = "hjt_shaders.rebuild"
     bl_label = "Rebuild All"
-    bl_description = ("Update every character of this game: only what changed is rebuilt (fast). "
+    bl_description = ("Update every character of the game shown in Settings: only what changed is rebuilt (fast). "
                       "Force: rebuild everything and reset all material values to the game data (slow, recompiles every shader)")
     hard: bpy.props.BoolProperty(name="Force", default=False)
 
     def execute(self, context):
-        p = core.get(_settings(context).game)
+        p = core.shown(context)[0]
         if not p or _missing_data(self, p):
             return {"CANCELLED"}
         core.leave_edit_mode(context)

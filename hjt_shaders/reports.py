@@ -105,10 +105,8 @@ def _first(idb, pf, key):
 
 def _shader_node(m):
     gp = _group_prefixes()
-    for n in (m.node_tree.nodes if m.node_tree else ()):
-        if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith(gp) and len(n.inputs) > 10:
-            return n
-    return None
+    ours = [n for n in (m.node_tree.nodes if m.node_tree else ()) if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith(gp)]
+    return max(ours, key=lambda n: len(n.inputs), default=None)
 
 
 MAX_NAMES = 8
@@ -575,7 +573,7 @@ def _users(parts):
 
 def build(context, col=None):
     s = context.scene.hjt_shaders
-    p = (core.get(col.get("gs_game", "")) if col is not None else None) or core.get(s.game)
+    p = (core.get(col.get("gs_game", "")) if col is not None else None) or core.shown(context)[0]
     if col is None:
         col = p.active(context) if p and hasattr(p, "active") else None
     lines, warn = [], []

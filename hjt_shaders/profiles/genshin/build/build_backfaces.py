@@ -5,7 +5,7 @@ AGENT = globals()["AGENT"]
 GN = "GI Back Faces GN"
 MOD = "GI Back Faces"
 ATTR = "gi_backuv"
-VER = 3
+VER = 4
 
 
 def faces_group():
@@ -35,6 +35,9 @@ def faces_group():
     hn.inputs["Name"].default_value = "gi_outline_normal"
     hl = n.new("ShaderNodeVectorMath")
     hl.operation = "LENGTH"
+    hp = n.new("GeometryNodeFieldOnDomain")
+    hp.data_type = "FLOAT"
+    hp.domain = "POINT"
     hull = n.new("ShaderNodeMath")
     hull.operation = "GREATER_THAN"
     hull.inputs[1].default_value = 0.5
@@ -72,7 +75,7 @@ def faces_group():
     off.inputs["Value"].default_value = False
     jn = n.new("GeometryNodeJoinGeometry")
     go = n.new("NodeGroupOutput")
-    lay = {gi: (f1, 0, 0), sel: (f1, 0, -200), hn: (f1, 0, -360), hl: (f1, 0, -520), hull: (f1, 240, -440),
+    lay = {gi: (f1, 0, 0), sel: (f1, 0, -200), hn: (f1, 0, -360), hl: (f1, 0, -520), hp: (f1, 240, -620), hull: (f1, 240, -440),
            pick: (f1, 240, -240), sep: (f1, 480, 0),
            nrm: (f2, 520, -220), cap: (f2, 520, 0), flip: (f2, 760, 0), uv0: (f2, 760, -220), uv1: (f2, 760, -400),
            sw: (f2, 1000, -260), st: (f2, 1240, 0), neg: (f2, 1240, -260), setn: (f2, 1480, 0),
@@ -83,7 +86,8 @@ def faces_group():
     L = g.links.new
     L(gi.outputs["Geometry"], sep.inputs["Geometry"])
     L(hn.outputs["Attribute"], hl.inputs[0])
-    L(hl.outputs["Value"], hull.inputs[0])
+    L(hl.outputs["Value"], hp.inputs[0])
+    L(hp.outputs[0], hull.inputs[0])
     L(sel.outputs["Attribute"], pick.inputs[0])
     L(hull.outputs[0], pick.inputs[1])
     L(pick.outputs[0], sep.inputs["Selection"])
@@ -108,7 +112,7 @@ def faces_group():
 
 grp = None
 out = {}
-for o in bpy.data.collections[AGENT].all_objects:
+for o in list(bpy.data.collections[AGENT].all_objects):
     if o.type != "MESH" or o.get("gs_outline_of"):
         continue
     me = o.data

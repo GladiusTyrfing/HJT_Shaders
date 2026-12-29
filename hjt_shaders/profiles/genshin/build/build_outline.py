@@ -218,6 +218,7 @@ def add_object(o, kind, slots, faces, nm):
     h.matrix_world = o.matrix_world.copy()
     h.hide_viewport = o.hide_viewport
     h.hide_render = o.hide_render
+    shells.same_eye(h, o)
     mirror_props(o, h)
     mod = shells.own_modifier(h, kind, object_group())
     set_inputs(mod, {"Source": o, "Faces": faces, "Base Slots": nm})
@@ -271,7 +272,7 @@ def outlined_faces(o, me, nm, outl, nyx):
     return obj, shell, non
 
 
-old_shells = shells.claim(col, (NYX_MOD, MOD), OBJ_GN, skip="gi_shell_fur_of")
+old_shells = shells.claim(col, (NYX_MOD, MOD), OBJ_GN)
 out = {}
 for o in [o for o in col.all_objects if o.type == "MESH" and not o.get(OF)]:
     me = o.data

@@ -422,13 +422,15 @@ PAGE = "RIGS"
 
 def page(layout, context):
     from .. import ui_kit
-    p = core.get(context.scene.hjt_shaders.game)
-    if p is None or bodies.rig_data(p.ID) is None:
+    p, act = core.shown(context)
+    if p is None:
         layout.label(text="Rigs are not ready for this game yet", icon="INFO")
         return
-    act = p.active(context) if hasattr(p, "active") else None
     col = layout.column()
     ui_kit.draw_models(col, context, p, act, notes=False)
+    if bodies.rig_data(p.ID) is None:
+        col.label(text="Rigs are not ready for this game yet", icon="INFO")
+        return
     if act is None:
         col.label(text="Pick a model in the list", icon="INFO")
         return

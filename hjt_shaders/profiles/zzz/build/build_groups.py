@@ -34,7 +34,7 @@ SOCK = {"RGBA": C, "FLOAT": F, "VECTOR": V}
 
 SCENE_PROPS = {"zzz_ambient": (0.18039, 0.19216, 0.2), "zzz_outline_tan": 0.46622, "zzz_outline_scale": 0.3,
                "zzz_outline_ortho": 0.0, "zzz_outline_ortho_h": 1.0, "zzz_see_through_strength": 1.0,
-               "zzz_sun_dir": (0.0, 0.0, 1.0), "zzz_screen_aspect": 1.7777778}
+               "zzz_st_live": 1.0, "zzz_sun_dir": (0.0, 0.0, 1.0)}
 
 for old in ("ZZZ Pick ID Color", "ZZZ Pick ID Float", "ZZZ LightTex Normal", "ZZZ Diffuse", "ZZZ Scene Light", "ZZZ Material Params",
             "ZZZ Light Weight"):
@@ -47,7 +47,7 @@ def scene_props():
     sc.driver_remove('["zzz_light_dir"]')
     sc.driver_remove('["zzz_light_color"]')
     for k in list(sc.keys()):
-        if k.startswith("zzz_") and k not in SCENE_PROPS:
+        if k.startswith("zzz_") and k not in SCENE_PROPS and k != HOLDER_KEY:
             del sc[k]
     for k, v in SCENE_PROPS.items():
         if k not in sc.keys() or (k == "zzz_ambient" and tuple(round(x, 3) for x in sc[k]) == (0.08, 0.08, 0.1)):
@@ -603,7 +603,7 @@ def face_sdf():
     hon = b.attr("zzz_hs_on", "OBJECT").outputs["Factor"]
     hrmin, hrspan, _ = b.sepxyz(b.attr("zzz_hs_drange", "OBJECT").outputs["Vector"])
     V = s["View"]
-    pw = b.v("SUBTRACT", b.new("ShaderNodeNewGeometry").outputs["Position"], hp)
+    pw = b.v("SUBTRACT", b.group("ZZZ Position").outputs["Position"], hp)
     cx, cf, cu = b.sepxyz(hc)
     oxr, oyr, ozr = b.sepxyz(b.attr("zzz_hs_xyz", "OBJECT").outputs["Vector"])
     ox = b.m("MULTIPLY", oxr, 0.01)
@@ -658,8 +658,7 @@ def cast_shadow():
     l = b.unbundle(gi.outputs["Light"], [("Dir", "VECTOR"), ("Shadow Strength", "FLOAT"), ("Shadow Filter", "FLOAT")])
     w = b.unbundle(gi.outputs["Weights"], WEIGHTS)
     b.new_frame("Ray Start", rows=6, color=(0.2, 0.22, 0.12))
-    geo = b.new("ShaderNodeNewGeometry")
-    p = b.v("ADD", geo.outputs["Position"], b.v("SCALE", s["Geo Normal"], scale=gi.outputs["Normal Bias"]))
+    p = b.v("ADD", b.group("ZZZ Position").outputs["Position"], b.v("SCALE", s["Geo Normal"], scale=gi.outputs["Normal Bias"]))
     p = b.v("ADD", p, b.v("SCALE", l["Dir"], scale=b.mixf(gi.outputs["Face Mask"], 0.06, 0.15, "0.06 / face 0.15")))
     b.new_frame("Filter Plane", rows=4, color=(0.15, 0.2, 0.25))
     t1 = b.v("NORMALIZE", b.v("CROSS_PRODUCT", l["Dir"], (0.0, 0.0, 1.0)))
@@ -1331,58 +1330,101 @@ def screen_image():
 def see_through():
     g, gi, go, b = start("ZZZ See Through")
     sock(g, "Surface", IN, BU)
-    sock(g, "Map", IN, CL)
     sock(g, "Front Min", IN, F, 0.4)
     sock(g, "Up Limit", IN, F, 0.45)
     sock(g, "Alpha", OUT, F)
-    sock(g, "Game Alpha", OUT, F)
+    sock(g, "Front", OUT, F)
     b.new_frame("", rows=1)
     s = b.unbundle(gi.outputs["Surface"], [("View", "VECTOR"), ("OD2 R", "FLOAT")])
     V = s["View"]
-    b.new_frame("Head Frame", rows=8, color=(0.2, 0.22, 0.12))
-    fwd = b.attr("zzz_head_fwd", "OBJECT").outputs["Vector"]
-    side = b.attr("zzz_head_side", "OBJECT").outputs["Vector"]
-    up = b.attr("zzz_head_up", "OBJECT").outputs["Vector"]
-    hp = b.attr("zzz_head_pos", "OBJECT").outputs["Vector"]
-    rmin = b.attr("zzz_st_min", "OBJECT").outputs["Vector"]
-    rsize = b.attr("zzz_st_size", "OBJECT").outputs["Vector"]
-    depth = b.attr("zzz_st_depth", "OBJECT").outputs["Factor"]
-    drange = b.attr("zzz_st_drange", "OBJECT").outputs["Vector"]
-    dmin, dspan, _ = b.sepxyz(drange)
-    b.new_frame("Brow March", rows=10, color=(0.25, 0.15, 0.12))
-    rel = b.v("SUBTRACT", b.new("ShaderNodeNewGeometry").outputs["Position"], hp)
-    vf = b.m("MAXIMUM", b.v("DOT_PRODUCT", V, fwd), 0.02)
-    fp = b.v("DOT_PRODUCT", rel, fwd)
-
-    def hit(d):
-        t = b.m("DIVIDE", b.m("SUBTRACT", fp, d), vf)
-        q = b.v("SUBTRACT", rel, b.v("SCALE", V, scale=t))
-        uv = b.v("DIVIDE", b.v("SUBTRACT", b.xyz(b.v("DOT_PRODUCT", q, side), b.v("DOT_PRODUCT", q, up), 0.0), rmin), rsize)
-        return t, uv, b.evaluate(gi.outputs["Map"], [("UV", "VECTOR", uv)], [("Mask", "FLOAT"), ("Depth", "FLOAT")], "Eyebrow map")
-
-    ri, ro = b.repeat([("Depth", "FLOAT", depth)], 3)
-    t, uv, smp = hit(ri.outputs["Depth"])
-    g.links.new(b.m("MULTIPLY_ADD", smp["Depth"], dspan, dmin), ro.inputs["Depth"])
-    t, uv, smp = hit(ro.outputs["Depth"])
-    inside = b.m("MULTIPLY", b.m("MULTIPLY", b.m("GREATER_THAN", b.sepxyz(uv)[0], 0.0), b.m("LESS_THAN", b.sepxyz(uv)[0], 1.0)),
-                 b.m("MULTIPLY", b.m("GREATER_THAN", b.sepxyz(uv)[1], 0.0), b.m("LESS_THAN", b.sepxyz(uv)[1], 1.0)))
-    mask = b.m("MULTIPLY", b.m("MULTIPLY", smp["Mask"], inside), b.m("GREATER_THAN", t, 0.0))
     b.new_frame("View Angle", rows=6, color=(0.15, 0.2, 0.25))
+    fwd = b.attr("zzz_head_fwd", "OBJECT").outputs["Vector"]
+    up = b.attr("zzz_head_up", "OBJECT").outputs["Vector"]
     fm = gi.outputs["Front Min"]
-    f = b.sat(b.m("DIVIDE", b.m("SUBTRACT", vf, fm), b.m("MAXIMUM", b.m("SUBTRACT", 1.0, fm), 0.001)))
+    f = b.sat(b.m("DIVIDE", b.m("SUBTRACT", b.v("DOT_PRODUCT", V, fwd), fm), b.m("MAXIMUM", b.m("SUBTRACT", 1.0, fm), 0.001)))
     ul = gi.outputs["Up Limit"]
     u = b.sat(b.m("DIVIDE", b.m("SUBTRACT", ul, b.v("DOT_PRODUCT", up, V)), b.m("MAXIMUM", ul, 0.001)))
-    k = b.m("MULTIPLY", b.m("MINIMUM", f, u), mask, label="see-through amount")
-    b.new_frame("Alpha", rows=1, color=(0.25, 0.25, 0.12))
-    a = b.mixf(k, 1.0, s["OD2 R"])
-    st = b.attr("zzz_see_through_strength").outputs["Fac"]
-    a = b.sat(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("SUBTRACT", 1.0, a), st)))
-    g.links.new(a, go.inputs["Alpha"])
     b.new_frame("Game Alpha", rows=4, color=(0.25, 0.25, 0.12))
-    fr = b.sat(b.m("DIVIDE", b.m("SUBTRACT", b.v("DOT_PRODUCT", V, fwd), fm), b.m("MAXIMUM", b.m("SUBTRACT", 1.0, fm), 0.001)))
-    ga = b.mixf(b.m("MINIMUM", fr, u), 1.0, s["OD2 R"], label="game alpha, no mask")
-    ga = b.sat(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("SUBTRACT", 1.0, ga), st)))
-    g.links.new(ga, go.inputs["Game Alpha"])
+    ga = b.mixf(b.m("MINIMUM", f, u), 1.0, s["OD2 R"], label="hair alpha over eyes")
+    st = b.attr("zzz_see_through_strength").outputs["Fac"]
+    g.links.new(b.sat(b.m("SUBTRACT", 1.0, b.m("MULTIPLY", b.m("SUBTRACT", 1.0, ga), st))), go.inputs["Alpha"])
+    b.new_frame("Eyes Behind This Hair", rows=8, color=(0.2, 0.22, 0.12))
+    side = b.attr("zzz_head_side", "OBJECT").outputs["Vector"]
+    rel = b.v("SUBTRACT", b.new("ShaderNodeNewGeometry").outputs["Position"], b.attr("zzz_head_pos", "OBJECT").outputs["Vector"])
+    q = b.xyz(b.v("DOT_PRODUCT", rel, side), b.v("DOT_PRODUCT", rel, fwd), b.v("DOT_PRODUCT", rel, up), label="hair in head space")
+    d = b.v("ADD", b.xyz(b.v("DOT_PRODUCT", V, side), b.v("DOT_PRODUCT", V, fwd), b.v("DOT_PRODUCT", V, up)), (0.00001, 0.00001, 0.00001), label="view in head space")
+    t0 = b.v("DIVIDE", b.v("SUBTRACT", q, b.attr("zzz_st_lo", "OBJECT").outputs["Vector"]), d)
+    t1 = b.v("DIVIDE", b.v("SUBTRACT", q, b.attr("zzz_st_hi", "OBJECT").outputs["Vector"]), d)
+    ax, ay, az = b.sepxyz(b.v("MINIMUM", t0, t1))
+    bx, by, bz = b.sepxyz(b.v("MAXIMUM", t0, t1))
+    enter = b.m("MAXIMUM", b.m("MAXIMUM", ax, ay), b.m("MAXIMUM", az, -0.05))
+    leave = b.m("MINIMUM", b.m("MINIMUM", bx, by), bz)
+    g.links.new(b.m("MULTIPLY", b.m("GREATER_THAN", leave, enter), b.attr("zzz_st_front", "OBJECT").outputs["Fac"], label="eye area"), go.inputs["Front"])
+    finish(g, go, b)
+
+
+THROUGH = 0.9
+THROUGH_EYE = 0.993
+THROUGH_MOVE = 0.12
+
+
+def through_ray():
+    g, gi, go, b = start("ZZZ Through Ray")
+    sock(g, "Ray", OUT, V)
+    sock(g, "Move", OUT, F)
+    sock(g, "Way Back", OUT, F)
+    b.new_frame("View Ray", rows=6, color=(0.15, 0.2, 0.25))
+    cp = b.new("ShaderNodeVectorTransform", "Camera position", vector_type="POINT", convert_from="CAMERA", convert_to="WORLD")
+    b.put(cp.inputs["Vector"], (0.0, 0.0, 0.0))
+    fw = b.new("ShaderNodeVectorTransform", "Camera forward", vector_type="VECTOR", convert_from="CAMERA", convert_to="WORLD")
+    b.put(fw.inputs["Vector"], (0.0, 0.0, 1.0))
+    orth = b.attr("zzz_outline_ortho", label="ortho view").outputs["Fac"]
+    rel = b.v("SUBTRACT", b.new("ShaderNodeNewGeometry").outputs["Position"], cp.outputs[0], label="from the viewer")
+    g.links.new(b.mixv(orth, b.v("NORMALIZE", rel), b.v("NORMALIZE", fw.outputs[0]), label="view ray"), go.inputs["Ray"])
+    b.new_frame("Distance", rows=4, color=(0.2, 0.22, 0.12))
+    dist = b.mixf(orth, b.v("LENGTH", rel), 10.0, label="distance")
+    g.links.new(b.m("MINIMUM", THROUGH_MOVE, b.m("MULTIPLY", dist, 0.9), label="towards the viewer"), go.inputs["Move"])
+    g.links.new(b.m("MINIMUM", THROUGH_MOVE, b.m("MULTIPLY", dist, 9.0), label="back to the eye"), go.inputs["Way Back"])
+    finish(g, go, b)
+
+
+def real_position():
+    g, gi, go, b = start("ZZZ Position")
+    sock(g, "Position", OUT, V)
+    b.new_frame("Place On The Model", rows=5, color=(0.2, 0.22, 0.12))
+    tr = b.group("ZZZ Through Ray")
+    back = b.m("MULTIPLY", tr.outputs["Way Back"], b.attr("zzz_through", "OBJECT", label="moved copy").outputs["Fac"])
+    g.links.new(b.v("ADD", b.new("ShaderNodeNewGeometry").outputs["Position"], b.v("SCALE", tr.outputs["Ray"], scale=back)), go.inputs["Position"])
+    finish(g, go, b)
+
+
+def through_hair():
+    g, gi, go, b = start("ZZZ Through Hair")
+    sock(g, "Shader", IN, S)
+    sock(g, "Strength", IN, F, THROUGH)
+    sock(g, "Shader", OUT, S)
+    sock(g, "Displacement", OUT, V)
+    b.new_frame("In Front Of The Hair", rows=4, color=(0.25, 0.15, 0.12))
+    tr = b.group("ZZZ Through Ray")
+    vd = b.new("ShaderNodeVectorDisplacement", space="WORLD")
+    b.put(vd.inputs["Vector"], b.v("SCALE", tr.outputs["Ray"], scale=b.m("MULTIPLY", tr.outputs["Move"], -1.0)))
+    b.put(vd.inputs["Midlevel"], 0.0)
+    b.put(vd.inputs["Scale"], 1.0)
+    g.links.new(vd.outputs[0], go.inputs["Displacement"])
+    b.new_frame("Only The Front Eye", rows=6, color=(0.2, 0.22, 0.12))
+    back = tr.outputs["Way Back"]
+    rc = b.new("ShaderNodeRaycast", "what is there")
+    b.put(rc.inputs["Position"], b.new("ShaderNodeNewGeometry").outputs["Position"])
+    b.put(rc.inputs["Direction"], tr.outputs["Ray"])
+    b.put(rc.inputs["Length"], b.m("ADD", back, 0.01))
+    near = b.m("MULTIPLY", rc.outputs["Is Hit"], b.m("LESS_THAN", rc.outputs["Hit Distance"], b.m("SUBTRACT", back, 0.00005)), label="something covers it")
+    b.new_frame("Copy For The Compositor", rows=4, color=(0.12, 0.2, 0.25))
+    live = b.attr("zzz_st_live", label="compositor is on").outputs["Fac"]
+    mx = b.new("ShaderNodeMixShader", "read by the compositor")
+    b.put(mx.inputs[0], b.m("MULTIPLY", b.m("MULTIPLY", b.m("SUBTRACT", 1.0, near), live), gi.outputs["Strength"]))
+    g.links.new(b.new("ShaderNodeBsdfTransparent").outputs[0], mx.inputs[1])
+    g.links.new(gi.outputs["Shader"], mx.inputs[2])
+    g.links.new(mx.outputs[0], go.inputs["Shader"])
     finish(g, go, b)
 
 
@@ -1737,9 +1779,9 @@ def alpha_mix():
     sock(g, "Surface", IN, BU)
     sock(g, "Eye", IN, BO, False)
     sock(g, "Eye Alpha", IN, F, 1.0)
+    sock(g, "Solid", IN, BO, False)
     sock(g, "See Through", IN, BO, False)
     sock(g, "See Through Alpha", IN, F, 1.0)
-    sock(g, "See Through Game Alpha", IN, F, 1.0)
     sock(g, "Transparent", IN, BO, False)
     sock(g, "Alpha", OUT, F)
     sock(g, "See Through Hair", OUT, F)
@@ -1748,10 +1790,9 @@ def alpha_mix():
     b.new_frame("Alpha", rows=6, color=(0.12, 0.2, 0.25))
     od2a = b.unbundle(G["Surface"], [("OD2 R", "FLOAT")], "Alpha = OtherData2.R")["OD2 R"]
     alpha = b.switch("FLOAT", G["Eye"], od2a, G["Eye Alpha"], "Eye alpha")
-    exact = b.attr("zzz_st_exact", label="F12 exact see-through").outputs["Fac"]
-    alpha = b.switch("FLOAT", G["See Through"], alpha, b.mixf(exact, G["See Through Alpha"], 1.0), "See-through hair alpha")
+    alpha = b.switch("FLOAT", G["Solid"], alpha, 1.0, "fringe is solid")
     b.new_frame("See-through fringe", rows=3, color=(0.12, 0.2, 0.25))
-    sth = b.switch("FLOAT", G["See Through"], 0.0, b.m("SUBTRACT", 1.0, G["See Through Game Alpha"]), "fringe see-through")
+    sth = b.switch("FLOAT", G["See Through"], 0.0, b.m("SUBTRACT", 1.0, G["See Through Alpha"]), "fringe see-through")
     b.new_frame("Hair shadow occluder", rows=4, color=(0.25, 0.2, 0.12))
     tocc = b.switch("FLOAT", G["See Through"], b.m("GREATER_THAN", alpha, 0.9), 1.0, "see-through fringe always casts (game: proxy)")
     occ = b.switch("FLOAT", G["Transparent"], 1.0, tocc, "opaque occluder")
@@ -1771,7 +1812,7 @@ def aovs():
     sock(g, "Hair Shadow Face", IN, F, 0.0)
     sock(g, "Rim", IN, BO, False)
     sock(g, "See Through Hair", IN, F, 0.0)
-    sock(g, "See Through Stencil", IN, BO, False)
+    sock(g, "See Through Front", IN, F, 0.0)
     sock(g, "Occluder", IN, F, 1.0)
     G = gi.outputs
     b.new_frame("Grade", rows=5, color=(0.15, 0.2, 0.25))
@@ -1804,8 +1845,8 @@ def aovs():
     b.new_frame("See-through", rows=4, color=(0.12, 0.2, 0.25))
     aovh = b.new("ShaderNodeOutputAOV", "AOV zzz_st_hair", aov_name="zzz_st_hair")
     g.links.new(G["See Through Hair"], aovh.inputs["Value"])
-    aove = b.new("ShaderNodeOutputAOV", "AOV zzz_st_eye", aov_name="zzz_st_eye")
-    b.put(aove.inputs["Value"], b.switch("FLOAT", G["See Through Stencil"], 0.0, 1.0, "game stencil 144"))
+    aove = b.new("ShaderNodeOutputAOV", "AOV zzz_st_front", aov_name="zzz_st_front")
+    g.links.new(G["See Through Front"], aove.inputs["Value"])
     finish(g, go, b)
 
 
@@ -1861,7 +1902,7 @@ def outline_shadow():
 
 
 def standard(name=AV_LEGACY, st=None, outline=None):
-    st = set(AV_KEYS) - {"ui"} if st is None else set(st)
+    st = set(AV_KEYS) - {"ui", "through"} if st is None else set(st)
     has = st.__contains__
     toon = outline is not True
     lines = outline is not False
@@ -1879,8 +1920,6 @@ def standard(name=AV_LEGACY, st=None, outline=None):
         sock(g, "Eye Color Map", IN, CL, parent=pt)
     if has("matcap"):
         sock(g, "MatCap Map", IN, CL, parent=pt)
-    if has("see through"):
-        sock(g, "See Through Map", IN, CL, parent=pt)
     if has("face"):
         sock(g, "Hair Shadow Map", IN, CL, parent=pt)
     pf = g.interface.new_panel("Features (switches)")
@@ -1906,7 +1945,6 @@ def standard(name=AV_LEGACY, st=None, outline=None):
         sock(g, "See Through", IN, BO, False, parent=pf)
         sock(g, "See Through Front Min", IN, F, -0.2, parent=pf, lo=-1.0, hi=0.99)
         sock(g, "See Through Up Limit", IN, F, 2.0, parent=pf, lo=0.01, hi=2.0)
-    sock(g, "See Through Stencil", IN, BO, False, parent=pf)
     sock(g, "SSS", IN, BO, True, parent=pf)
     if outline is None:
         sock(g, "Outline Pass", IN, BO, False, parent=pf)
@@ -2292,10 +2330,9 @@ def standard(name=AV_LEGACY, st=None, outline=None):
     if ey is not None:
         ain["Eye Alpha"] = ey.outputs["Alpha"]
     if has("see through"):
-        stg = b.group("ZZZ See Through", Surface=SU, Map=G["See Through Map"], Front__Min=G["See Through Front Min"],
+        stg = b.group("ZZZ See Through", Surface=SU, Front__Min=G["See Through Front Min"],
                       Up__Limit=G["See Through Up Limit"])
-        ain.update({"See Through": G["See Through"], "See Through Alpha": stg.outputs["Alpha"],
-                    "See Through Game Alpha": stg.outputs["Game Alpha"]})
+        ain.update({"Solid": True, "See Through": G["See Through"], "See Through Alpha": stg.outputs["Alpha"]})
     am = b.group("ZZZ Alpha", **{k.replace(" ", "__"): v for k, v in ain.items()})
     alpha = am.outputs["Alpha"]
     b.new_frame("AOV", rows=3, color=(0.15, 0.2, 0.25), colw=300)
@@ -2307,12 +2344,18 @@ def standard(name=AV_LEGACY, st=None, outline=None):
     b.group("ZZZ AOVs", LUT__Grade=G["LUT Grade"], Outline=hull, Face=FACE, Ambient=pick("RGBA", amb, zero),
             Hair__Shadow__Width=G["Hair Shadow Width"] if has("face") else 0.6, Hair__Shadow__Face=hsf,
             Rim=G["Rim"] if toon else False, See__Through__Hair=am.outputs["See Through Hair"],
-            See__Through__Stencil=G["See Through Stencil"], Occluder=am.outputs["Occluder"])
+            See__Through__Front=stg.outputs["Front"] if has("see through") else 0.0,
+            Occluder=am.outputs["Occluder"])
     final = LIT
     if has("transparent"):
         final = b.group("ZZZ Transparency", Shader=LIT, Alpha=alpha, Transparent=G["Transparent"],
                         Additive=G["Additive"]).outputs["Shader"]
     final = b.group("ZZZ Dither Fade", Shader=final, Fade=G["Dither Fade"]).outputs["Shader"]
+    if has("through"):
+        b.new_frame("Through Hair", rows=3, color=(0.12, 0.2, 0.25), colw=300)
+        th = b.group("ZZZ Through Hair", Shader=final, Strength=THROUGH_EYE if has("eye") else THROUGH)
+        final = th.outputs["Shader"]
+        g.links.new(th.outputs["Displacement"], go.inputs["Displacement"])
     if lines:
         b.new_frame(None, rows=3, color=(0.25, 0.15, 0.12), colw=300)
         final = pick("SHADER", final, b.group("ZZZ Outline Shadow", Shader=final).outputs["Shader"], "Outline Pass")
@@ -2775,7 +2818,9 @@ def glitch_blocks():
     b.new_frame("Screen UV", rows=8, color=(0.15, 0.2, 0.25))
     win = b.new("ShaderNodeTexCoord").outputs["Window"]
     s = b.v("MULTIPLY_ADD", win, (2.0, 2.0, 0.0), (-1.0, -1.0, 0.0), label="(screen - .5) x 2")
-    asp = b.attr("zzz_screen_aspect", "VIEW_LAYER", "width / height").outputs["Fac"]
+    rx, ry, ax, ay = (b.attr("render." + n, "VIEW_LAYER", n).outputs["Fac"]
+                      for n in ("resolution_x", "resolution_y", "pixel_aspect_x", "pixel_aspect_y"))
+    asp = b.m("DIVIDE", b.m("MULTIPLY", rx, ax), b.m("MAXIMUM", b.m("MULTIPLY", ry, ay), 1.0), label="width / height")
     s = b.v("MULTIPLY", s, b.xyz(asp, 1.0, 0.0), label="x aspect")
     uv = b.v("MULTIPLY_ADD", s, G["Tiling"], b.v("ADD", G["Offset"], (0.5, 0.5, 0.0)), label="x ST + .5")
     t = b.m("FRACT", fx_time(b), label="frac(t)")
@@ -3787,17 +3832,16 @@ def avatar_users(name):
 
 ONLY = globals().get("ONLY_SHADERS")
 if ONLY:
-    anchor = bpy.data.node_groups.get(AV_ANCHOR)
     for name, stages, ol in ONLY:
         sg = standard(name, stages, bool(ol))
         sg.use_fake_user = False
-        if anchor is not None:
-            sg["gs_keep"] = {AV_ANCHOR: anchor}
     result = {n: len(bpy.data.node_groups[n].nodes) for n, s, o in ONLY}
 else:
     scene_props()
     sun_dir()
     id_values()
+    through_ray()
+    real_position()
     light()
     surface()
     eye()
@@ -3817,6 +3861,7 @@ else:
     secondary_emission()
     screen_image()
     see_through()
+    through_hair()
     cast_shadow()
     outline_hull()
     outline_color()
@@ -3887,8 +3932,8 @@ else:
     for t in bpy.data.node_groups:
         if t.get("zzz_avatar") or t.name == AV_LEGACY:
             t.use_fake_user = False
-            t["gs_keep"] = {AV_ANCHOR: anchor}
-            if "gs_groups" in t.keys():
-                del t["gs_groups"]
+            for k in ("gs_keep", "gs_groups"):
+                if k in t.keys():
+                    del t[k]
     result = {t.name: len(t.nodes) for t in built}
     result.update({n: len(bpy.data.node_groups[n].nodes) for n, s, o in composed})

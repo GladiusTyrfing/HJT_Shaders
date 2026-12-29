@@ -3,7 +3,8 @@ import bpy
 OF = "gs_outline_of"
 KIND = "gi_shell_kind"
 OUTLINE = "GI Outline"
-GROUPS = ("GI Outline GN", "GI Shell Fur GN")
+GROUPS = ("GI Outline GN", "GI Shell Fur GN", "GI Hair Mask GN")
+OWN_KEYS = ("gi_shell_fur_of", "gi_hair_mask_of")
 
 
 def modifier(h, kind, group):
@@ -54,12 +55,12 @@ def drop(h):
         bpy.data.meshes.remove(me)
 
 
-def claim(col, kinds, group, of=OF, skip=None):
+def claim(col, kinds, group, of=OF):
     inside = {o.name for o in col.all_objects}
     own = {o.name for o in col.all_objects if o.type == "MESH" and not o.get(OF)}
     rows = []
     for h in bpy.data.objects:
-        if h.library is not None or not h.get(of) or (skip and h.get(skip)):
+        if h.library is not None or not h.get(of) or (of == OF and any(h.get(k) for k in OWN_KEYS)):
             continue
         kind = h.get(KIND) or next((k for k in kinds if h.modifiers.get(k)), kinds[-1])
         mod = modifier(h, kind, group)
@@ -96,6 +97,13 @@ def take(found, o, kind, suffix, of=OF):
     h[of] = o.name
     h[KIND] = kind
     return h
+
+
+def same_eye(h, o):
+    try:
+        h.hide_set(o.hide_get())
+    except RuntimeError:
+        pass
 
 
 def own_modifier(h, kind, group):

@@ -7,6 +7,7 @@ import bpy
 BUILT = "gi_built"
 CHANGED = "gi_user_changed"
 NODE_KEY = "gi_node_key"
+BUILDING = "gi_building"
 SHADER = "shader"
 SETTINGS = ("surface_render_method", "use_backface_culling", "use_backface_culling_shadow", "use_transparency_overlap")
 
@@ -21,7 +22,7 @@ def materials(col):
         for k in ("gi_outline_mat", "gi_nightsoul_mat"):
             add(bpy.data.materials.get(str(m.get(k, ""))))
 
-    for o in col.all_objects:
+    for o in list(col.all_objects):
         if o.type != "MESH":
             continue
         for m in [*o.data.materials, *(s.material for s in o.material_slots)]:
@@ -153,10 +154,12 @@ def _diff(m, form):
 
 def collect(col, reset=False):
     form = str(col.get("gi_form", "1"))
+    stopped = BUILDING in col
+    col[BUILDING] = 1
     n = 0
     for m in materials(col):
         old = None if reset else _load(m.get(CHANGED))
-        new = None if reset else _diff(m, form)
+        new = None if reset or stopped else _diff(m, form)
         if old and new:
             for k, ent in new["nodes"].items():
                 have = old["nodes"].setdefault(k, {})
@@ -213,4 +216,6 @@ def finish(col):
             kept += _apply(m, changed)
         if CHANGED in m:
             del m[CHANGED]
+    if BUILDING in col:
+        del col[BUILDING]
     return kept

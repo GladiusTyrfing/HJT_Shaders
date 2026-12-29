@@ -72,8 +72,6 @@ GLOBAL = [("Light Area", "FLOAT", 0.55), ("Shadow Ramp Width", "FLOAT", 1.0), ("
           ("Leather Reflect Scale", "FLOAT", 1.0), ("Leather Reflect Offset", "FLOAT", 0.5)]
 SEE = [("Hair Transparent Value", "FLOAT", 0.5), ("Use Hair Alpha Limitation", "FLOAT", 0.0), ("Use Hair Alpha Mask", "FLOAT", 0.0),
        ("Hair Trans Remap Hori", "VECTOR", (5.0, 4.0, 0.0)), ("Hair Trans Remap Vert", "VECTOR", (1.5385, 0.0, 0.0))]
-HSH = [("Hair Shadow Extrusion", "FLOAT", 1.0), ("Hair Shadow Stencil Shift", "VECTOR", (0.0, 0.0, 0.0)),
-       ("Hair Shadow Vertical Remap", "VECTOR", (1.0, 0.0, 0.0)), ("Hair Shadow Light Shift", "FLOAT", 0.0)]
 EYE = [("Eye Disc Center", "VECTOR", (0.5, 0.5, 0.0)), ("Eye Disc Radius", "FLOAT", 0.4),
        ("Eye Disc Feather", "FLOAT", 0.065), ("Eye Parallax Scale", "FLOAT", 0.2), ("Eye Depth Power", "FLOAT", 1.2),
        ("Eye Iris Center", "VECTOR", (0.5, 0.5, 0.0)), ("Eye Iris Scale", "VECTOR", (1.0, 1.0, 0.0)),
@@ -90,17 +88,19 @@ for _k in (1, 2, 3):
             ("L%d Pivot" % _k, "VECTOR", (0.5, 0.5, 0.0)), ("L%d Rot Speed" % _k, "FLOAT", 0.0),
             ("L%d Rot Offset" % _k, "FLOAT", 0.0), ("L%d Sine Dir" % _k, "VECTOR", (0.0, 0.0, 0.0)),
             ("L%d Sine Speed" % _k, "FLOAT", 0.0), ("L%d Sine Amp" % _k, "FLOAT", 0.0),
-            ("L%d Use Ramp" % _k, "FLOAT", 0.0), ("L%d Ramp Strength" % _k, "FLOAT", 1.0),
-            ("L%d Ramp Blend" % _k, "FLOAT", 0.0)]
+            ("L%d Ramp On" % _k, "FLOAT", 0.0), ("L%d Ramp Strength" % _k, "FLOAT", 1.0),
+            ("L%d Ramp Blend" % _k, "FLOAT", 0.0), ("L%d Ramp Direction" % _k, "VECTOR", (1.0, 0.0, 0.0))]
 RING = [("Tint", "RGBA"), ("Intensity", "FLOAT"), ("Blend", "FLOAT"), ("Parallax", "FLOAT"), ("Scroll", "VECTOR"),
         ("Scale", "VECTOR"), ("Pivot", "VECTOR"), ("Rot Speed", "FLOAT"), ("Rot Offset", "FLOAT"), ("Sine Dir", "VECTOR"),
-        ("Sine Speed", "FLOAT"), ("Sine Amp", "FLOAT"), ("Use Ramp", "FLOAT"), ("Ramp Strength", "FLOAT"), ("Ramp Blend", "FLOAT")]
+        ("Sine Speed", "FLOAT"), ("Sine Amp", "FLOAT"), ("Ramp On", "FLOAT"), ("Ramp Strength", "FLOAT"), ("Ramp Blend", "FLOAT"),
+        ("Ramp Direction", "VECTOR")]
 EYE += [("Matcap Intensity", "FLOAT", 0.0), ("Matcap Blend", "FLOAT", 0.0), ("Matcap Spherical Lerp", "FLOAT", 0.3),
         ("Matcap Invert UV", "VECTOR", (0.0, 0.0, 0.0)), ("Matcap Threshold", "FLOAT", 0.5),
         ("Matcap Smoothness", "FLOAT", 0.5), ("Matcap Use Binary", "FLOAT", 0.0), ("Matcap Tint", "RGBA", (1.0, 1.0, 1.0)),
         ("Highlight Color", "RGBA", (1.0, 1.0, 1.0)), ("Highlight Intensity", "FLOAT", 1.0),
         ("Highlight Center", "FLOAT", 0.5), ("Highlight Invert", "FLOAT", 0.0), ("Highlight Use Ramp", "FLOAT", 0.0),
-        ("Highlight Ramp Width", "FLOAT", 1.0)]
+        ("Highlight Ramp Width", "FLOAT", 1.0), ("Highlight Rotation", "FLOAT", 0.0),
+        ("Highlight Pivot", "VECTOR", (0.5, 0.5, 0.0))]
 WEAPON = [("Weapon Mask From Main Alpha", "BOOLEAN", False), ("Emission ADD Color", "RGBA", (1.0, 1.0, 1.0)),
           ("Emission ADD Scale", "FLOAT", 0.0), ("Emission ADD Warp Soft", "FLOAT", 1.0),
           ("Emission ADD Warp Scale", "VECTOR", (1.0, 1.0, 0.0)), ("Emission ADD Warp Offset", "VECTOR", (0.0, 0.0, 0.0)),
@@ -207,7 +207,8 @@ SLIME_MAPS = (("Albedo", "RGBA"), ("Mask 1", "RGBA"), ("Mask 2", "RGBA"), ("Norm
               ("Ice Mask", "RGBA"), ("Pattern", "RGBA"), ("Cube", "RGBA"), ("Electric Mask", "RGBA"))
 TEXIN = [("Main Tex", "RGBA"), ("Main Alpha", "FLOAT"), ("LightMap Color", "RGBA"), ("LightMap Alpha", "FLOAT"),
          ("LightMap Smooth", "RGBA")]
-EYE_TEX = ("Eye Main", "Eye Layer 1", "Eye Layer 2", "Eye Layer 3", "Eye Mask Matcap", "Eye Highlight SDF", "Eye Highlight Ramp")
+EYE_TEX = ("Eye Main", "Eye Layer 1", "Eye Layer 2", "Eye Layer 3", "Eye Layer Ramp", "Eye Mask Matcap", "Eye Highlight SDF",
+           "Eye Highlight Ramp")
 PARAMS = [(n, t) for n, t, d in GLOBAL] + [("%s %d" % (n, k), t) for n, t, d in PER_ID for k in range(1, 6)]
 IDP = [(n, t) for n, t, d in PER_ID]
 MASKW = [("Mask %d" % k, "FLOAT") for k in range(2, 6)]
@@ -1224,6 +1225,7 @@ def combine_group():
     sock(g, "Emission Bloom", IN, BO, False)
     sock(g, "Bloom Color", IN, C, WHITE)
     sock(g, "Bloom Scale", IN, F, 1.3)
+    sock(g, "Keep Brightness", IN, F, 0.0)
     sock(g, "Back Face Outline", IN, BO, False)
     sock(g, "Back Face Color", IN, C, BLACK)
     sock(g, "Diffuse Light", OUT, C)
@@ -1282,7 +1284,7 @@ def combine_group():
     cr, cg, cb = b.sep(col)
     mx = b.m("MAXIMUM", b.m("MAXIMUM", cr, cg), cb)
     over = b.m("GREATER_THAN", mx, 1.0)
-    target = b.mixf(es, b.m("MINIMUM", mx, 1.1), mx)
+    target = b.mixf(b.m("MAXIMUM", es, G["Keep Brightness"]), b.m("MINIMUM", mx, 1.1), mx)
     scale = b.mixf(over, 1.0, b.m("DIVIDE", target, b.m("MAXIMUM", mx, 1e-4)))
     col = b.v("SCALE", col, scale=scale)
     b.new_frame("Emission Bloom (GraniteSimple, Effect_MonsterDie): unlit glow = bloom colour x lit colour / max(1, max "
@@ -1403,71 +1405,40 @@ def expression_group():
 
 def see_through_group():
     g, gi, go, b = start("GI See Through")
-    sock(g, "Mask", IN, CL)
     sock(g, "Alpha Mask", IN, F, 1.0)
     for n, t, d in SEE:
         sock(g, n, IN, SOCK[t], d)
     sock(g, "Alpha", OUT, F)
     G = gi.outputs
-    b.new_frame("Head Frame", rows=7, color=(0.2, 0.15, 0.12))
-    hf = b.attr("gi_head_fwd", "OBJECT").outputs["Vector"]
-    hr = b.attr("gi_head_right", "OBJECT").outputs["Vector"]
-    hu = b.attr("gi_head_up", "OBJECT").outputs["Vector"]
-    hp = b.attr("gi_head_pos", "OBJECT").outputs["Vector"]
+    b.new_frame("Ray Behind Hair", rows=5, color=(0.15, 0.2, 0.25))
     geo = b.new("ShaderNodeNewGeometry")
-    inc = geo.outputs["Incoming"]
-    lo = b.attr("gi_eye_lo", "OBJECT").outputs["Vector"]
-    size = b.attr("gi_eye_size", "OBJECT").outputs["Vector"]
-    los, lou, plane = b.sepxyz(lo, "mask rect min (right, up), eye plane depth")
-    sx, sy, _ = b.sepxyz(size, "mask rect size")
-    dmin, drange, _ = b.sepxyz(b.attr("gi_eye_depth", "OBJECT").outputs["Vector"], "baked depth (min, range)")
-    b.new_frame("View Ray", rows=7, color=(0.15, 0.2, 0.25))
-    rel = b.v("SUBTRACT", geo.outputs["Position"], hp, label="hair - head")
-    dirv = b.v("SCALE", inc, scale=-1.0)
-    s0, u0, f0 = b.v("DOT_PRODUCT", rel, hr), b.v("DOT_PRODUCT", rel, hu), b.v("DOT_PRODUCT", rel, hf)
-    ds, du, df = b.v("DOT_PRODUCT", dirv, hr), b.v("DOT_PRODUCT", dirv, hu), b.v("DOT_PRODUCT", dirv, hf)
-    facing = b.m("LESS_THAN", df, -0.15, label="into the face")
-    dfs = b.m("MINIMUM", df, -0.15)
-    fbot, ftop, _ = b.sepxyz(b.attr("gi_eye_band", "OBJECT").outputs["Vector"], "eye depth band")
-    t0 = b.m("MAXIMUM", b.m("DIVIDE", b.m("SUBTRACT", ftop, f0), dfs), 0.0, label="t band front")
-    t1 = b.m("DIVIDE", b.m("SUBTRACT", fbot, f0), dfs, label="t band back")
-    b.new_frame("Sheet Lookup", rows=7, color=(0.22, 0.15, 0.2))
-    ci, co = b.closure([("T", "FLOAT")], [("Below", "FLOAT"), ("Zone", "FLOAT")], "Look")
-    t = ci.outputs["T"]
-    uu = b.m("DIVIDE", b.m("SUBTRACT", b.m("MULTIPLY_ADD", ds, t, s0), los), sx)
-    ww = b.m("DIVIDE", b.m("SUBTRACT", b.m("MULTIPLY_ADD", du, t, u0), lou), sy)
-    mk = b.evaluate(G["Mask"], [("UV", "VECTOR", b.xyz(uu, ww, 0.0))], [("Color", "RGBA"), ("Alpha", "FLOAT")],
-                    "Eye map")
-    _, mg, mb = b.sep(mk["Color"])
-    b.put(co.inputs["Below"], b.m("LESS_THAN", b.m("MULTIPLY_ADD", df, t, f0), b.m("MULTIPLY_ADD", mb, drange, dmin)))
-    b.put(co.inputs["Zone"], mg)
-    look = co.outputs[0]
+    away = b.v("SCALE", geo.outputs["Incoming"], scale=-1.0, label="away from viewer")
+    ray = b.new("ShaderNodeRaycast", "behind the hair")
+    b.put(ray.inputs["Position"], geo.outputs["Position"])
+    b.put(ray.inputs["Direction"], away)
+    b.put(ray.inputs["Length"], 10.0)
+    b.new_frame("Hit In Head Space", rows=6, color=(0.2, 0.15, 0.12))
+    hf = b.attr("gi_head_fwd", "OBJECT").outputs["Vector"]
+    rel = b.v("SUBTRACT", ray.outputs["Hit Position"], b.attr("gi_head_pos", "OBJECT").outputs["Vector"], label="hit - head")
+    side = b.v("DOT_PRODUCT", rel, b.attr("gi_head_right", "OBJECT").outputs["Vector"], label="right")
+    high = b.v("DOT_PRODUCT", rel, b.attr("gi_head_up", "OBJECT").outputs["Vector"], label="up")
+    deep = b.v("DOT_PRODUCT", rel, hf, label="forward")
+    b.new_frame("Eye Box", rows=8, color=(0.22, 0.15, 0.2))
+    ls, lu, _ = b.sepxyz(b.attr("gi_eye_lo", "OBJECT").outputs["Vector"], "box corner")
+    ss, su, _ = b.sepxyz(b.attr("gi_eye_size", "OBJECT").outputs["Vector"], "box size")
+    fa, fb, _ = b.sepxyz(b.attr("gi_eye_band", "OBJECT").outputs["Vector"], "box depth")
 
-    def call(tv, label):
-        return b.evaluate(look, [("T", "FLOAT", tv)], [("Below", "FLOAT"), ("Zone", "FLOAT")], label)
+    def inside(x, lo, size, label, edge=0.01):
+        half = b.m("MULTIPLY", size, 0.5)
+        off = b.m("ABSOLUTE", b.m("SUBTRACT", b.m("SUBTRACT", x, lo), half))
+        return b.m("LESS_THAN", off, b.m("ADD", half, edge), label=label)
 
-    b.new_frame("March", rows=7, color=(0.25, 0.15, 0.12))
-    steps = 12
-    ri, ro = b.repeat([("Found", "FLOAT", 0.0), ("Lo", "FLOAT", t0), ("Hi", "FLOAT", t1), ("Prev", "FLOAT", t0)],
-                      steps, "March")
-    ti = b.m("MULTIPLY_ADD", b.m("SUBTRACT", t1, t0),
-             b.m("DIVIDE", b.m("ADD", ri.outputs["Iteration"], 1.0), float(steps)), t0, label="t")
-    first = b.m("MULTIPLY", call(ti, "Look")["Below"], b.m("SUBTRACT", 1.0, ri.outputs["Found"]))
-    b.put(ro.inputs["Lo"], b.mixf(first, ri.outputs["Lo"], ri.outputs["Prev"]))
-    b.put(ro.inputs["Hi"], b.mixf(first, ri.outputs["Hi"], ti))
-    b.put(ro.inputs["Found"], b.m("MAXIMUM", ri.outputs["Found"], first))
-    b.put(ro.inputs["Prev"], ti)
-    b.new_frame("Bisect", rows=7, color=(0.25, 0.15, 0.12))
-    bi, bo = b.repeat([("Lo", "FLOAT", ro.outputs["Lo"]), ("Hi", "FLOAT", ro.outputs["Hi"])], 4, "Bisect")
-    mid = b.m("MULTIPLY", b.m("ADD", bi.outputs["Lo"], bi.outputs["Hi"]), 0.5, label="mid")
-    below = call(mid, "Look")["Below"]
-    b.put(bo.inputs["Hi"], b.mixf(below, bi.outputs["Hi"], mid))
-    b.put(bo.inputs["Lo"], b.mixf(below, mid, bi.outputs["Lo"]))
-    b.new_frame("Eye Zone", rows=7, color=(0.22, 0.15, 0.2))
-    zone = b.m("GREATER_THAN", call(bo.outputs["Hi"], "Look")["Zone"], 0.5)
-    ahead = b.m("GREATER_THAN", t1, 0.0005, label="eyes behind hair")
-    cover = b.m("MULTIPLY", b.m("MULTIPLY", facing, ahead), b.m("MULTIPLY", ro.outputs["Found"], zone),
-                label="hair over eyes")
+    box = b.m("MULTIPLY", inside(side, ls, ss, "in width"), inside(high, lu, su, "in height"))
+    box = b.m("MULTIPLY", box, inside(deep, fa, b.m("SUBTRACT", fb, fa), "in depth", 0.005), label="in the eye box")
+    built = b.m("GREATER_THAN", ss, 0.0, label="box is set")
+    b.new_frame("Eyes Behind Hair", rows=4, color=(0.25, 0.15, 0.12))
+    facing = b.m("LESS_THAN", b.v("DOT_PRODUCT", away, hf), -0.15, label="into the face")
+    cover = b.m("MULTIPLY", b.m("MULTIPLY", facing, built), b.m("MULTIPLY", box, ray.outputs["Is Hit"]), label="hair over eyes")
     b.new_frame("Hair Alpha Mask", rows=3, color=(0.15, 0.2, 0.15))
     ign = b.attr("gi_see_through_ignore_mask", "VIEW_LAYER").outputs["Fac"]
     use = b.m("MULTIPLY", b.m("GREATER_THAN", G["Use Hair Alpha Mask"], 0.5), b.m("LESS_THAN", ign, 0.5),
@@ -1717,6 +1688,7 @@ def eye_rings_group():
     sock(g, "Eye", IN, BU)
     for k in (1, 2, 3):
         sock(g, "Eye Layer %d" % k, IN, CL)
+    sock(g, "Eye Layer Ramp", IN, CL)
     for n, t, d in EYE:
         if n in EYE_RING:
             sock(g, n, IN, SOCK[t], d)
@@ -1733,8 +1705,9 @@ def eye_rings_group():
     col = G["Color"]
     tm = b.attr("gi_time", "VIEW_LAYER").outputs["Fac"]
     b.new_frame("Ring Layer", rows=14, color=(0.2, 0.22, 0.12))
-    ci, co = b.closure([("Color", "RGBA"), ("Params", "BUNDLE"), ("Map", "CLOSURE")], [("Color", "RGBA")], "Ring Layer")
-    P = b.unbundle(ci.outputs["Params"], [(n, t) for n, t in RING], "Layer values")
+    ci, co = b.closure([("Color", "RGBA"), ("Params", "BUNDLE"), ("Map", "CLOSURE"), ("Ramp Map", "CLOSURE")],
+                       [("Color", "RGBA")], "Ring Layer")
+    P = b.unbundle(ci.outputs["Params"], RING + [("Ramp Row", "FLOAT")], "Layer values")
     cin = ci.outputs["Color"]
     pk = b.m("MULTIPLY", b.m("MULTIPLY", m, P["Parallax"]), -1.0)
     sxk, syk = vxy(P["Scroll"])
@@ -1760,13 +1733,18 @@ def eye_rings_group():
     b.put(lt.inputs[7], P["Tint"])
     lt = lt.outputs[2]
     b.new_frame("Ring Ramp", rows=8, color=(0.2, 0.22, 0.12))
-    rs = P["Ramp Strength"]
-    ramp_add = b.v("ADD", lt, b.xyz(rs, rs, rs))
-    ramp_mul = b.mixc(rs, lt, lt)
-    ramp_rep = b.mixc(rs, lt, WHITE)
+    rs = b.sat(P["Ramp Strength"])
+    rdir = P["Ramp Direction"]
+    rdir = b.mixv(b.m("GREATER_THAN", b.v("LENGTH", rdir), 1e-5), (1.0, 0.0, 0.0), b.v("NORMALIZE", rdir))
+    rpos = b.sat(b.m("ADD", b.v("DOT_PRODUCT", b.v("SUBTRACT", E["UV"], (0.5, 0.5, 0.0)), rdir), 0.5))
+    rc = b.evaluate(ci.outputs["Ramp Map"], [("UV", "VECTOR", b.xyz(rpos, P["Ramp Row"], 0.0))],
+                    [("Color", "RGBA"), ("Alpha", "FLOAT")], "layer ramp")["Color"]
+    ramp_add = b.v("ADD", lt, b.v("SCALE", rc, scale=rs))
+    ramp_mul = b.mixc(rs, lt, b.v("MULTIPLY", lt, rc))
+    ramp_rep = b.mixc(rs, lt, rc)
     rl = b.index_switch("RGBA", b.m("MINIMUM", b.m("ROUND", P["Ramp Blend"]), 2.0), [ramp_add, ramp_mul, ramp_rep],
                         "ramp blend")
-    lt = b.mixc(b.m("GREATER_THAN", P["Use Ramp"], 0.5), lt, rl)
+    lt = b.mixc(b.m("GREATER_THAN", P["Ramp On"], 0.5), lt, rl)
     b.new_frame("Ring Blend", rows=8, color=(0.2, 0.22, 0.12))
     I = P["Intensity"]
     li = b.v("SCALE", lt, scale=I)
@@ -1785,9 +1763,11 @@ def eye_rings_group():
     ring = co.outputs[0]
     b.new_frame("Ring Layers 1-3", rows=9, color=(0.2, 0.22, 0.12))
     for k in (1, 2, 3):
-        bun = b.bundle([(n, t, G["L%d %s" % (k, n)]) for n, t in RING], "Layer %d" % k)
+        bun = b.bundle([(n, t, G["L%d %s" % (k, n)]) for n, t in RING] + [("Ramp Row", "FLOAT", 1.125 - 0.25 * k)],
+                       "Layer %d" % k)
         ev = b.evaluate(ring, [("Color", "RGBA", col), ("Params", "BUNDLE", bun),
-                               ("Map", "CLOSURE", G["Eye Layer %d" % k])], [("Color", "RGBA")], "Layer %d" % k)
+                               ("Map", "CLOSURE", G["Eye Layer %d" % k]),
+                               ("Ramp Map", "CLOSURE", G["Eye Layer Ramp"])], [("Color", "RGBA")], "Layer %d" % k)
         col = b.switch("RGBA", G["L%d On" % k], col, ev["Color"], "Layer %d" % k)
     b.link(col, go.inputs["Color"])
     finish(g, go, b)
@@ -1852,7 +1832,11 @@ def eye_finish_group():
     col = b.v("ADD", col, b.mixc(G["Matcap Blend"], mcv, b.v("MULTIPLY", col, mcv)))
     eye = b.mixc(m, bc, col, "base outside the disc")
     b.new_frame("Highlight Quads", rows=8, color=(0.2, 0.2, 0.2))
-    hs, _ = tex("Eye Highlight SDF", uv0, "highlight SDF")
+    hrot = b.new("ShaderNodeVectorRotate", "highlight rotation", rotation_type="Z_AXIS", invert=True)
+    b.put(hrot.inputs["Vector"], uv0)
+    b.put(hrot.inputs["Center"], G["Highlight Pivot"])
+    b.put(hrot.inputs["Angle"], G["Highlight Rotation"])
+    hs, _ = tex("Eye Highlight SDF", hrot.outputs["Vector"], "highlight SDF")
     hv = b.sep(hs)[0]
     hv = b.mixf(G["Highlight Invert"], hv, b.m("SUBTRACT", 1.0, hv))
     hv = b.m("SUBTRACT", hv, b.sat(G["Highlight Center"]))
@@ -1906,55 +1890,6 @@ def eye_uber_group():
     b.link(fin.outputs["Color"], go.inputs["Color"])
     b.link(fin.outputs["Shadow Color"], go.inputs["Shadow Color"])
     b.link(fin.outputs["Alpha"], go.inputs["Alpha"])
-    finish(g, go, b)
-
-
-def hair_shadow_group():
-    g, gi, go, b = start("GI Hair Shadow Map")
-    sock(g, "Eye Mask", IN, CL)
-    sock(g, "Hair Map", IN, CL)
-    for n, t, d in HSH:
-        sock(g, n, IN, SOCK[t], d)
-    sock(g, "Lit", OUT, F)
-    G = gi.outputs
-    b.new_frame("Pixel in head space (object props: head axes, baked eye rect and hair map rect)", rows=8,
-                color=(0.2, 0.15, 0.12))
-    hf = b.attr("gi_head_fwd", "OBJECT").outputs["Vector"]
-    hr = b.attr("gi_head_right", "OBJECT").outputs["Vector"]
-    hu = b.attr("gi_head_up", "OBJECT").outputs["Vector"]
-    hp = b.attr("gi_head_pos", "OBJECT").outputs["Vector"]
-    elo, esz = b.sepxyz(b.attr("gi_eye_lo", "OBJECT").outputs["Vector"]), \
-        b.sepxyz(b.attr("gi_eye_size", "OBJECT").outputs["Vector"])
-    hlo, hsz = b.sepxyz(b.attr("gi_hs_lo", "OBJECT").outputs["Vector"]), \
-        b.sepxyz(b.attr("gi_hs_size", "OBJECT").outputs["Vector"])
-    geo = b.new("ShaderNodeNewGeometry")
-    inc = geo.outputs["Incoming"]
-    rel = b.v("SUBTRACT", geo.outputs["Position"], hp)
-    s, u, f = b.v("DOT_PRODUCT", rel, hr), b.v("DOT_PRODUCT", rel, hu), b.v("DOT_PRODUCT", rel, hf)
-    b.new_frame("Eye region (game: hair shadow is only kept on stencil-165 pixels)", rows=5,
-                color=(0.22, 0.15, 0.2))
-    eu = b.m("DIVIDE", b.m("SUBTRACT", s, elo[0]), esz[0])
-    ev = b.m("DIVIDE", b.m("SUBTRACT", u, elo[1]), esz[1])
-    emk = b.evaluate(G["Eye Mask"], [("UV", "VECTOR", b.xyz(eu, ev, 0.0))], [("Color", "RGBA"), ("Alpha", "FLOAT")],
-                     "eye mask")
-    em = b.m("MAXIMUM", b.m("GREATER_THAN", b.sep(emk["Color"])[0], 0.5), b.m("GREATER_THAN", emk["Alpha"], 0.5))
-    b.new_frame("Game hair-shadow pass: hair squeezed by _HairShadowExtrusion, moved down by "
-                "(1 + shift.y) * 7.5 mm * (1 - sat(dot(up, V) * remap.x - remap.y)), sideways by shift.x * 4.5 mm", rows=10, color=(0.15, 0.2, 0.25))
-    shx, shy, _ = b.sepxyz(G["Hair Shadow Stencil Shift"])
-    vrx, vry, _ = b.sepxyz(G["Hair Shadow Vertical Remap"])
-    down = b.m("MULTIPLY", b.m("MULTIPLY", b.m("ADD", shy, 1.0), 0.0075),
-               b.m("SUBTRACT", 1.0, b.sat(b.m("MULTIPLY_ADD", b.v("DOT_PRODUCT", hu, inc), vrx,
-                                                b.m("MULTIPLY", vry, -1.0)))))
-    sh_s = b.m("ADD", s, b.m("MULTIPLY", b.m("ADD", shx, G["Hair Shadow Light Shift"]), 0.0045))
-    sh_s = b.m("DIVIDE", sh_s, b.m("MAXIMUM", G["Hair Shadow Extrusion"], 0.01))
-    sh_u = b.m("ADD", u, down)
-    b.new_frame("Hair map: R = hair lying in front of the face (head-space front view); shadow = eye region x hair", rows=7, color=(0.2, 0.22, 0.12))
-    hm = b.evaluate(G["Hair Map"], [("UV", "VECTOR", b.xyz(b.m("DIVIDE", b.m("SUBTRACT", sh_s, hlo[0]), hsz[0]),
-                                                             b.m("DIVIDE", b.m("SUBTRACT", sh_u, hlo[1]), hsz[1]),
-                                                             0.0))], [("Color", "RGBA")], "hair map")["Color"]
-    cov = b.sep(hm, "hair")[0]
-    shadow = b.m("MULTIPLY", em, b.m("GREATER_THAN", cov, 0.5))
-    b.link(b.m("SUBTRACT", 1.0, shadow), go.inputs["Lit"])
     finish(g, go, b)
 
 
@@ -10034,12 +9969,10 @@ def stage_socks():
         "eye": ("Eye Uber",) + EYE_TEX + names(EYE),
         "depth eye": ("Depth Eye", "Depth Eye Maps") + names(DEYE),
         "eye mask": ("Use Eye Mask", "Eye Mask"),
-        "see through": ("See Through", "See Through Mask", "Stencil Source") + names(SEE),
+        "see through": ("See Through", "Stencil Source") + names(SEE),
         "veil": names(VEIL),
         "veil eyes": (),
-        "hair shadow": ("Hair Shadow", "Hair Shadow Screen Space", "Hair Shadow Caster", "Hair Shadow Width", "See Through Mask",
-                        "Stencil Source",
-                        "Hair Cover Map") + names(HSH),
+        "hair shadow": ("Hair Shadow", "Hair Shadow Screen Space", "Hair Shadow Caster", "Hair Shadow Width", "Stencil Source"),
         "outline shell": ("Outline Shell",) + tuple("Shell " + n for n, t, d in OUTLINE),
         "weapon": WEAPON_FEAT + ("Weapon Maps", "Weapon Mask") + names(WEAPON),
         "music": ("Weapon Music", "Main Box", "Music Maps", "Music Mask") + names(MUSIC),
@@ -10244,6 +10177,9 @@ def rim_aov_group():
     rz.aov_name = "gi_rim_z"
     b.put(rz.inputs["Value"], b.m("DIVIDE", 1.0, b.new("ShaderNodeCameraData", "Camera").outputs["View Z Depth"],
                                   label="anti-aliased depth"))
+    own = b.new("ShaderNodeOutputAOV", "AOV gi_character")
+    own.aov_name = "gi_character"
+    b.put(own.inputs["Value"], 1.0)
     finish(g, go, b)
 
 
@@ -10351,7 +10287,7 @@ def character_group(name, stages):
                       ("Bump Scale", F, 1.0), ("Eye Mask", C, (0.0, 0.0, 0.0))):
         put(tx, n, typ, d, closed=False)
     for n in ("Ramp", "Metal Map", "Spec Ramp", "Leather Reflect", "Leather Laser Ramp", "Face SDF", "Expression Atlas",
-              "See Through Mask", "Hair Cover Map", "Weapon Maps", "Main Box", "Music Maps", "Fire Maps", "Star Maps", "Mosaic Maps",
+              "Weapon Maps", "Main Box", "Music Maps", "Fire Maps", "Star Maps", "Mosaic Maps",
               "Parallax Maps", "Lamp Maps", "Slime Noise", "Slime Maps", "Palette Noise",
               "Palette Maps", "Necalevia Noise", "Necalevia Maps", "Devourer Maps", "Eldritch Maps", "Lerp Maps", "Abyss Maps",
               "Parallax Map", "Nbr Maps", "Starflow Maps", "Color Blend UV2 Maps", "Lava Maps", "Crystal Maps", "Frozen Maps",
@@ -10400,8 +10336,6 @@ def character_group(name, stages):
     put("Hair See Through (eyes)", "Stencil Source", F, 0.0, 0.0, 3.0)
     for n, t, d in VEIL:
         put("Veil", n, SOCK[t], d)
-    for n, t, d in HSH:
-        put("Hair Shadow (eyes)", n, SOCK[t], d)
     for n, t, d in WEAPON + MUSIC:
         put("Weapon (Weapon_Effects_Uber glow)", n, SOCK[t], d)
     for title, items in (("Weapon fire (Fire_Weapon)", FIRE), ("Weapon star (WeaponsDissolve_Star)", STAR),
@@ -10722,16 +10656,7 @@ def character_group(name, stages):
         SU = csg.outputs["Surface"]
     b.new_frame("4 Light (per light): direction, tint, dim, tone, scene shadow", rows=2, color=(0.2, 0.22, 0.12),
                 colw=300)
-    hs = 1.0
-    if on("hair shadow"):
-        hsg = b.group("GI Hair Shadow Map", Eye__Mask=I("See Through Mask"), Hair__Map=I("Hair Cover Map"))
-        feed(hsg, tuple(n for n, t, d in HSH))
-        hs = b.switch("FLOAT", I("Hair Shadow Screen Space"), hsg.outputs["Lit"], 1.0, "Screen Space: compositor instead")
-        hs = b.switch("FLOAT", I("Hair Shadow"), 1.0, hs,
-                      "Hair Shadow (fallback: game eye-region map in the shader)")
-        exp_on = b.m("GREATER_THAN", b.attr("gi_exp", "OBJECT").outputs["Factor"], 0.5, label="flipbook expression on")
-        hs = b.m("MAXIMUM", hs, exp_on, label="no eye hair shadow during a flipbook expression")
-    LI = b.group("GI Light", Normal=normal, Geo__Normal=geo.outputs["Normal"], Hair__Shadow=hs,
+    LI = b.group("GI Light", Normal=normal, Geo__Normal=geo.outputs["Normal"],
                  Self__Shadow=I("Self Shadow")).outputs["Light"]
     b.new_frame("5 Diffuse ramp / Face (Face switch)", rows=3, color=(0.15, 0.2, 0.25), colw=300)
     df = b.group("GI Diffuse", Surface=SU, ID__Params=IDPS, Params=PB, Light=LI, Ramp=I("Ramp"),
@@ -11094,12 +11019,14 @@ def character_group(name, stages):
                  Use__Lit__Effect=leon, Emission__Alpha__Add=out(sfg, "Alpha Add"),
                  Burnt=out(ddg, "Burnt"), Burnt__Color=out(ddg, "Burnt Color"))
     feed(cb, ("Emission Fix", "Shadow From Lit", "Emission Bloom", "Bloom Color", "Bloom Scale", "Back Face Outline", "Back Face Color"))
+    if on("eye"):
+        b.put(cb.inputs["Keep Brightness"], b.switch("FLOAT", I("Eye Uber"), 0.0, 1.0, "Eye Uber brightness"))
     emits = []
     sta = None
     if on("see through"):
         b.new_frame("9a See-through (game stencil 165): hair over the eye region blended; stencil AOV for the compositor",
                     rows=3, color=(0.15, 0.2, 0.25), colw=300)
-        stg = b.group("GI See Through", Mask=I("See Through Mask"), Alpha__Mask=nb)
+        stg = b.group("GI See Through", Alpha__Mask=nb)
         feed(stg, tuple(n for n, t, d in SEE))
         keeps.append((b.switch("FLOAT", I("See Through"), 1.0, stg.outputs["Alpha"], "See Through"), "see through"))
         sta = b.group("GI Stencil AOV", Stencil__Source=I("Stencil Source"), Eye__Mask=I("Eye Mask"))
@@ -11196,7 +11123,8 @@ def character_group(name, stages):
 OUTLINE = [("Outline Width", "FLOAT", 0.03), ("Max Outline Z Offset", "FLOAT", 1.0),
            ("Outline Offset Block B", "FLOAT", 0.0), ("Outline Vertex Color Passthrough", "FLOAT", 0.0),
            ("Outline Width Adjust Zs", "VECTOR", (0.01, 2.0, 6.0)),
-           ("Outline Width Adjust Scales", "VECTOR", (0.105, 0.245, 0.6)), ("Use Face Map Width", "FLOAT", 0.0)]
+           ("Outline Width Adjust Scales", "VECTOR", (0.105, 0.245, 0.6)), ("Use Face Map Width", "FLOAT", 0.0),
+           ("Outline Slope Offset", "FLOAT", 0.0)]
 for _k in range(1, 6):
     OUTLINE += [("Outline Color %d" % _k, "RGBA", (0.0, 0.0, 0.0, 1.0)), ("Color %d" % _k, "RGBA", (1.0, 1.0, 1.0, 1.0)),
                 ("Outline Intensity %d" % _k, "FLOAT", 0.0)]
@@ -11257,7 +11185,7 @@ def vertex_byte_channel(b, vc, ch):
 
 OUTLINE_HULL = ("Outline Width", "Max Outline Z Offset", "Outline Offset Block B", "Outline Width Adjust Zs",
                 "Outline Width Adjust Scales", "Use Face Map Width", "Outline Width Adjust", "Outline Width Adjust Value",
-                "Outline Width Channel")
+                "Outline Width Channel", "Outline Slope Offset")
 
 
 def outline_hull_group():
@@ -11327,12 +11255,14 @@ def outline_hull_group():
                  label="view ray (ortho: camera forward)")
     b.new_frame("Depth Bias: 2 px constant + 4 px x slope, so a shell with no width or push never ties with its own surface",
                 rows=7, color=(0.15, 0.2, 0.25))
-    nv = b.m("MAXIMUM", b.m("ABSOLUTE", b.v("DOT_PRODUCT", n, ray)), 0.7071, label="|N.V|")
+    nv = b.m("MAXIMUM", b.m("ABSOLUTE", b.v("DOT_PRODUCT", n, ray)),
+             b.mixf(b.m("GREATER_THAN", G["Outline Slope Offset"], 0.0), 0.7071, 0.1), label="|N.V|")
     tn = b.m("DIVIDE", b.m("SQRT", b.m("MAXIMUM", b.m("SUBTRACT", 1.0, b.m("MULTIPLY", nv, nv)), 0.0)), nv, label="slope tan")
     pix = b.mixf(orth, b.m("MULTIPLY", cam.outputs["View Z Depth"], tanv), b.attr("gi_outline_ortho_h", label="ortho h").outputs["Factor"],
                  label="half view height")
     pix = b.m("DIVIDE", b.m("MULTIPLY", pix, 2.0), 1080.0, label="pixel size (m)")
-    bias = b.m("MULTIPLY", pix, b.m("MULTIPLY_ADD", tn, 4.0, 2.0), label="bias 2 + slope 4 (m)")
+    bias = b.m("MULTIPLY", pix, b.m("MULTIPLY_ADD", tn, b.m("MAXIMUM", G["Outline Slope Offset"], 4.0), 2.0),
+               label="bias 2 + slope (m)")
     push = b.m("ADD", push, bias, label="push + bias")
     off = b.v("ADD", b.v("SCALE", d2, scale=w), b.v("SCALE", ray, scale=push))
     vd = b.new("ShaderNodeVectorDisplacement", space="WORLD")
@@ -11533,6 +11463,9 @@ def outline_aov_group():
     rz.aov_name = "gi_rim_z"
     b.put(rz.inputs["Value"], b.m("DIVIDE", 1.0, b.new("ShaderNodeCameraData", "Camera").outputs["View Z Depth"],
                                   label="anti-aliased depth"))
+    own = b.new("ShaderNodeOutputAOV", "AOV gi_character")
+    own.aov_name = "gi_character"
+    b.put(own.inputs["Value"], 1.0)
     finish(g, go, b)
 
 
@@ -12011,7 +11944,7 @@ def run_builder(fn, sig):
 
 ONLY = globals().get("ONLY_FAMILIES") or ()
 FULL = bool(globals().get("FULL_REBUILD"))
-STAGE_BUILDERS = (sun_dir_group, channel_pick_group, light_group, surface_group, diffuse_group, face_group, specular_group, metal_group, leather_group, rim_screen_vector, hair_shadow_vector, combine_group, game_values_group, normal_decode_group, output_group, rim_aov_group, stencil_aov_group, hair_shadow_aov_group, expression_layer_group, expression_group, see_through_group, veil_view_group, veil_group, veil_eyes_group, unlit_group, veil_shadow_group, hair_shadow_group, eye_iris_group, eye_rings_group, eye_finish_group, eye_uber_group, mask_weights_group, outline_hull_group, outline_color_group, uber_hand_group, outline_shell_mix_group, hand_cut_group, outline_aov_group, outline_group, weapon_group, music_group, fire_group, star_group, mosaic_group, parallax_group, lamp_group, skk_group, extras_group, palette_group, slime_group, triplanar_group, lava_group, vertex_ani_group, effigy_ice_group, effigy_fire_group, effigy_water_group, particle_blend_group, dissolve_group, particle_fresnel_group, rain_coat_group, particle_ramp_group, necalevia_group, devourer_group, eldritch_group, texture_line_group, death_dissolve_group, abyss_group, uv_move_group, blend_channel_group, blend_mode_group, skirk_star_group, star_cloth_group, skirk_trans_group, cloak_flow_group, effect_stages_group, nbr_specular_group, starflow_group, color_blend_uv2_group, ggx_group, crystal_surface_group, crystal_group, frozen_group, emission_ramp_group, mag_force_group, granite_group, shining_cell_group, shining_layer_group, shining_group, stockings_normal_group, stockings_group, uber_crystal_group, sdf_crack_group, fresnel_noise_group, v2_layer_group, yuv_eye_group, skin_tone_group, dissolve_lerp_group, cutoff_mask_group, status_dissolve_group, track_group, devourer_simple_group, water_animal_group, magnetic_group, tint_blend_group, data_stripe_group, iridescence_group, parallax_v2_group, metatron_decal_group, face_decal_group, shell_fur_cut_group, shell_fur_light_group, star_twinkle_group, sparkle_hash_group, sparkle_dot_group, sparkle_group, depth_eye_height_group, depth_eye_cells_group, depth_eye_stars_group, depth_eye_iris_group, depth_eye_group, light_flow_group, sdf_spec_group, metatron_line_group, mask_ramp_group, gel_tri_group, gel_segment_group, gel_bubbles_group, mermaid_blend_group, mermaid_group, char_dissolve_group, nightsoul_color_group, nightsoul_group, nightsoul_outline_group, noise_flow_group, status_frozen_group, status_petrified_group, fake_point_group, character_style_group, hair_flame_group, vat_flame_group, flame_ribbon_values_group, flame_ribbon_uvs_group, flame_ribbon_maps_group, flame_ribbon_warp_group, flame_ribbon_color_group, flame_ribbon_dissolve_group, flame_ribbon_output_group, flame_ribbon_group, hand_effect_group, glass_group, wing_dots_group, wing_lines_group, wing_reflection_group, wing_detail_group, wing_group)
+STAGE_BUILDERS = (sun_dir_group, channel_pick_group, light_group, surface_group, diffuse_group, face_group, specular_group, metal_group, leather_group, rim_screen_vector, hair_shadow_vector, combine_group, game_values_group, normal_decode_group, output_group, rim_aov_group, stencil_aov_group, hair_shadow_aov_group, expression_layer_group, expression_group, see_through_group, veil_view_group, veil_group, veil_eyes_group, unlit_group, veil_shadow_group, eye_iris_group, eye_rings_group, eye_finish_group, eye_uber_group, mask_weights_group, outline_hull_group, outline_color_group, uber_hand_group, outline_shell_mix_group, hand_cut_group, outline_aov_group, outline_group, weapon_group, music_group, fire_group, star_group, mosaic_group, parallax_group, lamp_group, skk_group, extras_group, palette_group, slime_group, triplanar_group, lava_group, vertex_ani_group, effigy_ice_group, effigy_fire_group, effigy_water_group, particle_blend_group, dissolve_group, particle_fresnel_group, rain_coat_group, particle_ramp_group, necalevia_group, devourer_group, eldritch_group, texture_line_group, death_dissolve_group, abyss_group, uv_move_group, blend_channel_group, blend_mode_group, skirk_star_group, star_cloth_group, skirk_trans_group, cloak_flow_group, effect_stages_group, nbr_specular_group, starflow_group, color_blend_uv2_group, ggx_group, crystal_surface_group, crystal_group, frozen_group, emission_ramp_group, mag_force_group, granite_group, shining_cell_group, shining_layer_group, shining_group, stockings_normal_group, stockings_group, uber_crystal_group, sdf_crack_group, fresnel_noise_group, v2_layer_group, yuv_eye_group, skin_tone_group, dissolve_lerp_group, cutoff_mask_group, status_dissolve_group, track_group, devourer_simple_group, water_animal_group, magnetic_group, tint_blend_group, data_stripe_group, iridescence_group, parallax_v2_group, metatron_decal_group, face_decal_group, shell_fur_cut_group, shell_fur_light_group, star_twinkle_group, sparkle_hash_group, sparkle_dot_group, sparkle_group, depth_eye_height_group, depth_eye_cells_group, depth_eye_stars_group, depth_eye_iris_group, depth_eye_group, light_flow_group, sdf_spec_group, metatron_line_group, mask_ramp_group, gel_tri_group, gel_segment_group, gel_bubbles_group, mermaid_blend_group, mermaid_group, char_dissolve_group, nightsoul_color_group, nightsoul_group, nightsoul_outline_group, noise_flow_group, status_frozen_group, status_petrified_group, fake_point_group, character_style_group, hair_flame_group, vat_flame_group, flame_ribbon_values_group, flame_ribbon_uvs_group, flame_ribbon_maps_group, flame_ribbon_warp_group, flame_ribbon_color_group, flame_ribbon_dissolve_group, flame_ribbon_output_group, flame_ribbon_group, hand_effect_group, glass_group, wing_dots_group, wing_lines_group, wing_reflection_group, wing_detail_group, wing_group)
 REBUILT = []
 def spec_sig():
     h = hashlib.sha1()

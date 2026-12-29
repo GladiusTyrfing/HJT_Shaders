@@ -27,22 +27,6 @@ ld.shadow_filter_radius = 1.0
 sc.eevee.use_shadows = True
 if int(sc.eevee.shadow_pool_size) < 1024:
     sc.eevee.shadow_pool_size = "1024"
-blk = bpy.data.collections.get("GI Shadow Blockers") or bpy.data.collections.new("GI Shadow Blockers")
-chars = [c for c in bpy.data.collections if c.get("gs_game") == "genshin"]
-for c in list(blk.children):
-    if c not in chars:
-        blk.children.unlink(c)
-for c in chars:
-    if c.name not in blk.children:
-        blk.children.link(c)
-for child, item in zip(blk.children, blk.collection_children):
-    item.light_linking.link_state = "EXCLUDE"
-for lo in sc.objects:
-    if lo.type == "LIGHT" and lo.data.type == "SUN" and (lo == sun or lo.name.startswith("GI_Light")
-                                                       or any(c.get("hjt_sub") == "Lights" for c in lo.users_collection)):
-        lo.data.angle = 0.0
-        lo.data.use_shadow_jitter = False
-        lo.light_linking.blocker_collection = blk
 sc.eevee.use_shadow_jitter_viewport = False
 sc.eevee.use_taa_reprojection = False
 sc.eevee.taa_samples = max(sc.eevee.taa_samples, 64)

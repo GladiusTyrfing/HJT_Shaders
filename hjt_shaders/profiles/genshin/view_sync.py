@@ -2,6 +2,7 @@ import bpy
 from bpy.app.handlers import persistent
 
 from ... import core
+from . import shells
 
 INTERVAL = 0.2
 
@@ -94,6 +95,23 @@ def sync_veils(render=False):
     for c in bpy.data.collections:
         if c.get("gi_veiled"):
             sync_veil(c, render)
+
+
+def sync_hair_masks(scene):
+    masks = [h for h in bpy.data.objects if h.get("gi_hair_mask_of")]
+    if not masks:
+        return
+    several = len(core.shown_games(scene)) > 1
+    for h in masks:
+        src = shells.shell_source(h)
+        mod = next((m for m in h.modifiers if m.type == "NODES"), None)
+        if mod is None:
+            continue
+        seen = several and src is not None and src.visible_get()
+        if mod.show_viewport != seen:
+            mod.show_viewport = seen
+        if mod.show_render != several:
+            mod.show_render = several
 
 
 def rim_values(scene, cam_to_world, persp, half_h):
@@ -238,6 +256,10 @@ def _gi_tick():
     except Exception:
         pass
     try:
+        sync_hair_masks(bpy.context.scene)
+    except Exception:
+        pass
+    try:
         scene, vals, rim = viewport_values()
         write(scene, vals)
         write_rim(scene, rim)
@@ -249,6 +271,7 @@ def _gi_tick():
 @persistent
 def _gi_render_pre(scene, *args):
     sync_veils(True)
+    sync_hair_masks(scene)
     if not scene.camera or "gi_outline_tan" not in scene.keys():
         return
     vals, rim = camera_values(scene)

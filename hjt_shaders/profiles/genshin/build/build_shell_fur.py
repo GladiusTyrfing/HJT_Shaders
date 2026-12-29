@@ -241,6 +241,7 @@ for o in meshes:
     h.matrix_world = o.matrix_world.copy()
     h.hide_viewport = o.hide_viewport
     h.hide_render = o.hide_render
+    shells.same_eye(h, o)
     grp = grp or fur_group()
     mod = shells.own_modifier(h, MOD, grp)
     ids = inputs(grp)

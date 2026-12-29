@@ -3,6 +3,8 @@ import json
 import numpy as np
 import os
 import re
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import intersect_point_line
 
 AGENT = globals()["AGENT"]
 ROOT = MODEL_DIR
@@ -3859,7 +3861,7 @@ def build_lava(mat, js, fl, co, tx):
     return {"mode": "lava", "textures": sorted(have)}
 
 
-def eye_inputs(g, fl, co):
+def eye_inputs(g, fl, co, tx):
     def c2(k, d=(0.0, 0.0)):
         v = co.get(k)
         return (v["r"], v["g"], 0.0) if v else (d[0], d[1], 0.0)
@@ -3895,7 +3897,8 @@ def eye_inputs(g, fl, co):
             "Highlight Color": col("_HighlightColor"), "Highlight Intensity": fl.get("_HighlightIntensity", 1.0),
             "Highlight Center": fl.get("_SDFCenterValue", 0.5), "Highlight Invert": fl.get("_InvertSDFMap", 0.0),
             "Highlight Use Ramp": fl.get("_UseHighlightRamp", 0.0),
-            "Highlight Ramp Width": fl.get("_HighlightRampWidth", 1.0)}
+            "Highlight Ramp Width": fl.get("_HighlightRampWidth", 1.0),
+            "Highlight Rotation": fl.get("_RotationAngle", 0.0), "Highlight Pivot": c2("_EyeCenterUV", (0.5, 0.5))}
     for k in (1, 2, 3):
         p = "_ParallaxLayer%d" % k
         ss = c4(p + "UVScrollAndScale")
@@ -3907,7 +3910,8 @@ def eye_inputs(g, fl, co):
                      "L%d Scale" % k: (ss[2] or 1.0, ss[3] or 1.0, 0.0), "L%d Pivot" % k: (rot[0], rot[1], 0.0),
                      "L%d Rot Speed" % k: rot[2] * rot[3], "L%d Rot Offset" % k: c4(p + "RotationOffset")[3],
                      "L%d Sine Dir" % k: (sine[0], sine[1], 0.0), "L%d Sine Speed" % k: sine[2],
-                     "L%d Sine Amp" % k: sine[3], "L%d Use Ramp" % k: fl.get(p + "UseRamp", 0.0),
+                     "L%d Sine Amp" % k: sine[3], "L%d Ramp On" % k: fl.get(p + "UseRamp", 0.0) if "_PackedParallaxLayerRampTex" in tx else 0.0,
+                     "L%d Ramp Direction" % k: c2(p + "RampParams", (1.0, 0.0)),
                      "L%d Ramp Strength" % k: fl.get(p + "RampStrength", 1.0),
                      "L%d Ramp Blend" % k: fl.get(p + "RampBlendMode", 0.0)})
     for n, v in vals.items():
@@ -4389,7 +4393,8 @@ def build(mat, js):
                                       ("_FaceMapTex", "Face SDF", True, "Linear"),
                                       ("_FacialExpAtlasTex", "Expression Atlas", False, "Linear")) + (
             (("_MainTex", "Eye Main", False, "Linear"), ("_ParallaxLayer1Tex", "Eye Layer 1", False, "Linear"),
-             ("_ParallaxLayer2Tex", "Eye Layer 2", False, "Linear"), ("_ParallaxLayer3Tex", "Eye Layer 3", False, "Linear"), ("_EyeMaskWithMatcap", "Eye Mask Matcap", True, "Linear"),
+             ("_ParallaxLayer2Tex", "Eye Layer 2", False, "Linear"), ("_ParallaxLayer3Tex", "Eye Layer 3", False, "Linear"),
+             ("_PackedParallaxLayerRampTex", "Eye Layer Ramp", False, "Linear"), ("_EyeMaskWithMatcap", "Eye Mask Matcap", True, "Linear"),
              ("_SDFGradientMap", "Eye Highlight SDF", False, "Linear"),
              ("_PackedHighlightRampTex", "Eye Highlight Ramp", False, "Linear")) if role == "eye_uber" else ()):
         if key in tx and sockname not in boxes and sockname in fin:
@@ -4485,7 +4490,7 @@ def build(mat, js):
         mat["gi_exp_atlas"] = TEX.get(tx["_FacialExpAtlasTex"], "")
     set_input(g, "Alpha Clip", abs(fl.get("_MainTexAlphaUse", 0) - 1.0) < 0.1 and float(fl.get("_MainTexAlphaCutoff", 0.5)) > 0.0)
     if role == "eye_uber" and "Eye Uber" in g.inputs:
-        eye_inputs(g, fl, co)
+        eye_inputs(g, fl, co, tx)
         mat["gi_feat"] = "Eye Uber"
     set_input(g, "Hair Map", fl.get("_UseHairMap", 0) > 0.5 and "_BumpMap" in imgs)
     if sname in ("miHoYo/Character/Base", "miHoYo/Character/Monster_Eldritch_Tentacle"):
@@ -4997,11 +5002,60 @@ def link_hair_shadow():
     return linked
 
 
+def rim_edges(o, pts):
+    keys = [tuple(round(x, 5) for x in p) for p in pts]
+    edges = {}
+    for poly in o.data.polygons:
+        vs = list(poly.vertices)
+        for i, j in zip(vs, vs[1:] + vs[:1]):
+            edges.setdefault(frozenset((keys[i], keys[j])), []).append((i, j))
+    return [e[0] for e in edges.values() if len(e) == 1], keys
+
+
+def behind_verts(face, over, near=0.001, edge=0.0001):
+    fw, ow = world_matrix(face), world_matrix(over)
+    fp = [fw @ v.co for v in face.data.vertices]
+    op = [ow @ v.co for v in over.data.vertices]
+    if not face.data.polygons or not over.data.polygons:
+        return []
+    f_rim, f_keys = rim_edges(face, fp)
+    o_rim, o_keys = rim_edges(over, op)
+    f_edge = {f_keys[i] for e in f_rim for i in e}
+    o_edge = {o_keys[i] for e in o_rim for i in e}
+
+    def at_rim(p):
+        for i, j in o_rim:
+            q, t = intersect_point_line(p, op[i], op[j])
+            q = op[i] if t < 0.0 else op[j] if t > 1.0 else q
+            if (p - q).length < edge:
+                return True
+        return False
+
+    found = set()
+    tree = BVHTree.FromPolygons(op, [tuple(p.vertices) for p in over.data.polygons])
+    for i, p in enumerate(fp):
+        hit = tree.find_nearest(p, near)[0]
+        if hit is not None and not at_rim(hit):
+            found.add(i)
+    tree = BVHTree.FromPolygons(fp, [tuple(p.vertices) for p in face.data.polygons])
+    for k, p in zip(o_keys, op):
+        poly = None if k in o_edge else tree.find_nearest(p, near)[2]
+        if poly is not None:
+            found.update(face.data.polygons[poly].vertices)
+    return [i for i in found if f_keys[i] not in f_edge and f_keys[i] not in o_edge]
+
+
 if plain is not None:
     mod = plain.modifiers.get("GI Face Behind")
-    if has_expr:
+    behind = behind_verts(plain, expr_face) if has_expr else []
+    group = plain.vertex_groups.get("GI Face Behind")
+    if group is not None:
+        plain.vertex_groups.remove(group)
+    if behind:
+        plain.vertex_groups.new(name="GI Face Behind").add(behind, 1.0, "REPLACE")
         if mod is None:
             mod = plain.modifiers.new("GI Face Behind", "DISPLACE")
+        mod.vertex_group = "GI Face Behind"
         mod.direction = "NORMAL"
         mod.mid_level = 0.0
         mod.strength = -0.0003
@@ -5009,7 +5063,7 @@ if plain is not None:
         plain.modifiers.remove(mod)
 OUTLINE_CO = {"Outline Width Adjust Zs": "_OutlineWidthAdjustZs", "Outline Width Adjust Scales": "_OutlineWidthAdjustScales"}
 OUTLINE_FL = {"Outline Width": "_OutlineWidth", "Max Outline Z Offset": "_MaxOutlineZOffset",
-              "Outline Offset Block B": "_OutlineOffsetBlockBChannel",
+              "Outline Offset Block B": "_OutlineOffsetBlockBChannel", "Outline Slope Offset": "_OutlinePolygonOffsetFactor",
               "Outline Vertex Color Passthrough": "_OutlineVertexColorPassthrough"}
 
 

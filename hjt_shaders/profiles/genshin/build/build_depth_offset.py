@@ -97,7 +97,7 @@ def offset_group():
 
 grp = None
 out = {}
-for o in bpy.data.collections[AGENT].all_objects:
+for o in list(bpy.data.collections[AGENT].all_objects):
     if o.type != "MESH" or o.get("gs_outline_of"):
         continue
     me = o.data

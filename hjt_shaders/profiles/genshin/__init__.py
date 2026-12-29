@@ -20,7 +20,8 @@ SHADER_GROUP = "GI Avatar"
 LIGHT_NAME = "GI_Light"
 OUTLINE_OF = "gs_outline_of"
 GROUP_PREFIX = "GI "
-POST = {"compositor": "GI Compositor", "bloom": "GI Bloom", "tonemap": "GI Game Tonemap"}
+POST = {"compositor": "GI Compositor", "bloom": "GI Bloom", "tonemap": "GI Game Tonemap", "mask": "gi_character"}
+BLOCKERS = "GI Shadow Blockers"
 SWITCHES = ("Shadow Ramp", "Specular", "Metal", "Emission", "Use Normal Map", "Rim")
 LIGHT_DEFAULTS = {"gi_color_tone": 0.8645, "gi_brightness": 1.0, "gi_main_light_ratio": 0.3, "gi_shadow_weight": 0.7068,
                "gi_env_intensity": 0.3, "gi_shadow_floor": 0.2, "gi_shadow_filter": 0.006, "gi_shadow_enable": 1.0,
@@ -89,6 +90,8 @@ def ensure_families(wanted):
             todo.append((name, tuple(stages)))
     if not todo:
         return {}
+    if missing_stages() and not fill_stages(hg):
+        ensure_shared(migrate=False)
     out = run("build_groups.py", ONLY_FAMILIES=todo)
     for name, stages in todo:
         g = bpy.data.node_groups.get(name)
@@ -477,48 +480,126 @@ def write_group_library():
 OBSOLETE_GROUPS = ("GI Light Weight",)
 
 
-def own_groups():
-    fams = [g for g in bpy.data.node_groups if g.library is None and g.get("gs_fam_src")]
-    for g in fams:
-        if "gs_keep" in g.keys():
-            del g["gs_keep"]
+HOLDER = "GI Stages"
+HOLDER_KEY = "gi_stages"
+STAGE_NAMES = "gs_stage_names"
+
+
+def _holder_scene():
+    return next((s for s in bpy.data.scenes if s.library is None and HOLDER_KEY in s.keys() and s[HOLDER_KEY] is not None), None)
+
+
+def _shader_families():
+    return [g for g in bpy.data.node_groups if g.library is None and g.get("gs_fam_src")]
+
+
+def own_groups(full=False):
     for n in OBSOLETE_GROUPS:
         g = bpy.data.node_groups.get(n)
         if g is not None and g.users <= int(g.use_fake_user):
             bpy.data.node_groups.remove(g)
+    fams = _shader_families()
     stages = [g for g in bpy.data.node_groups if g.library is None and g.get("gs_builder")]
-    for g in stages + fams:
+    bases = [g for g in (bpy.data.node_groups.get(n) for n in families()) if g is not None and g.library is None]
+    kept = [g for g in stages if not re.search(r"\.\d{3}$", g.name)]
+    names = {g.name for g in kept}
+    if not full:
+        for g in bases:
+            names |= set(g.get(STAGE_NAMES, "").split(",")) - {""}
+    names = ",".join(sorted(names))
+    holder = bpy.data.node_groups.get(HOLDER) or bpy.data.node_groups.new(HOLDER, "ShaderNodeTree")
+    holder["gs_keep"] = {g.name: g for g in kept + bases}
+    sc = _holder_scene() or bpy.context.scene
+    if sc.get(HOLDER_KEY) != holder:
+        sc[HOLDER_KEY] = holder
+    for g in stages + fams + [holder]:
         g.use_fake_user = False
-    keep = {g.name: g for g in stages}
     for g in fams:
-        own = dict(keep)
         base = bpy.data.node_groups.get(g.name.split(" + ")[0])
         if base is not None and base != g:
-            own[base.name] = base
-        g["gs_keep"] = own
+            g["gs_keep"] = {base.name: base}
+        elif "gs_keep" in g.keys():
+            del g["gs_keep"]
+    for g in bases:
+        g[STAGE_NAMES] = names
     return {"stages": len(stages), "families": len(fams)}
+
+
+def missing_stages():
+    out = set()
+    for g in (bpy.data.node_groups.get(n) for n in families()):
+        if g is not None:
+            out |= {n for n in g.get(STAGE_NAMES, "").split(",") if n and n not in bpy.data.node_groups}
+    return sorted(out)
+
+
+def fill_stages(hg):
+    missing = missing_stages()
+    if not missing:
+        return True
+    bases = [g for g in (bpy.data.node_groups.get(n) for n in families()) if g is not None]
+    if not _append_ready(hg) or any(g.get("gs_hash") != hg for g in bases):
+        return False
+    had = {g.name: g for g in bpy.data.node_groups if g.library is None}
+    loaded = _load_groups(_lib_paths()[0], missing)
+    twice = {n: g for n, g in loaded.items() if n in had}
+    for n, g in twice.items():
+        g.user_remap(had[n])
+    bpy.data.batch_remove(twice.values())
+    for n, g in loaded.items():
+        if n not in twice:
+            g.name = n
+            g.use_fake_user = False
+    own_groups()
+    return not missing_stages()
+
+
+def _old_keeps():
+    return any(len(g.get("gs_keep", {})) > 1 for g in _shader_families())
+
+
+def tidy_stage_holder():
+    sc = _holder_scene()
+    if sc is not None and not characters() and not any(_ours(n) for m in bpy.data.materials if m.node_tree for n in m.node_tree.nodes):
+        holder = sc[HOLDER_KEY]
+        del sc[HOLDER_KEY]
+        if holder.users == 0:
+            bpy.data.node_groups.remove(holder)
+    elif _old_keeps():
+        own_groups()
+
+
+def refresh_families():
+    wanted = [(g.name, tuple(s for s in g["gs_stages"].split(",") if s)) for g in bpy.data.node_groups
+              if g.library is None and g.name.startswith(GROUP_PREFIX) and g.get("gs_stages") and g.users > int(g.use_fake_user)]
+    return ensure_families(wanted)
 
 
 def ensure_shared(force=False, migrate=True, full=False):
     out = {"heads": tidy_heads()}
     hg = src_hash("build_groups.py", "gi_lib.py")
     gs = [g for g in (bpy.data.node_groups.get(n) for n in families()) if g is not None]
-    missing = [n for g in gs for n in g.get("gs_keep", {}).keys() if n not in bpy.data.node_groups]
-    if not force and gs and not missing and all(g.get("gs_hash") == hg for g in gs) and not all(g.get("gs_keep") for g in gs):
-        out["owned"] = own_groups()
-    if force or not gs or any(g.get("gs_hash") != hg for g in gs) or missing:
+    current = bool(gs) and all(g.get("gs_hash") == hg for g in gs)
+    if not force and current:
+        if _holder_scene() is None or _old_keeps() or not all(g.get(STAGE_NAMES) for g in gs):
+            out["owned"] = own_groups()
+        current = fill_stages(hg)
+    if force or not current:
         keep = _group_values()
         links = _group_links()
-        out["groups"] = (None if force else _append_groups(hg)) or run("build_groups.py", FULL_REBUILD=full)
-        names = ",".join(sorted(n for n in out["groups"] if not re.search(r"\.\d{3}$", n))) if isinstance(out["groups"], dict) else ""
-        for n in families():
-            bpy.data.node_groups[n]["gs_hash"] = hg
-            bpy.data.node_groups[n]["gs_groups"] = names
-        out["owned"] = own_groups()
-        if "blender_scripts" in os.path.abspath(__file__).split(os.sep) and not _append_ready(hg):
-            out["library"] = write_group_library()
-        out["kept_links"] = _restore_links(links)
-        out["kept_values"] = _restore_values(keep)
+        try:
+            out["groups"] = (None if force else _append_groups(hg)) or run("build_groups.py", FULL_REBUILD=full)
+            names = ",".join(sorted(n for n in out["groups"] if not re.search(r"\.\d{3}$", n))) if isinstance(out["groups"], dict) else ""
+            for n in families():
+                bpy.data.node_groups[n]["gs_hash"] = hg
+                bpy.data.node_groups[n]["gs_groups"] = names
+            out["owned"] = own_groups(full=True)
+            if "blender_scripts" in os.path.abspath(__file__).split(os.sep) and not _append_ready(hg):
+                out["library"] = write_group_library()
+            out["refreshed"] = len(refresh_families())
+        finally:
+            out["kept_links"] = _restore_links(links)
+            out["kept_values"] = _restore_values(keep)
     out["light"] = run("setup_light.py")
     out["rim"] = run("build_rim.py")
     if migrate:
@@ -871,6 +952,7 @@ def _build_shells(col, ctx):
     out["vertex_noise"] = run("build_vertex_noise.py", **ctx)
     out["vat_softbody"] = run("build_vat_softbody.py", **ctx)
     out["shell_fur"] = run("build_shell_fur.py", **ctx)
+    out["hair_mask"] = run("build_hair_mask.py", **ctx)
     for o in prop_parts(col):
         o["gi_prop_ready"] = 0 if o.get("gi_extra") else 1
     return out
@@ -1019,7 +1101,7 @@ def has_fx(col):
     if not col:
         return False
     me = core.get(ID)
-    for o in col.all_objects:
+    for o in list(col.all_objects):
         if o.type != "MESH":
             continue
         for m in o.data.materials:
@@ -1314,6 +1396,23 @@ def _template_off(main):
     main.hide_render = True
 
 
+def link_blockers():
+    blk = bpy.data.collections.get(BLOCKERS) or bpy.data.collections.new(BLOCKERS)
+    models = [c for c in bpy.data.collections if c.get("gs_game") and c.library is None]
+    for c in list(blk.children):
+        if c not in models:
+            blk.children.unlink(c)
+    for c in models:
+        if c.name not in blk.children:
+            blk.children.link(c)
+    for ch in blk.collection_children:
+        ch.light_linking.link_state = "EXCLUDE"
+    for lo in game_lights() + [o for c in characters() for o in own_lights(c)]:
+        if lo.light_linking.blocker_collection != blk:
+            lo.light_linking.blocker_collection = blk
+    return blk
+
+
 def sync_env_lights():
     main = bpy.data.objects.get(LIGHT_NAME)
     out = {}
@@ -1330,7 +1429,7 @@ def sync_env_lights():
         lo.hide_render = False
         core.move_to(lo, core.sub_col(col, "Lights"))
         lo.light_linking.receiver_collection = _receivers("GI Light Receivers " + col.name, col)
-        for o in col.all_objects:
+        for o in list(col.all_objects):
             if o.type != "MESH":
                 continue
             o["gi_light_id"] = float(lid)
@@ -1341,12 +1440,20 @@ def sync_env_lights():
         out[col.name] = lo.name
     if out:
         _template_off(main)
+    link_blockers()
     core.exclude_env_lights()
     return out
 
 
+def models_added():
+    for col in characters():
+        if col.library is None:
+            run("build_hair_mask.py", **char_ctx(col))
+
+
 def post_light_link(lo):
     sync_env_lights()
+    models_added()
     return []
 
 
@@ -1540,7 +1647,7 @@ _exp = {"prev": None, "items": {}, "rows": {}}
 def exp_face(col):
     if not col:
         return None, None
-    for o in col.all_objects:
+    for o in list(col.all_objects):
         if o.type != "MESH" or _base(o) != "Face_Eye":
             continue
         m = next((m for m in o.data.materials if m and _uses(m, "Expression")), None)
@@ -2206,6 +2313,7 @@ def _draw_see_through(body, context):
 
 
 def update_opened():
+    tidy_stage_holder()
     t = bpy.data.node_groups.get(POST["compositor"])
     n = t.nodes.get("GI Rim Screen") if t is not None and t.library is None else None
     s = n.inputs.get("Transparent Background") if n is not None else None

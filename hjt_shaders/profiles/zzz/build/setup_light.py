@@ -83,20 +83,10 @@ for i, expr in enumerate(SUN_DIR):
         t.transform_space = "WORLD_SPACE"
         t.rotation_mode = "XYZ"
     d.expression = expr
-if "zzz_screen_aspect" not in sc.keys():
-    sc["zzz_screen_aspect"] = 1.7777778
-sc.driver_remove('["zzz_screen_aspect"]')
-ad = sc.driver_add('["zzz_screen_aspect"]').driver
-ad.type = "SCRIPTED"
-for vn, path in (("rx", "render.resolution_x"), ("ry", "render.resolution_y"), ("ax", "render.pixel_aspect_x"),
-                 ("ay", "render.pixel_aspect_y")):
-    v = ad.variables.new()
-    v.name = vn
-    v.type = "SINGLE_PROP"
-    v.targets[0].id_type = "SCENE"
-    v.targets[0].id = sc
-    v.targets[0].data_path = path
-ad.expression = "(rx * ax) / max(ry * ay, 1)"
+for d in [d for d in sc.animation_data.drivers if d.data_path == '["zzz_screen_aspect"]']:
+    sc.animation_data.drivers.remove(d)
+if "zzz_screen_aspect" in sc.keys():
+    del sc["zzz_screen_aspect"]
 old = bpy.data.objects.get("ZZZ_HairStencilLight")
 if old:
     bpy.data.objects.remove(old)

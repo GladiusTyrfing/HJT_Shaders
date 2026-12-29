@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "id": "2026-12-29",
+      "title": "HJT Shaders 2.0.2",
+      "date": "2026-12-29",
+      "fixed": [
+        "Eyes through hair: brows and lashes keep showing through the hair when you close the eyes, raise the brows or move the face.",
+        "Several games in one file: Genshin no longer changes other games' lights, and each game's colours stay on its own models, hair too.",
+        "Sandrone: no more line across her face, and her gear eyes have the game's colours and bright white highlights.",
+        "Outlines: no more small brown bits in the hair up close. Rebuild no longer shows the outline of a part you hid with the eye icon.",
+        "Rebuild: no longer stops halfway the first time after an update.",
+        "Appending: a Genshin model now brings only the shader parts it uses, so it is much faster."
+      ]
+    },
+    {
       "id": "2026-12-27",
       "title": "Genshin Impact shader update",
       "date": "2026-12-27",

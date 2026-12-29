@@ -378,6 +378,7 @@ def add_outline(o, name, slots, back, flags=None):
     h.matrix_basis = Matrix.Identity(4)
     h.hide_viewport = o.hide_viewport
     h.hide_render = o.hide_render
+    same_eye(h, o)
     mod = h.modifiers.get(name)
     if mod is None:
         mod = h.modifiers.new(name, "NODES")
@@ -423,7 +424,7 @@ parts = parts_of(agent_col)
 own = {o.name for o in parts}
 rows = []
 for h in bpy.data.objects:
-    if h.library is None and h.get("zzz_outline_of"):
+    if h.library is None and h.get("zzz_outline_of") and not h.get("zzz_through"):
         src = drawn_part(h)
         if src and src.name in own:
             rows.append((src.name != h["zzz_outline_of"], h.name, src.name))

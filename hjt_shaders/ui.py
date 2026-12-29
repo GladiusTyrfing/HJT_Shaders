@@ -335,10 +335,10 @@ class HJT_PT_profile(_Base, bpy.types.Panel):
 
     @classmethod
     def poll(cls, context):
-        return super().poll(context) and core.get(context.scene.hjt_shaders.game) is not None
+        return super().poll(context) and core.shown(context)[0] is not None
 
     def draw_header(self, context):
-        p = core.get(context.scene.hjt_shaders.game)
+        p = core.shown(context)[0]
         ic = icons.get("game_" + getattr(p, "ICON", p.ID)) if p else 0
         if ic:
             self.layout.label(text=p.NAME, icon_value=ic)
@@ -346,7 +346,7 @@ class HJT_PT_profile(_Base, bpy.types.Panel):
             self.layout.label(text=p.NAME if p else "No profile")
 
     def draw(self, context):
-        p = core.get(context.scene.hjt_shaders.game)
+        p = core.shown(context)[0]
         if not p:
             return
         try:

@@ -801,6 +801,13 @@ def swap_in(g):
     return g
 
 
+def same_eye(h, o):
+    try:
+        h.hide_set(o.hide_get())
+    except RuntimeError:
+        pass
+
+
 def swap_all():
     n = 0
     for g in [g for g in bpy.data.node_groups if g.get(SWAP_KEY)]:
@@ -836,7 +843,7 @@ def place_io(g, b, y=0):
 AV_STAGES = (("face", "Face"), ("nose", "Nose"), ("eye", "Eye"), ("matcap", "MatCap"), ("dye", "Dye"), ("cheeks", "Cheeks"),
              ("gun eye", "Gun Eye"), ("transparent", "Transparent"), ("see through", "See Through"), ("glow", "Glow"),
              ("glow b", "Glow B"), ("screen", "Screen"), ("rim glow", "Rim Glow"), ("outline glow", "Glow Outline"),
-             ("electro", "Electro"), ("burn", "Burn"), ("ui", "UI"))
+             ("electro", "Electro"), ("burn", "Burn"), ("ui", "UI"), ("through", "Through Hair"))
 AV_KEYS = tuple(k for k, l in AV_STAGES)
 AV_OUTLINE_KEYS = ("face", "dye", "gun eye", "transparent", "see through", "outline glow", "electro", "burn")
 AV_LEGACY = "ZZZ Avatar Standard"

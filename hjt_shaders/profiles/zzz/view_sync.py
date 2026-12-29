@@ -25,13 +25,14 @@ def viewport_values():
             sp = area.spaces.active
             score = 2 if sp.shading.type == "RENDERED" else 1
             if best is None or score > best[0]:
-                best = (score, win.scene, sp.region_3d)
+                best = (score, win.scene, sp.region_3d, sp.shading)
     if not best:
         return None, None
-    _, scene, r3 = best
-    if r3.view_perspective == "CAMERA" and scene.camera:
-        return scene, camera_values(scene)
-    return scene, from_projection(r3.window_matrix, r3.is_perspective)
+    _, scene, r3, shade = best
+    cam = r3.view_perspective == "CAMERA" and scene.camera is not None
+    vals = camera_values(scene) if cam else from_projection(r3.window_matrix, r3.is_perspective)
+    vals["zzz_st_live"] = float(shade.use_compositor == "ALWAYS" or shade.use_compositor == "CAMERA" and cam)
+    return scene, vals
 
 
 def camera_values(scene):
@@ -184,101 +185,26 @@ def _tick():
     return INTERVAL
 
 
-PASS = "ZZZ See Through Pass"
 FACE_VL = "ZZZ See Through"
-KEEP = ("ZZZ Lighting",)
-
-
-def _stencil_mat(m):
-    if not m or not m.node_tree:
-        return False
-    return any(n.type == "GROUP" and n.node_tree and (n.node_tree.name == "ZZZ Avatar Standard" or n.node_tree.get("zzz_avatar"))
-               and "See Through Stencil" in n.inputs and n.inputs["See Through Stencil"].default_value
-               for n in m.node_tree.nodes)
-
-
-def exact_layer(scene):
-    fvl = scene.view_layers.get(FACE_VL)
-    if fvl is None:
-        return 0
-    on = int(scene.get("zzz_st_mode", 0)) == 1
-    if fvl.use != on:
-        fvl.use = on
-    if not on:
-        return 0
-    pc = bpy.data.collections.get(PASS)
-    if pc is None:
-        pc = bpy.data.collections.new(PASS)
-    if pc.name not in scene.collection.children:
-        scene.collection.children.link(pc)
-    cache = {}
-    want = set()
-    for o in scene.objects:
-        if o.type != "MESH" or o.get("zzz_outline_of") or o.hide_render:
-            continue
-        for m in o.data.materials:
-            if m and m.name not in cache:
-                cache[m.name] = _stencil_mat(m)
-            if m and cache[m.name]:
-                want.add(o)
-                break
-    for o in scene.objects:
-        if o.type == "LIGHT" and o.get("zzz_light_id") and not o.hide_render:
-            want.add(o)
-    for o in list(pc.objects):
-        if o not in want:
-            pc.objects.unlink(o)
-    for o in want:
-        if o.name not in pc.objects:
-            pc.objects.link(o)
-    for lc in fvl.layer_collection.children:
-        ex = lc.collection.name not in (PASS,) + KEEP
-        if lc.exclude != ex:
-            lc.exclude = ex
-    for vl in scene.view_layers:
-        if vl == fvl:
-            continue
-        for lc in vl.layer_collection.children:
-            if lc.collection.name == PASS and not lc.exclude:
-                lc.exclude = True
-    return len(want)
-
-
-def _exact_flag(scene, value):
-    for vl in scene.view_layers:
-        if float(vl.get("zzz_st_exact", 0.0)) != value:
-            vl["zzz_st_exact"] = value
 
 
 @persistent
 def _render_pre(scene, *args):
-    try:
-        if int(scene.get("zzz_st_mode", 0)) == 1:
-            exact_layer(scene)
-            _exact_flag(scene, 1.0)
-    except Exception:
-        pass
     try:
         sync_mesh_props()
     except Exception:
         pass
     if not scene.camera or "zzz_outline_tan" not in scene.keys():
         return
-    write(scene, camera_values(scene))
+    vals = camera_values(scene)
+    vals["zzz_st_live"] = float(scene.render.use_compositing)
+    write(scene, vals)
 
 
 @persistent
 def _frame_pre(scene, *args):
     try:
         sync_mesh_props()
-    except Exception:
-        pass
-
-
-@persistent
-def _render_done(scene, *args):
-    try:
-        _exact_flag(scene, 0.0)
     except Exception:
         pass
 
@@ -290,9 +216,6 @@ def register_extra():
         bpy.app.handlers.render_pre.append(_render_pre)
     if _frame_pre not in bpy.app.handlers.frame_change_pre:
         bpy.app.handlers.frame_change_pre.append(_frame_pre)
-    for lst in (bpy.app.handlers.render_complete, bpy.app.handlers.render_cancel):
-        if _render_done not in lst:
-            lst.append(_render_done)
 
 
 def unregister_extra():

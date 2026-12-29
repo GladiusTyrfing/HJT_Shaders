@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "id": "2026-12-29",
+      "title": "HJT Shaders 2.0.2",
+      "date": "2026-12-29",
+      "fixed": [
+        "Eyes through hair: follows closed eyes, winks and face shapes live, in the viewport and renders. The Dithered / Blend buttons are gone.",
+        "Shadows: models of other games no longer cast shadows on ZZZ models.",
+        "Outlines: a part hidden with the eye icon no longer keeps its outline after a Rebuild.",
+        "Appending: a ZZZ model now brings only the shader parts it uses."
+      ]
+    },
+    {
       "id": "2026-12-25",
       "title": "HJT Shaders 2.0",
       "date": "2026-12-25",

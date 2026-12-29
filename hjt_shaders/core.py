@@ -307,13 +307,37 @@ def _post(p, key):
     return (getattr(p, "POST", None) or {}).get(key, "")
 
 
+def shown_games(scene):
+    out = set()
+    helpers = {_post(p, "layer") for p in profiles()}
+    open_in = [w.view_layer for w in bpy.context.window_manager.windows if w.scene == scene]
+    for vl in scene.view_layers:
+        if vl.name in helpers or not (vl.use or vl in open_in):
+            continue
+        stack = [vl.layer_collection]
+        while stack:
+            lc = stack.pop()
+            stack += lc.children
+            c = lc.collection
+            pid = c.get("gs_game")
+            if not pid or pid in out or lc.exclude or (c.hide_viewport and c.hide_render):
+                continue
+            if any(o.type == "MESH" and not (o.hide_viewport and o.hide_render) for o in c.all_objects):
+                out.add(pid)
+    return out
+
+
 def split_post(scene):
     games = [(p, comp_tree(scene, _post(p, "compositor"))) for p in profiles()]
     games = [(p, t) for p, t in games if t is not None and t.library is None]
+    if not games:
+        return
+    seen = shown_games(scene)
+    on = [p for p, _t in games if p.ID in seen] if seen else [p for p, _t in games]
     for p, t in games:
         own = _post(p, "mask")
-        others = [_post(q, "mask") for q, _t in games if q is not p and _post(q, "mask")]
-        want = [] if len(games) < 2 else ["own", own] if own else ["rest", *others] if others else []
+        others = [_post(q, "mask") for q in on if q is not p and _post(q, "mask")]
+        want = ["off"] if p not in on else [] if len(on) < 2 else ["own", own] if own else ["rest", *others] if others else []
         made = [n for n in t.nodes if n.get("hjt_split")]
         if made and made[0]["hjt_split"] == json.dumps(want) or not made and not want:
             continue
@@ -323,15 +347,22 @@ def split_post(scene):
                  and n.node_tree.name in (_post(p, "bloom"), _post(p, "tonemap"))]
         rl = max((n for n in t.nodes if n.type == "R_LAYERS"), key=lambda n: sum(o.is_linked for o in n.outputs), default=None)
         names = want[1:]
-        if not want or not users or rl is None or any(n not in rl.outputs for n in names):
+        if not want or not users or names and (rl is None or any(n not in rl.outputs for n in names)):
             continue
         x = min(n.location_absolute.x for n in users)
         y = min(n.location_absolute.y - max(n.height, 100.0) for n in t.nodes) - 200.0
         frame = t.nodes.new("NodeFrame")
         frame.label = "Own Pixels Only"
         frame["hjt_split"] = json.dumps(want)
-        out = rl.outputs[names[0]]
-        if want[0] == "rest":
+        out = rl.outputs[names[0]] if names else None
+        if want[0] == "off":
+            v = t.nodes.new("ShaderNodeValue")
+            v.label = "no model shown"
+            v.parent, v.location = frame, (x, y)
+            v["hjt_split"] = json.dumps(want)
+            out = v.outputs[0]
+            out.default_value = 0.0
+        elif want[0] == "rest":
             for i, name in enumerate(names):
                 m = t.nodes.new("ShaderNodeMath")
                 m.operation, m.use_clamp = "SUBTRACT", True
@@ -479,24 +510,70 @@ def char_of(col, chars):
     return next((c for c in chars if col in c.children_recursive), None)
 
 
-def active_character(context, chars):
-    if not chars:
-        return None
-    vl = getattr(context, "view_layer", None)
-    lc = vl.active_layer_collection if vl else None
-    hit = char_of(lc.collection if lc else None, chars)
-    if hit:
-        return hit
-    ob = vl.objects.active if vl else None
-    if ob is not None:
+def char_of_object(ob, chars):
+    while ob is not None:
         hit = next((h for h in (char_of(c, chars) for c in ob.users_collection) if h), None)
+        if hit:
+            return hit
+        ob = ob.parent
+    return None
+
+
+_PICKED_IN = {"key": None}
+
+
+def _work_key(ob):
+    if ob is None or ob.mode == "OBJECT":
+        return None
+    bone = ob.data.bones.active if ob.type == "ARMATURE" else None
+    return ob.name, ob.mode, bone.name if bone else ""
+
+
+def _selected_character(vl, chars):
+    ob = vl.objects.active
+    if _PICKED_IN["key"] is not None:
+        if _PICKED_IN["key"] == _work_key(ob):
+            return None
+        _PICKED_IN["key"] = None
+    if ob is None or not ob.select_get(view_layer=vl):
+        ob = next(iter(vl.objects.selected), None)
+    return char_of_object(ob, chars)
+
+
+def chosen_character(context, chars):
+    vl = getattr(context, "view_layer", None)
+    if vl is not None:
+        lc = vl.active_layer_collection
+        hit = (_selected_character(vl, chars) or char_of(lc.collection if lc else None, chars)
+               or char_of_object(vl.objects.active, chars))
         if hit:
             return hit
     s = getattr(context.scene, "hjt_shaders", None)
     col = bpy.data.collections.get(s.character) if s and s.character else None
-    if col in chars and char_visible(col.name):
-        return col
-    return next((c for c in chars if char_visible(c.name)), None) or (col if col in chars else chars[0])
+    return col if col in chars and char_visible(col.name) else None
+
+
+def active_character(context, chars):
+    if not chars:
+        return None
+    return chosen_character(context, chars) or next((c for c in chars if char_visible(c.name)), None) or chars[0]
+
+
+def models():
+    return [(p, c) for p in profiles() if hasattr(p, "characters") for c in p.characters()]
+
+
+def shown(context):
+    s = getattr(context.scene, "hjt_shaders", None)
+    menu = get(s.game) if s else None
+    pairs = models()
+    if not pairs:
+        return menu, None
+    chars = [c for p, c in pairs]
+    col = chosen_character(context, chars)
+    if col is None:
+        col = active_character(context, [c for p, c in pairs if p == menu] or chars)
+    return next(p for p, c in pairs if c == col), col
 
 
 def set_active_character(context, name):
@@ -504,9 +581,23 @@ def set_active_character(context, name):
     if s is not None and s.character != name:
         s.character = name
     vl = getattr(context, "view_layer", None)
+    if vl is None:
+        return
     lc = layer_collection(name)
-    if vl is not None and lc is not None and vl.active_layer_collection != lc:
+    if lc is not None and vl.active_layer_collection != lc:
         vl.active_layer_collection = lc
+    chars = [c for p, c in models()]
+    ob = vl.objects.active
+    _PICKED_IN["key"] = None
+    if _work_key(ob) is not None:
+        own = char_of_object(ob, chars)
+        if own is not None and own.name != name:
+            _PICKED_IN["key"] = _work_key(ob)
+        return
+    for o in list(vl.objects.selected):
+        own = char_of_object(o, chars)
+        if own is not None and own.name != name:
+            o.select_set(False, view_layer=vl)
 
 
 def target_collection(context):
@@ -938,8 +1029,27 @@ def _follow_later():
     return None
 
 
+def _post_later():
+    if bpy.app.is_job_running("RENDER"):
+        return 1.0
+    try:
+        for s in bpy.data.scenes:
+            if s.library is None:
+                split_post(s)
+    except Exception as e:
+        from . import logs
+        logs.error("Matching the screen effects to the shown models failed", e)
+    return None
+
+
+def watch_post():
+    if not bpy.app.timers.is_registered(_post_later):
+        bpy.app.timers.register(_post_later, first_interval=0.2)
+
+
 @bpy.app.handlers.persistent
 def hjt_shaders_models_moved(*_):
+    watch_post()
     if bpy.app.timers.is_registered(_follow_later):
         return
     for c in bpy.data.collections:
@@ -1074,9 +1184,106 @@ def recover_and_keep():
         return []
 
 
+OWN_BLOCKERS = "hjt_own_blockers"
+_SAVED_BLOCKERS = {}
+
+
+def link_all_blockers():
+    for p in profiles():
+        fn = getattr(p, "link_blockers", None)
+        if fn is None or not p.characters():
+            continue
+        try:
+            fn()
+        except Exception as exc:
+            from . import logs
+            logs.error("Linking the shadow blockers failed (%s)" % p.ID, exc)
+
+
+def _own_blockers(col, have):
+    own = have.get(col)
+    if own is None:
+        own = bpy.data.collections.new(col.name + " Own Blockers")
+        own[OWN_BLOCKERS] = 1
+        own.children.link(col)
+        have[col] = own
+    for cc in own.collection_children:
+        cc.light_linking.link_state = "EXCLUDE"
+    return own
+
+
+def split_blockers():
+    restore_blockers()
+    have = {}
+    for c in [c for c in bpy.data.collections if c.library is None and c.get(OWN_BLOCKERS)]:
+        kids = list(c.children)
+        if len(kids) == 1 and kids[0].get("gs_game") and kids[0] not in have:
+            have[kids[0]] = c
+        elif not c.users:
+            bpy.data.collections.remove(c)
+    for m in [c for c in bpy.data.collections if c.library is None and c.get("gs_game")]:
+        for o in m.all_objects:
+            if o.type != "LIGHT" or o.library is not None:
+                continue
+            blk = o.light_linking.blocker_collection
+            if blk is None or blk.get(OWN_BLOCKERS) or not any(c != m and c.get("gs_game") for c in blk.children):
+                continue
+            _SAVED_BLOCKERS[o.name] = blk.name
+            o.light_linking.blocker_collection = _own_blockers(m, have)
+
+
+def restore_blockers():
+    for name, blk in _SAVED_BLOCKERS.items():
+        o, c = bpy.data.objects.get(name), bpy.data.collections.get(blk)
+        if o is not None and c is not None:
+            o.light_linking.blocker_collection = c
+    _SAVED_BLOCKERS.clear()
+
+
+VIEW_HIDDEN = "hjt_view_hidden"
+
+
+def mark_hidden():
+    for m in [c for c in bpy.data.collections if c.library is None and c.get("gs_game")]:
+        for o in m.all_objects:
+            if o.library is None and o.hide_viewport:
+                o[VIEW_HIDDEN] = 1
+
+
+def clear_hidden_marks():
+    for o in bpy.data.objects:
+        if o.library is None and VIEW_HIDDEN in o.keys():
+            del o[VIEW_HIDDEN]
+
+
+def hide_again(cols):
+    for c in cols:
+        for o in c.all_objects:
+            if o.library is None and VIEW_HIDDEN in o.keys():
+                o.hide_viewport = True
+                del o[VIEW_HIDDEN]
+
+
 @bpy.app.handlers.persistent
 def hjt_shaders_save(*_):
     recover_and_keep()
+    try:
+        mark_hidden()
+    except Exception as e:
+        from . import logs
+        logs.error("Noting the hidden parts for the saved file failed", e)
+    try:
+        split_blockers()
+    except Exception as e:
+        from . import logs
+        logs.error("Keeping the models apart in the saved file failed", e)
+        restore_blockers()
+
+
+@bpy.app.handlers.persistent
+def hjt_shaders_saved(*_):
+    restore_blockers()
+    clear_hidden_marks()
 
 
 def gather_imported(cols):
@@ -1098,13 +1305,28 @@ def gather_imported(cols):
     return out
 
 
+def models_added():
+    for p in profiles():
+        fn = getattr(p, "models_added", None)
+        if fn is None:
+            continue
+        try:
+            fn()
+        except Exception as exc:
+            from . import logs
+            logs.error("Finishing the added models failed (%s)" % p.ID, exc)
+
+
 @bpy.app.handlers.persistent
 def hjt_shaders_imported(ctx, *_):
     try:
         cols = [i.id for i in ctx.import_items if isinstance(i.id, bpy.types.Collection)]
         if any(c.get("gs_game") for c in cols):
             gather_imported(cols)
+            hide_again([c for c in cols if c.get("gs_game") and c.library is None])
             exclude_env_lights()
+            link_all_blockers()
+            models_added()
     except Exception as e:
         from . import logs
         logs.error("Keeping an appended model together failed", e)
@@ -1129,11 +1351,14 @@ def update_opened():
 
 @bpy.app.handlers.persistent
 def hjt_shaders_relink(*_):
+    clear_hidden_marks()
     update_opened()
     relink_all()
     watch_renames()
     recover_and_keep()
     _on_rename()
+    link_all_blockers()
+    watch_post()
 
 
 def _relink_once():
@@ -1142,6 +1367,8 @@ def _relink_once():
     watch_renames()
     recover_and_keep()
     _on_rename()
+    link_all_blockers()
+    watch_post()
     return None
 
 
@@ -1149,6 +1376,8 @@ def _drop_handler():
     for lst, name in ((bpy.app.handlers.load_post, "hjt_shaders_relink"),
                       (bpy.app.handlers.depsgraph_update_post, "hjt_shaders_models_moved"),
                       (bpy.app.handlers.save_pre, "hjt_shaders_save"),
+                      (bpy.app.handlers.save_post, "hjt_shaders_saved"),
+                      (bpy.app.handlers.save_post_fail, "hjt_shaders_saved"),
                       (bpy.app.handlers.blend_import_post, "hjt_shaders_imported")):
         for h in list(lst):
             if getattr(h, "__name__", "") == name:
@@ -1166,6 +1395,8 @@ def register():
     bpy.app.handlers.load_post.append(hjt_shaders_relink)
     bpy.app.handlers.depsgraph_update_post.append(hjt_shaders_models_moved)
     bpy.app.handlers.save_pre.append(hjt_shaders_save)
+    bpy.app.handlers.save_post.append(hjt_shaders_saved)
+    bpy.app.handlers.save_post_fail.append(hjt_shaders_saved)
     bpy.app.handlers.blend_import_post.append(hjt_shaders_imported)
     if not bpy.app.timers.is_registered(_relink_once):
         bpy.app.timers.register(_relink_once, first_interval=0.5)
@@ -1176,6 +1407,8 @@ def unregister():
     bpy.msgbus.clear_by_owner(_RENAME_OWNER)
     if bpy.app.timers.is_registered(_follow_later):
         bpy.app.timers.unregister(_follow_later)
+    if bpy.app.timers.is_registered(_post_later):
+        bpy.app.timers.unregister(_post_later)
     if bpy.app.timers.is_registered(_relink_once):
         bpy.app.timers.unregister(_relink_once)
     for p in reversed(profiles()):

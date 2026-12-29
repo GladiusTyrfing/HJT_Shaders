@@ -215,15 +215,13 @@ The add-on ships a list of every playable agent and outfit. Imported models are 
 
 <table>
   <tr>
-    <td align="center"><img src="assets/renders_zzz/See_Through_Dithered.webp" width="300"><br><sub>Dithered</sub></td>
-    <td align="center"><img src="assets/renders_zzz/See_Through_Blend.webp" width="300"><br><sub>Blend (F12 renders)</sub></td>
+    <td align="center"><img src="assets/renders_zzz/See_Through_Blend.webp" width="300"></td>
   </tr>
 </table>
 
-The eyes, eyelashes and eyebrows show through the fringe like in the game, with the game's own see-through strength per hair pixel. Pick the mode in the **See-through fringe** section:
+The eyes, eyelashes and eyebrows show through the fringe like in the game, with the game's own see-through strength per hair pixel.
 
-- **Dithered**: works in the viewport and in renders. The hair turns see-through with a fine dither pattern that settles while the view stands still.
-- **Blend**: for final renders (F12). The eyes, lashes and brows blend through the fringe with clean edges and no grain, correct from any angle, while the hair shadow and colour grade stay untouched. The viewport keeps the dithered look.
+- **Live**: works the same in the viewport and in renders, with clean edges. It follows closed eyes, shape keys and head movement. In the viewport, keep Blender's **Compositor** option (Viewport Shading) on.
 - **Strength**, **Front Min** and **Up Limit** set how strong the effect is and from which angles it shows.
 
 #### Highlights and metallics
@@ -596,7 +594,6 @@ For a render without a background, turn on *Render Properties > Film > Transpare
 - Feature toggles are **Switch** nodes: a feature that is off is removed from the compiled shader and costs nothing.
 - Rotating the sun, toggling features and moving sliders **never recompile** shaders. Values reach the shader through object, scene and light data instead of being written into every material.
 - All characters share the same shader groups, so adding more characters does not add more shaders to compile.
-- The **Blend** see-through mode draws the faces a second time during F12 renders, so those renders take a little longer. The viewport is not affected.
 
 ---
 

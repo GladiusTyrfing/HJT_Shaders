@@ -21,6 +21,7 @@ OUTL = "gi_outline"
 RIMV = "gi_rim"
 RIMK = "gi_rim_k"
 RIMZ = "gi_rim_z"
+OWN = "gi_character"
 SPREAD = (0.0,)
 MARCH = (1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 13.0, 19.0, 27.0)
 EDGE_BLUR = 1.0
@@ -674,7 +675,7 @@ else:
     for layer in sc.view_layers:
         layer.use_pass_z = True
         layer.eevee.use_pass_transparent = True
-        for nm, ty in ((AOV, "VALUE"), (HEAD, "VALUE"), (VEIL, "VALUE"), (OUTL, "VALUE"), (RIMV, "COLOR"), (RIMK, "VALUE"), (RIMZ, "VALUE"),
+        for nm, ty in ((OWN, "VALUE"), (AOV, "VALUE"), (HEAD, "VALUE"), (VEIL, "VALUE"), (OUTL, "VALUE"), (RIMV, "COLOR"), (RIMK, "VALUE"), (RIMZ, "VALUE"),
                        (HSF, "VALUE"), (HSV, "COLOR"), (HSO, "VALUE"), (HSTI, "COLOR")):
             a = layer.aovs.get(nm)
             if a is None:

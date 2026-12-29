@@ -68,9 +68,8 @@ _LIGHT_ITEMS = []
 
 
 def _light_profile(self):
-    col = bpy.data.collections.get(self.character) if self.character else None
-    gid = col.get("gs_game", "") if col else ""
-    return core.get(gid or self.game) if (gid or self.game) else None
+    p = core.shown(bpy.context)[0]
+    return next((q for q in [p, *core.profiles()] if hasattr(q, "light_presets")), p)
 
 
 def _light_area_items(self, context):
@@ -137,6 +136,8 @@ class HJT_Settings(bpy.types.PropertyGroup):
                                        description="Save the .blend after applying (only if it has a file path)")
     character: bpy.props.StringProperty(name="Character")
     char_tab: bpy.props.StringProperty(name="Character Group")
+    list_game: bpy.props.StringProperty(name="Listed Game")
+    list_for: bpy.props.StringProperty(name="Listed From")
     ui_tab: bpy.props.StringProperty(name="Settings Tab")
     light_game: bpy.props.BoolProperty(name="Game Lighting", default=False, update=_light_game_changed,
                                        description="On: the area, weather and time of day set the light the way the game "
