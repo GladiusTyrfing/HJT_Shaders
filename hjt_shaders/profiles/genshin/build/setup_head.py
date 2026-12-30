@@ -1,11 +1,13 @@
 import bpy
-from mathutils import Matrix
+import numpy as np
+from mathutils import Matrix, Vector
 
 AGENT = globals()["AGENT"]
 agent_col = bpy.data.collections[AGENT]
 arms = [o for o in model_objs(agent_col) if o.type == "ARMATURE"]
 arm = next((a for a in arms if "Bip001 Head" in a.data.bones), arms[0] if arms else None)
 targets = [o for o in model_objs(agent_col) if o.type == "MESH" and "face" in o.get("gi_roles", "").split(",")]
+face_objs = [o for o in targets if head_part(o) == "Face"] or list(targets)
 new_gen = any(m and m.get("gi_eye_writer") for o in model_objs(agent_col) if o.type == "MESH" for m in o.data.materials)
 hair_objs = [o for o in model_objs(agent_col) if new_gen and o.type == "MESH" and o not in targets and any(
     m and m.get("gi_hair_see") for m in o.data.materials)]
@@ -31,6 +33,40 @@ for o in model_objs(agent_col):
                 defaults += 1
 bone = (arm.data.bones.get("Bip001 Head") or next(
     (b for b in arm.data.bones if b.name.lower().endswith(" head") or b.name.lower() == "head"), None)) if arm else None
+
+
+def snap(v):
+    i = max(range(3), key=lambda k: abs(v[k]))
+    return Vector([(1.0 if v[k] > 0 else -1.0) if k == i else 0.0 for k in range(3)])
+
+
+def place(o, arm):
+    if o.parent == arm and o.parent_type in ("OBJECT", "ARMATURE"):
+        return o.matrix_parent_inverse @ o.matrix_basis
+    return arm.matrix_world.inverted() @ o.matrix_world
+
+
+def rest_axes():
+    turn = arm.matrix_world.to_quaternion()
+    pts = []
+    for o in face_objs:
+        co = np.empty(len(o.data.vertices) * 3, np.float32)
+        o.data.vertices.foreach_get("co", co)
+        m = np.array(place(o, arm))
+        pts.append(co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3])
+    pts = np.concatenate(pts) if pts else np.empty((0, 3))
+    if abs(turn.w) > 0.99999 or not len(pts):
+        return Matrix.Identity(4)
+    head = np.array(bone.head_local)
+    up = snap(head - np.mean([tuple(b.head_local) for b in arm.data.bones], 0))
+    high = (pts - head) @ np.array(up)
+    look = (pts.mean(0) - head) * (1.0 - np.abs(np.array(up)))
+    if -high.min() > high.max() or not np.abs(look).max() > 0.0:
+        return Matrix.Identity(4)
+    up, fwd = turn @ up, turn @ snap(look)
+    return Matrix((up.cross(fwd), -fwd, up)).transposed().to_4x4()
+
+
 REST = {"gi_head_fwd": (0.0, -1.0, 0.0), "gi_head_right": (1.0, 0.0, 0.0), "gi_head_up": (0.0, 0.0, 1.0)}
 if targets and not bone:
     for ob in targets:
@@ -51,9 +87,10 @@ if targets and bone:
     emp.parent_type = "BONE"
     emp.parent_bone = bone.name
     emp.matrix_parent_inverse = Matrix.Identity(4)
-    bpy.context.view_layer.update()
-    emp.matrix_world = Matrix.Translation((arm.matrix_world @ bone.matrix_local).translation)
     emp.rotation_mode = "XYZ"
+    rest = arm.matrix_world @ bone.matrix_local @ Matrix.Translation((0.0, bone.length, 0.0))
+    emp.matrix_basis = rest.inverted() @ Matrix.Translation((arm.matrix_world @ bone.matrix_local).translation) @ rest_axes()
+    bpy.context.view_layer.update()
     axes = {
         "gi_head_fwd": ["-(sx*sy*cz-cx*sz)", "-(sx*sy*sz+cx*cz)", "-(sx*cy)"],
         "gi_head_right": ["cy*cz", "cy*sz", "-sy"],

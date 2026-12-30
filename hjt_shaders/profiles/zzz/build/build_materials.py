@@ -595,7 +595,7 @@ def build(mat, js):
     if not pre_dyed and fl.get("_UseChannelMixer", 0.0) >= 0.5 and (not kwl or "_CHANNEL_MIXER" in kwl) and mix_ent and not mix_ent["m_Texture"]["IsNull"]:
         mix_img = load_image(mix_ent["m_Texture"]["Name"], "Non-Color")
     matcap_on = fl.get("_MatCap", 0.0) > 0.5 and has("_MatCap")
-    ui_on = any(k.startswith("_UISunColor") for k in co) and has("_UISunColor")
+    ui_on = any(k.startswith("_UISunColor") for k in co) and has("_UISunColor") and (org_on or not (is_face or gun))
     sig = signature_for(mat.name)
     ovs = dict(material_layers(fl, co, tx), **sig)
     stages = set()
@@ -670,7 +670,7 @@ def build(mat, js):
     if hasattr(mat, "use_transparency_overlap"):
         mat.use_transparency_overlap = bool(is_trans or see)
     g.inputs["Emission"].default_value = fl.get("_Emission", 0.0) > 0.5 and has("_Emission")
-    g.inputs["Rim"].default_value = fl.get("_RimGlow", 1.0) > 0.5 and bool(bpy.data.collections[AGENT].get("zzz_rim_on", 0))
+    setin(g, "Rim", fl.get("_RimGlow", 1.0) > 0.5 and not (is_face or gun) and bool(bpy.data.collections[AGENT].get("zzz_rim_on", 0)))
     setin(g, "Gun Eye", gun)
     if gun:
         GUN_MATS.add(mat.name)

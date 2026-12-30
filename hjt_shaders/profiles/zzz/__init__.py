@@ -23,6 +23,8 @@ SHADER_GROUP = "ZZZ Avatar Standard"
 SHARED_ANCHOR = "ZZZ Shared"
 HOLDER_KEY = "zzz_shared"
 LIGHT_NAME = "ZZZ_Light"
+LIGHT_COLOR = (1.0, 1.0, 1.0)
+OLD_LIGHT_COLORS = ((0.75473, 0.80521, 0.85), (1.0, 0.97, 0.93))
 GROUP_PREFIX = "ZZZ "
 POST = {"compositor": "ZZZ Compositor", "grade": "ZZZ Character Grade", "bloom": "ZZZ Bloom", "tonemap": "ZZZ Game Tonemap",
         "mask": "zzz_character", "layer": view_sync.FACE_VL}
@@ -80,6 +82,8 @@ def run(script, **extra):
     ns["DATA"] = gamedata.root(ID)
     ns["MAKE_SHADER"] = make_shader
     ns["HOLDER_KEY"] = HOLDER_KEY
+    ns["LIGHT_COLOR"] = LIGHT_COLOR
+    ns["OLD_LIGHT_COLORS"] = OLD_LIGHT_COLORS
     ns["read_json"] = gamefiles.read_json
     ns["parts_of"] = shader_parts
     ns["sub_col"] = core.sub_col

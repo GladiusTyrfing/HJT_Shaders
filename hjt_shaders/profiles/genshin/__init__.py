@@ -26,10 +26,11 @@ SWITCHES = ("Shadow Ramp", "Specular", "Metal", "Emission", "Use Normal Map", "R
 LIGHT_DEFAULTS = {"gi_color_tone": 0.8645, "gi_brightness": 1.0, "gi_main_light_ratio": 0.3, "gi_shadow_weight": 0.7068,
                "gi_env_intensity": 0.3, "gi_shadow_floor": 0.2, "gi_shadow_filter": 0.006, "gi_shadow_enable": 1.0,
                "gi_cloud_shadow": 1.0}
-SCENE_PROPS = {"gi_ambient": (0.197, 0.128, 0.128), "gi_see_through_strength": 1.0, "gi_outline_scale": 1.0,
+SCENE_PROPS = {"gi_ambient": (0.143, 0.143, 0.143), "gi_see_through_strength": 1.0, "gi_outline_scale": 1.0,
                "gi_outline_correction": 1.43, "gi_outline_tan": 0.4142, "gi_outline_ortho": 0.0,
                "gi_outline_ortho_h": 1.0, "gi_outline_on": 1.0, "gi_see_through_ignore_mask": False}
-LIGHT_COLOR = (0.9707, 0.8575, 0.7138)
+LIGHT_COLOR = (1.0, 1.0, 1.0)
+OLD_LIGHT_COLOR = (0.9707, 0.8575, 0.7138)
 
 
 def find_model(folder):
@@ -130,6 +131,7 @@ def run(script, **extra):
     ns["LIGHT_PROPS"] = LIGHT_DEFAULTS
     ns["SCENE_PROPS"] = SCENE_PROPS
     ns["LIGHT_COLOR"] = LIGHT_COLOR
+    ns["OLD_LIGHT_COLOR"] = OLD_LIGHT_COLOR
     ns.update(extra)
     return core.run_script(os.path.join(BUILD, script), ns)
 
@@ -1276,9 +1278,9 @@ def _light_copy_name(col, name):
     return re.fullmatch(re.escape(char_light_name(col)) + r"\.\d{3,}", name) is not None
 
 
-def _same_light(a, b):
+def _same_light(a, b, color=None):
     near = all(abs(x - y) < 1e-4 for ra, rb in zip(a.matrix_world, b.matrix_world) for x, y in zip(ra, rb))
-    return near and abs(a.data.energy - b.data.energy) < 1e-4 and all(abs(x - y) < 1e-4 for x, y in zip(a.data.color, b.data.color))
+    return near and abs(a.data.energy - b.data.energy) < 1e-4 and all(abs(x - y) < 1e-4 for x, y in zip(a.data.color, color or b.data.color))
 
 
 def _drop_light_copies(col, lo, main):
@@ -1288,7 +1290,7 @@ def _drop_light_copies(col, lo, main):
     for o in own_lights(col):
         if o == lo or not _light_copy_name(col, o.name) or o.children or o.animation_data or o.data.animation_data:
             continue
-        if _same_light(o, lo) or _same_light(o, main):
+        if _same_light(o, lo) or _same_light(o, main) or _same_light(o, main, OLD_LIGHT_COLOR):
             if RIG_CHILD_KEY in o.keys() and RIG_CHILD_KEY not in lo.keys():
                 lo[RIG_CHILD_KEY] = o[RIG_CHILD_KEY]
             data = o.data

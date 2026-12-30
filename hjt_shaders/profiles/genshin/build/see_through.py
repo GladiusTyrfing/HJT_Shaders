@@ -161,25 +161,62 @@ def masked_verts(me, px):
     return np.unique(verts.reshape(-1, 3)[(px[y, x] >= 0.5).any(1)])
 
 
+def place(o, arm):
+    if o.parent == arm and o.parent_type in ("OBJECT", "ARMATURE"):
+        return o.matrix_parent_inverse @ o.matrix_basis
+    return arm.matrix_world.inverted() @ o.matrix_world
+
+
+def key_mix(o):
+    co = np.empty(len(o.data.vertices) * 3, np.float32)
+    o.data.vertices.foreach_get("co", co)
+    keys = o.data.shape_keys.key_blocks if o.data.shape_keys else ()
+    if len(keys) < 2:
+        return co
+    first, key = np.empty_like(co), np.empty_like(co)
+    keys[0].data.foreach_get("co", first)
+    co = first.copy()
+    for kb in keys[1:]:
+        if kb.value and not kb.mute:
+            kb.data.foreach_get("co", key)
+            co += kb.value * (key - first)
+    return co
+
+
 def eye_box(objs, axes):
     hp, *ax = (np.array(a) for a in axes)
     ax = np.stack(ax, 1)
     dg = bpy.context.evaluated_depsgraph_get()
+    arm = head.parent
+    world = arm.matrix_world.copy() if arm is not None else None
+    bone = arm.data.bones.get(head.parent_bone) if arm is not None and arm.type == "ARMATURE" else None
+    still, still_at = ax, hp
+    if bone is not None:
+        at_rest = world @ bone.matrix_local
+        still_at = np.array(at_rest.translation)
+        m = np.array((at_rest @ head.matrix_basis).to_3x3().normalized())
+        still = np.stack((m[:, 0], m[:, 2], -m[:, 1]), 1)
     pts = []
     for o in objs:
         px = mask_pixels(o) if head_part(o) in ("Face_Eye", "Face") else None
         if px is None and head_part(o) == "Face":
             continue
-        ev = o.evaluated_get(dg)
-        me = ev.to_mesh()
-        co = np.empty(len(me.vertices) * 3, np.float32)
-        me.vertices.foreach_get("co", co)
+        resting = bone is not None and not o.visible_get()
+        if resting:
+            me, co = o.data, key_mix(o)
+        else:
+            ev = o.evaluated_get(dg)
+            me = ev.to_mesh()
+            co = np.empty(len(me.vertices) * 3, np.float32)
+            me.vertices.foreach_get("co", co)
         pick = np.arange(len(me.vertices)) if px is None else masked_verts(me, px)
-        ev.to_mesh_clear()
+        if not resting:
+            ev.to_mesh_clear()
         if not len(pick):
             continue
-        turn = np.array(o.matrix_world)
-        rest = ((co.reshape(-1, 3) @ turn[:3, :3].T + turn[:3, 3] - hp) @ ax)[pick]
+        turn = np.array(world @ place(o, arm) if resting else o.matrix_world)
+        at, to = (still_at, still) if resting else (hp, ax)
+        rest = ((co.reshape(-1, 3) @ turn[:3, :3].T + turn[:3, 3] - at) @ to)[pick]
         pts.append(rest)
         keys = o.data.shape_keys.key_blocks if o.data.shape_keys else ()
         if len(keys) < 2 or len(o.data.vertices) * 3 != len(co):
@@ -188,7 +225,7 @@ def eye_box(objs, axes):
         keys[0].data.foreach_get("co", first)
         for kb in keys[1:]:
             kb.data.foreach_get("co", key)
-            pts.append(rest + ((key - first).reshape(-1, 3)[pick] @ turn[:3, :3].T) @ ax)
+            pts.append(rest + ((key - first).reshape(-1, 3)[pick] @ turn[:3, :3].T) @ still)
     return (np.min([p.min(0) for p in pts], 0), np.max([p.max(0) for p in pts], 0)) if pts else None
 
 
@@ -197,7 +234,8 @@ if (hairs or veils) and head:
     result = {"skipped": "the face parts are deleted or hidden"}
 if (hairs or veils) and head and face:
     bpy.context.view_layer.update()
-    axes = [tuple(face[k]) for k in ("gi_head_pos", "gi_head_right", "gi_head_up", "gi_head_fwd")]
+    live = next((o for o in meshes if "gi_head_pos" in o and o.visible_get()), face)
+    axes = [tuple(live[k]) for k in ("gi_head_pos", "gi_head_right", "gi_head_up", "gi_head_fwd")]
     box = eye_box([o for o in meshes if head_part(o) in EYE_PARTS + ("Face",)], axes)
     if box:
         lo, hi = box

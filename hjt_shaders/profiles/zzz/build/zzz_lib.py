@@ -845,6 +845,7 @@ AV_STAGES = (("face", "Face"), ("nose", "Nose"), ("eye", "Eye"), ("matcap", "Mat
              ("glow b", "Glow B"), ("screen", "Screen"), ("rim glow", "Rim Glow"), ("outline glow", "Glow Outline"),
              ("electro", "Electro"), ("burn", "Burn"), ("ui", "UI"), ("through", "Through Hair"))
 AV_KEYS = tuple(k for k, l in AV_STAGES)
+AV_NO_RIM = ("face", "nose", "eye", "gun eye")
 AV_OUTLINE_KEYS = ("face", "dye", "gun eye", "transparent", "see through", "outline glow", "electro", "burn")
 AV_LEGACY = "ZZZ Avatar Standard"
 AV_BASE = "ZZZ Avatar"

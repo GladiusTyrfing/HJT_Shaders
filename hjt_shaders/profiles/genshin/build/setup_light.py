@@ -18,6 +18,9 @@ if not sun:
     col.objects.link(sun)
     sun.rotation_euler = (math.radians(50), 0.0, math.radians(-35))
     sun.data.color = globals().get("LIGHT_COLOR", (1.0, 1.0, 1.0))
+elif sun.get("gi_template") and "OLD_LIGHT_COLOR" in globals() and all(
+        abs(a - b) < 1e-4 for a, b in zip(sun.data.color, globals()["OLD_LIGHT_COLOR"])):
+    sun.data.color = LIGHT_COLOR
 ld = sun.data
 ld.energy = 1.0
 ld.angle = 0.0

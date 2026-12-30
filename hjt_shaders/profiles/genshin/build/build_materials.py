@@ -3381,8 +3381,12 @@ def fake_point_empty():
             e.parent = arm
             e.parent_type = "BONE" if bone else "OBJECT"
             e.parent_bone = bone.name if bone else ""
+        if bone:
+            e.matrix_parent_inverse = Matrix.Identity(4)
+            e.matrix_basis = (arm.matrix_world @ bone.matrix_local @ Matrix.Translation((0.0, bone.length, 0.0))).inverted() @ target
         bpy.context.view_layer.update()
-        e.matrix_world = target
+        if not bone:
+            e.matrix_world = target
     if not e.users_collection:
         col.objects.link(e)
     for o in model_objs(col):

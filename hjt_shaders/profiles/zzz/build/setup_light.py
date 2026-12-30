@@ -10,6 +10,10 @@ if not sun:
     sun = bpy.data.objects.new("ZZZ_Light", bpy.data.lights.new("ZZZ_Light", "SUN"))
     col.objects.link(sun)
     sun.rotation_euler = (math.radians(50), math.radians(20), math.radians(35))
+    sun.data.color = LIGHT_COLOR
+elif sun.get("zzz_template") and any(
+        all(abs(a - b) < 1e-3 for a, b in zip(sun.data.color, old)) for old in OLD_LIGHT_COLORS):
+    sun.data.color = LIGHT_COLOR
 sc.eevee.taa_samples = max(sc.eevee.taa_samples, 16)
 sc.eevee.use_taa_reprojection = False
 sc.eevee.ray_tracing_options.screen_trace_quality = 1.0
@@ -17,8 +21,6 @@ sc.driver_remove('["zzz_light_dir"]')
 sc.driver_remove('["zzz_light_color"]')
 ld = sun.data
 ld.energy = 1.0
-if tuple(round(c, 3) for c in ld.color) in ((1.0, 0.97, 0.93), (1.0, 1.0, 1.0)):
-    ld.color = (0.75473, 0.80521, 0.85)
 ld.angle = 0.0
 ld.use_shadow = True
 ld.use_shadow_jitter = False

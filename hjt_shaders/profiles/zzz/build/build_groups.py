@@ -1904,6 +1904,7 @@ def outline_shadow():
 def standard(name=AV_LEGACY, st=None, outline=None):
     st = set(AV_KEYS) - {"ui", "through"} if st is None else set(st)
     has = st.__contains__
+    rims = name == AV_LEGACY or not any(has(k) for k in AV_NO_RIM)
     toon = outline is not True
     lines = outline is not False
     glow_any = has("glow") or has("glow b") or has("screen")
@@ -1935,7 +1936,8 @@ def standard(name=AV_LEGACY, st=None, outline=None):
         sock(g, "Hair Shadow Screen Space", IN, BO, True, parent=pf)
         sock(g, "Hair Shadow Width", IN, F, 0.6, parent=pf, lo=0.0, hi=3.0)
     sock(g, "Specular", IN, BO, True, parent=pf)
-    sock(g, "Rim", IN, BO, True, parent=pf)
+    if rims:
+        sock(g, "Rim", IN, BO, True, parent=pf)
     sock(g, "Emission", IN, BO, False, parent=pf)
     sock(g, "Cloth Shading", IN, BO, True, parent=pf)
     if has("transparent"):
@@ -2227,13 +2229,16 @@ def standard(name=AV_LEGACY, st=None, outline=None):
         b.new_frame("Specular", rows=2, color=(0.25, 0.25, 0.12), colw=300)
         sp = b.group("ZZZ Specular", Surface=SU, Light=LI, ID__Params=idp, Material=MB, Albedo=alb, NdotL=ndl, X=bb.outputs["X"])
         spc = b.group("ZZZ Specular Mix", Specular=sp.outputs["Specular"], Lit=slit, On=G["Specular"]).outputs["Specular"]
-        b.new_frame("Rim", rows=2, color=(0.12, 0.15, 0.25), colw=300)
-        if has("ui"):
-            rm = b.group("ZZZ Rim UI", Surface=SU, Light=LI, ID__Params=idp, NdotL=ndl, Lit=slit, ID=ID,
-                         **{"UI__Sun__Color__%d" % i: G["UI Sun Color %d" % i] for i in range(1, 6)})
-        else:
-            rm = b.group("ZZZ Rim", Surface=SU, Light=LI, ID__Params=idp, NdotL=ndl, Lit=slit)
-        rmc = b.group("ZZZ Rim Mix", Rim=rm.outputs["Rim"], On=G["Rim"]).outputs["Rim"]
+        rmc = zero
+        if rims or has("rim glow"):
+            b.new_frame("Rim", rows=2, color=(0.12, 0.15, 0.25), colw=300)
+            if has("ui"):
+                rm = b.group("ZZZ Rim UI", Surface=SU, Light=LI, ID__Params=idp, NdotL=ndl, Lit=slit, ID=ID,
+                             **{"UI__Sun__Color__%d" % i: G["UI Sun Color %d" % i] for i in range(1, 6)})
+            else:
+                rm = b.group("ZZZ Rim", Surface=SU, Light=LI, ID__Params=idp, NdotL=ndl, Lit=slit)
+        if rims:
+            rmc = b.group("ZZZ Rim Mix", Rim=rm.outputs["Rim"], On=G["Rim"]).outputs["Rim"]
         if has("rim glow"):
             org = b.group("ZZZ Override Rim Glow", Rim=rmc, Edge=rm.outputs["Edge"], Map=G["Override Rim Glow Map"],
                           Color=G["Override Rim Glow Color"], Alpha=G["Override Rim Glow Alpha"], Additive=G["Override Rim Glow Additive"],
@@ -2343,7 +2348,7 @@ def standard(name=AV_LEGACY, st=None, outline=None):
                       Outline=hull).outputs["Value"]
     b.group("ZZZ AOVs", LUT__Grade=G["LUT Grade"], Outline=hull, Face=FACE, Ambient=pick("RGBA", amb, zero),
             Hair__Shadow__Width=G["Hair Shadow Width"] if has("face") else 0.6, Hair__Shadow__Face=hsf,
-            Rim=G["Rim"] if toon else False, See__Through__Hair=am.outputs["See Through Hair"],
+            Rim=G["Rim"] if toon and rims else False, See__Through__Hair=am.outputs["See Through Hair"],
             See__Through__Front=stg.outputs["Front"] if has("see through") else 0.0,
             Occluder=am.outputs["Occluder"])
     final = LIT

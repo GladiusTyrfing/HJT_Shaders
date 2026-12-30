@@ -292,7 +292,7 @@ def _helper_kind(o, p):
 def _part(context, o, col, chains, hooks, pf, deps):
     view, render = _hidden(context, o, col, chains)
     r = {"o": o, "view": view, "render": render, "source": "", "why": [], "notes": [], "verts": None}
-    src = _first(o, pf, "outline_of")
+    src = _first(o, pf, "outline_of") or _first(o, pf, "layer_of")
     if src:
         md = next(iter(o.modifiers), None)
         r["kind"] = "%s of %s" % (_label(md.name) if md else "outline", src)

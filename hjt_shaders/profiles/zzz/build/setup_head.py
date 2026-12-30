@@ -1,3 +1,4 @@
+import math
 import re
 
 import bpy
@@ -103,6 +104,14 @@ else:
         return a, a.data.bones[max(w, key=w.get)] if w else base
 
 
+    def rest_axes(arm, b):
+        turn = arm.matrix_world.to_quaternion()
+        if abs(turn.w) > 0.99999:
+            return Matrix.Identity(4)
+        y_up = b.head_local.y > 0.25 * abs(b.head_local.z)
+        return turn.to_matrix().to_4x4() @ Matrix.Rotation(math.radians(-90.0 if y_up else 0.0), 4, "X")
+
+
     def head_empty(arm, b, name):
         e = bpy.data.objects.get(name)
         if not e:
@@ -119,7 +128,7 @@ else:
         e.matrix_parent_inverse = Matrix.Identity(4)
         e.rotation_mode = "XYZ"
         rest = arm.matrix_world @ b.matrix_local @ Matrix.Translation((0.0, b.length, 0.0))
-        e.matrix_basis = rest.inverted() @ Matrix.Translation((arm.matrix_world @ b.matrix_local).translation)
+        e.matrix_basis = rest.inverted() @ Matrix.Translation((arm.matrix_world @ b.matrix_local).translation) @ rest_axes(arm, b)
         return e
 
 

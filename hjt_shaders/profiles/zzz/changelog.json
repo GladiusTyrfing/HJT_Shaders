@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "id": "2026-12-30",
+      "title": "HJT Shaders 2.0.3",
+      "date": "2026-12-30",
+      "fixed": [
+        "Rim: no longer lights up eyelashes, eyes and faces, as in the game. Press Rebuild on models you already have.",
+        "Face shadow: stays right when you turn the whole model and then press Rebuild.",
+        "Light: new models start with a neutral white light instead of a bluish one. Models you already have keep their light."
+      ]
+    },
+    {
       "id": "2026-12-29",
       "title": "HJT Shaders 2.0.2",
       "date": "2026-12-29",
