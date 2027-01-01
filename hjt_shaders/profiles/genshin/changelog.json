@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "id": "2027-01-02",
+      "title": "HJT Shaders update",
+      "date": "2027-01-02",
+      "fixed": [
+        "Crystal parts: no more yellow and orange edges, and crystal shows only where the game has it (both Anastasyas). Press Rebuild once."
+      ]
+    },
+    {
       "id": "2027-01-01",
       "title": "HJT Shaders 2.0.4",
       "date": "2027-01-01",

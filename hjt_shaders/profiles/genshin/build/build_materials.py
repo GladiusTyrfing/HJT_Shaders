@@ -4463,6 +4463,8 @@ def build(mat, js):
                 t.links.new(uvn1.outputs["UV"], n.inputs["Vector"])
     if "_BumpMap" in imgs:
         link_in(t, imgs["_BumpMap"].outputs["Color"], g, "Normal Map")
+        if "Normal Map Alpha" in g.inputs:
+            link_in(t, imgs["_BumpMap"].outputs["Alpha"], g, "Normal Map Alpha")
         set_input(g, "Bump Scale", fl.get("_BumpScale", 1.0))
         set_input(g, "Use Normal Map", fl.get("_UseBumpMap", 0) > 0.5)
     if not uv_expr and not main_uv1:

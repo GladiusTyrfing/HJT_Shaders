@@ -7926,6 +7926,7 @@ def uber_crystal_group():
     sock(g, "Light", IN, BU)
     sock(g, "Surface", IN, BU)
     sock(g, "Normal Map", IN, C, (0.5, 0.5, 1.0))
+    sock(g, "Normal Map Alpha", IN, F, 1.0)
     for n, t, d in UBERCRYSTAL:
         sock(g, n, IN, SOCK[t], d)
     le_socks(g)
@@ -8050,9 +8051,10 @@ def uber_crystal_group():
     eff = b.switch("RGBA", P("Fresnel"), eff, b.mixc(fw, eff, ft, "fresnel"), "Fresnel")
     eff = b.v("MULTIPLY", b.v("SCALE", eff, scale=fx_bright(b)), fx_tint(b), label="live tint")
     b.new_frame("Blend into the lit and shadow colours: mode 0 replace, 1 multiply, 2 overlay, 3 screen (others: replace); weight = "
-                "alpha x (use input 0: 1, 1: normal map B, n: material ID n - 1)", rows=12, color=(0.22, 0.15, 0.2))
+                "alpha x (use input 0: 1, 1: normal map B or A, n: material ID n - 1)", rows=12, color=(0.22, 0.15, 0.2))
     ui = P("Use Input")
-    nb = b.switch("FLOAT", b.m("COMPARE", P("Mask Channel"), 0.0, 0.01), 1.0, b.sep(G["Normal Map"], "normal map B")[2], "mask channel 0")
+    nb = b.index_switch("FLOAT", b.m("MINIMUM", P("Mask Channel"), 2.0),
+                        [b.sep(G["Normal Map"], "normal map B")[2], G["Normal Map Alpha"], 1.0], "mask channel")
     nb = b.switch("FLOAT", P("Base One"), 0.0, nb, "Base One")
     wsel = b.index_switch("FLOAT", b.m("MINIMUM", ui, 2.0), [1.0, nb,
                                                             b.m("COMPARE", SU["ID"], b.m("SUBTRACT", ui, 1.0), 0.01)], "use input")
@@ -9997,7 +9999,7 @@ def stage_socks():
         "star cloth": ("Star Cloth", "Star Cloth Maps") + names(STARCLOTH),
         "stockings": ("Stockings", "Stockings Maps") + names(STOCKINGS),
         "shining": ("Shining", "Shining Maps") + names(SHINING),
-        "uber crystal": ("Uber Crystal", "Uber Crystal Maps") + names(UBERCRYSTAL),
+        "uber crystal": ("Uber Crystal", "Uber Crystal Maps", "Normal Map Alpha") + names(UBERCRYSTAL),
         "sdf crack": ("SDF Crack", "SDF Crack Maps") + names(SDFCRACK),
         "fresnel noise": ("Fresnel Noise", "Fresnel Noise Maps") + names(FNOISE),
         "v2 layer": ("V2 Maps",) + names(V2),
@@ -10284,7 +10286,7 @@ def character_group(name, stages):
     tx = "Textures"
     for n, typ, d in (("Main Tex", C, (0.8, 0.8, 0.8)), ("Main Alpha", F, 1.0), ("LightMap Color", C, (0.0, 0.5, 0.0)),
                       ("LightMap Alpha", F, 0.0), ("LightMap Smooth", C, (0.0, 0.5, 0.0)), ("Normal Map", C, (0.5, 0.5, 1.0)),
-                      ("Bump Scale", F, 1.0), ("Eye Mask", C, (0.0, 0.0, 0.0))):
+                      ("Normal Map Alpha", F, 1.0), ("Bump Scale", F, 1.0), ("Eye Mask", C, (0.0, 0.0, 0.0))):
         put(tx, n, typ, d, closed=False)
     for n in ("Ramp", "Metal Map", "Spec Ramp", "Leather Reflect", "Leather Laser Ramp", "Face SDF", "Expression Atlas",
               "Weapon Maps", "Main Box", "Music Maps", "Fire Maps", "Star Maps", "Mosaic Maps",
@@ -10827,7 +10829,8 @@ def character_group(name, stages):
     if on("uber crystal"):
         b.new_frame("7o Crystal gems (Character_Uber_Crystal): refraction facets, internal light, PBR, cube, matcap, fresnel blended into "
                     "the lit and shadow colours", rows=2, color=(0.22, 0.15, 0.2), colw=300)
-        ucg = b.group("GI Uber Crystal", Normal=normal, Light=LI, Surface=SU, Normal__Map=I("Normal Map"))
+        ucg = b.group("GI Uber Crystal", Normal=normal, Light=LI, Surface=SU, Normal__Map=I("Normal Map"),
+                      Normal__Map__Alpha=I("Normal Map Alpha"))
         feed(ucg, ("Uber Crystal", "Uber Crystal Maps") + tuple(n for n, t, d in UBERCRYSTAL))
         le, leon = chain(ucg, le, leon)
     if on("sdf crack"):

@@ -265,12 +265,12 @@
    "size": 281272
   },
   "shared/gi_groups.blend": {
-   "sha256": "76dd3e8e5a24247ae6e06687a9a7e85d7f831f78d068466dce870132036565bd",
-   "size": 6594202
+   "sha256": "ca9b312ec8cf75a356c1fdf85038a02a1a8e48ac4f6ee26f9e1f95d3266b73fc",
+   "size": 6821439
   },
   "shared/gi_groups.json": {
-   "sha256": "0a54c4e145355fc1ea7c2b503cb5f2c9d22b86b94511544138bd46710680d858",
-   "size": 18277
+   "sha256": "c9f264ce1343665c4e8e58d7a053e1dc75745d7fae9fe9944a368ccf56839318",
+   "size": 18310
   },
   "shared/luts/Stages_AbyssalPalace_Dashe_LUT.png": {
    "sha256": "da521652d3e49f499c2826ded7553f7b552e4980fb1bbf58b9b4d4441f04f8e1",
@@ -930,5 +930,5 @@
   }
  },
  "profile": "genshin",
- "revision": "d7f9e94afb97c5b4"
+ "revision": "24580ddbd83f7ff1"
 }

@@ -334,7 +334,7 @@ def tint_blend_family(s):
 
 def fresnel_only_family(s):
     d = _declared(s)
-    return {"_FresnelPower", "_FresnelColor"} <= d and "_EffectBlendTypeSwitch" not in d
+    return {"_FresnelPower", "_FresnelColor"} <= d and "_EffectBlendTypeSwitch" not in d and not CRYSTAL_BLOCK <= d
 
 
 SDFCRACK_SPEC = (
