@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "id": "2027-01-01",
+      "title": "HJT Shaders 2.0.4",
+      "date": "2027-01-01",
+      "fixed": [
+        "Outlines: no longer too thick through the camera when a second 3D view is open, or on models you scaled down. Press Rebuild once.",
+        "Depth of field: hair shadow, rim light and see-through hair now blur with the camera. Press Rebuild once."
+      ]
+    },
+    {
       "id": "2026-12-30",
       "title": "HJT Shaders 2.0.3",
       "date": "2026-12-30",

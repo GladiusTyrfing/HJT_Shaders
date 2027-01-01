@@ -469,7 +469,7 @@ def write_group_library():
     fam = [bpy.data.node_groups.get(n) for n in families()]
     if not all(fam) or any(g.get("gs_hash") != hg for g in fam):
         return {"skipped": "shared groups are not built from the current code"}
-    names = sorted(n for n in fam[0].get("gs_groups", "").split(",") if n in bpy.data.node_groups and not re.search(r"\.\d{3}$", n)
+    names = sorted(n for n in fam[0].get("gs_groups", "").split(",") if n != HOLDER and n in bpy.data.node_groups and not re.search(r"\.\d{3}$", n)
                    and _plain_group(bpy.data.node_groups[n]))
     lib_p, meta_p = _lib_paths()
     os.makedirs(os.path.dirname(lib_p), exist_ok=True)
@@ -1400,15 +1400,7 @@ def _template_off(main):
 
 def link_blockers():
     blk = bpy.data.collections.get(BLOCKERS) or bpy.data.collections.new(BLOCKERS)
-    models = [c for c in bpy.data.collections if c.get("gs_game") and c.library is None]
-    for c in list(blk.children):
-        if c not in models:
-            blk.children.unlink(c)
-    for c in models:
-        if c.name not in blk.children:
-            blk.children.link(c)
-    for ch in blk.collection_children:
-        ch.light_linking.link_state = "EXCLUDE"
+    core.fill_light_list(blk, core.game_models())
     for lo in game_lights() + [o for c in characters() for o in own_lights(c)]:
         if lo.light_linking.blocker_collection != blk:
             lo.light_linking.blocker_collection = blk

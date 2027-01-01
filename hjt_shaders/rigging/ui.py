@@ -1,4 +1,5 @@
 import re
+import time
 
 import bpy
 
@@ -7,6 +8,8 @@ from . import bodies
 from . import body
 from . import edit
 from . import face
+from . import face_looks
+from . import face_view
 from . import frames
 from . import merge
 from . import offsets
@@ -84,6 +87,7 @@ def draw(layout, context, p, col):
             op.rig = x.name
         else:
             b.label(text=x.get(body.KEY_NAME) or x.name)
+    face_view.draw(layout, context, rig)
     limbs = list(snap.limbs(rig))
     if limbs:
         box = layout.box()
@@ -208,6 +212,9 @@ class RigOptions:
     face: bpy.props.BoolProperty(name="Face controls", default=body.OPTIONS["face"],
                                  description="Controls on the face for mouth, eyelids and brows, and a target the eyes look at. Every other face shape stays a normal shape key on the mesh")
 
+    face_look: bpy.props.EnumProperty(name="Face design", default=body.OPTIONS["face_look"], items=face_looks.LOOKS,
+                                      description="How the face controls look. You can switch at any time on the HJT_Rigs page; the expression and the animation stay")
+
     def draw_options(self, layout):
         for title, keys in (("Body", ("fixes", "offsets")), ("Face", ("face",)), ("Arms and legs", ("tweaks", "poles", "stretch", "wrist_pivot", "toe_roll", "pivots"))):
             box = layout.box()
@@ -215,6 +222,10 @@ class RigOptions:
             c = box.column()
             for k in keys:
                 c.prop(self, k)
+            if title == "Face":
+                r = c.row(align=True)
+                r.enabled = self.face
+                r.prop(self, "face_look", expand=True)
         box = layout.box()
         box.label(text="Fingers")
         c = box.column()
@@ -421,6 +432,12 @@ PAGE = "RIGS"
 
 
 def page(layout, context):
+    began = time.perf_counter()
+    _page(layout, context)
+    face_view.spent("page", time.perf_counter() - began)
+
+
+def _page(layout, context):
     from .. import ui_kit
     p, act = core.shown(context)
     if p is None:

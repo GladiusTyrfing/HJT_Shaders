@@ -96,14 +96,7 @@ def run(script, **extra):
 
 
 def characters():
-    out = []
-    for c in bpy.data.collections:
-        game = c.get("gs_game")
-        if game == ID:
-            out.append(c)
-        elif not game and not c.get(core.SUB_KEY) and any(o.get("zzz_agent") == c.name for o in c.objects):
-            out.append(c)
-    return out
+    return [c for c in bpy.data.collections if c.get("gs_game") == ID or core.untagged_model(c, "zzz_agent")]
 
 
 def char_ctx(col):
@@ -776,18 +769,9 @@ def own_lights():
 
 def link_blockers():
     col = bpy.data.collections.get(BLOCKERS) or bpy.data.collections.new(BLOCKERS)
-    models = [c for c in bpy.data.collections if c.library is None and c.get("gs_game")]
-    models += [c for c in characters() if c not in models]
     for o in list(col.objects):
         col.objects.unlink(o)
-    for c in list(col.children):
-        if c not in models:
-            col.children.unlink(c)
-    for c in models:
-        if c.name not in col.children:
-            col.children.link(c)
-    for ch in col.collection_children:
-        ch.light_linking.link_state = "EXCLUDE"
+    core.fill_light_list(col, dict.fromkeys(core.game_models() + characters()))
     for o in own_lights():
         if o.light_linking.blocker_collection != col:
             o.light_linking.blocker_collection = col

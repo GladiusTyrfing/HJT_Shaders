@@ -150,6 +150,56 @@ def write_rim(scene, vals):
                 s.default_value = v
 
 
+BLADES = {3: "TRIANGLE", 4: "SQUARE", 5: "PENTAGON", 6: "HEXAGON", 7: "HEPTAGON", 8: "OCTAGON"}
+
+
+def put(o, k, v):
+    old = getattr(o, k)
+    if abs(old - v) > 1e-4 if isinstance(v, float) else old != v:
+        setattr(o, k, v)
+
+
+def focus_values(cam, tan):
+    dof, f = cam.data.dof, cam.data.lens / 1000.0
+    dist = dof.focus_distance
+    if dof.focus_object is not None:
+        m = cam.matrix_world
+        dist = abs((dof.focus_object.matrix_world.translation - m.translation).dot(m.col[2].xyz.normalized()))
+    if cam.data.type == "ORTHO":
+        return dist, 1000.0
+    return dist, f / max(dof.aperture_fstop, 0.01) / (4.0 * max(tan, 1e-5) * max(dist - f, 1e-4))
+
+
+def write_focus(scene, looking, render=False):
+    t = core.comp_tree(scene, "GI Compositor")
+    nodes = [n for n in (t.nodes.get("GI Sharp Image"), t.nodes.get("GI Depth Of Field")) if n is not None] if t else []
+    if len(nodes) < 2:
+        return
+    cam = scene.camera
+    dof = cam.data.dof if looking and cam is not None and cam.type == "CAMERA" else None
+    on = dof is not None and dof.use_dof and not (render and scene.eevee.use_bokeh_jittered)
+    for n in nodes:
+        put(n.inputs["Depth of Field"], "default_value", on)
+    blur = nodes[1].node_tree.nodes.get("GI Depth Of Field")
+    if blur is None:
+        return
+    put(blur, "mute", not on)
+    if on:
+        put(blur, "f_stop", min(max(dof.aperture_fstop, 0.01), 128.0))
+        put(blur, "blur_max", scene.eevee.bokeh_max_size * 0.5)
+        dist, size = focus_values(cam, float(scene.get("gi_outline_tan", 0.4142)))
+        put(nodes[1].inputs["Focus Distance"], "default_value", dist)
+        put(nodes[1].inputs["Blur Size"], "default_value", size)
+        put(blur, "bokeh", BLADES.get(dof.aperture_blades, "CIRCLE"))
+        put(blur, "angle", dof.aperture_rotation)
+
+
+def view_score(area):
+    sp = area.spaces.active
+    shade = {"RENDERED": 2, "MATERIAL": 1}.get(sp.shading.type, 0)
+    return shade > 0, sp.region_3d.view_perspective == "CAMERA", shade, area.width * area.height
+
+
 def viewport_values():
     best = None
     for win in bpy.context.window_manager.windows:
@@ -157,18 +207,18 @@ def viewport_values():
             if area.type != "VIEW_3D":
                 continue
             sp = area.spaces.active
-            score = 2 if sp.shading.type == "RENDERED" else 1
+            score = view_score(area)
             if best is None or score > best[0]:
                 best = (score, win.scene, sp.region_3d)
     if not best:
-        return None, None, None
+        return None, None, None, False
     scene, r3 = best[1], best[2]
     if r3.view_perspective == "CAMERA" and scene.camera:
         vals, rim = camera_values(scene)
-        return scene, vals, rim
+        return scene, vals, rim, True
     k = abs(r3.window_matrix[1][1]) or 1.0
     rim = rim_values(scene, r3.view_matrix.inverted(), r3.is_perspective, 1.0 / k)
-    return scene, from_projection(r3.window_matrix, r3.is_perspective), rim
+    return scene, from_projection(r3.window_matrix, r3.is_perspective), rim, False
 
 
 def camera_values(scene):
@@ -260,9 +310,10 @@ def _gi_tick():
     except Exception:
         pass
     try:
-        scene, vals, rim = viewport_values()
+        scene, vals, rim, looking = viewport_values()
         write(scene, vals)
         write_rim(scene, rim)
+        write_focus(scene, looking)
     except Exception:
         pass
     return INTERVAL
@@ -277,6 +328,7 @@ def _gi_render_pre(scene, *args):
     vals, rim = camera_values(scene)
     write(scene, vals)
     write_rim(scene, rim)
+    write_focus(scene, True, True)
 
 
 def register_extra():

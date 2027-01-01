@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 from .. import core
 from . import bodies as bodies_mod
 from . import face
+from . import face_looks
 from . import follow
 from . import helpers
 from . import merge
@@ -28,11 +29,11 @@ KEY_WAS = "hjt_rig_was"
 KEY_COLL = "hjt_rig_coll"
 KEY_OPTS = "hjt_rig_options"
 KEY_BUILT = "hjt_rig_built"
-BUILD = 9
+BUILD = 17
 WIDGET = "WGT-"
 RING = 48
 OPTIONS = {"fingers": True, "finger_ik": True, "fixes": True, "tweaks": True, "stretch": False, "poles": False, "wrist_pivot": False, "toe_roll": False,
-           "pivots": False, "offsets": True, "face": True}
+           "pivots": False, "offsets": True, "face": True, "face_look": face_looks.DEFAULT}
 
 
 class RigError(Exception):
@@ -41,7 +42,9 @@ class RigError(Exception):
 
 def options(given=None):
     out = dict(OPTIONS)
-    out.update({k: bool(v) for k, v in (given or {}).items() if k in OPTIONS})
+    out.update({k: type(OPTIONS[k])(v) for k, v in (given or {}).items() if k in OPTIONS})
+    if out["face_look"] not in [k for k, _, _ in face_looks.LOOKS]:
+        out["face_look"] = face_looks.DEFAULT
     out["finger_ik"] = out["finger_ik"] and out["fingers"]
     return out
 
@@ -452,7 +455,7 @@ def drop_metarigs(col):
 
 
 def _note_built(rig):
-    shaped = [pb for pb in rig.pose.bones if pb.custom_shape is not None]
+    shaped = [pb for pb in rig.pose.bones if pb.custom_shape is not None or pb.name.startswith("face_")]
     rig.data[KEY_BUILT] = json.dumps({
         "build": BUILD,
         "cons": {pb.name: [c.name for c in pb.constraints] for pb in shaped if len(pb.constraints)},
@@ -517,7 +520,7 @@ def build_one(context, col, arm, body, rd, wc, multi, rigs, parts, names, opts, 
             pr["pole_vector"] = True
     _head_ring(rig, body, meshes, (skin or arm).matrix_world.inverted())
     if opts["face"]:
-        face.build(context, rig, arm, body, rd, meshes, wc, (skin or arm).matrix_world.inverted())
+        face.build(context, rig, arm, body, rd, meshes, wc, (skin or arm).matrix_world.inverted(), opts["face_look"])
     rig[KEY_BODY] = body.tag
     rig[KEY_NAME] = body.name
     rig.show_in_front = True

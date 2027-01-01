@@ -31,6 +31,8 @@ if "zzz_st_mode" in sc.keys():
 if "zzz_rim_type" not in sc.keys():
     sc["zzz_rim_type"] = 0
 RIM = "ZZZ Rim Screen"
+SHARP = "ZZZ Sharp Image"
+FOCUS = "ZZZ Depth Of Field"
 FACE_VL = "ZZZ See Through"
 fvl = sc.view_layers.get(FACE_VL)
 if fvl is not None and fvl != vl and len(sc.view_layers) > 1:
@@ -517,6 +519,7 @@ organize(tg, tb, tgo)
 ex = comp_group(EXACT)
 for n_, t_ in (("Image", C), ("X", C), ("Transparent", C), ("Fringe", F), ("Hair", F)):
     sock(ex, n_, "INPUT", t_, 0.0 if t_ == F else (0.0, 0.0, 0.0))
+sock(ex, "Blurred Passes", "INPUT", "NodeSocketBool", False)
 for n_ in ("Image", "X"):
     sock(ex, n_, "OUTPUT", C)
 exi = ex.nodes.new("NodeGroupInput")
@@ -540,9 +543,98 @@ solid = eb.v("ADD", E["X"], glow, label="hair")
 eb.new_frame("Hair x a + Eye x (1 - a)", rows=5, color=(0.25, 0.2, 0.12))
 on = E["Hair"]
 w = eb.m("MULTIPLY", E["Fringe"], there, clamp=True, label="1 - hair alpha")
-ex.links.new(eb.mixc(on, E["Image"], eb.mixc(w, solid, eye)), exo.inputs["Image"])
+clean = eb.mixc(on, E["Image"], eb.mixc(w, solid, eye))
+eb.new_frame("When Every Pass Is Blurred (Jitter Camera)", rows=5, color=(0.15, 0.2, 0.25))
+part = eb.m("MULTIPLY", eb.m("SUBTRACT", eb.m("MULTIPLY", on, THROUGH), E["Fringe"]), there, label="hair put back")
+mixed = eb.v("MAXIMUM", eb.v("ADD", E["Image"], eb.v("SCALE", eb.v("SUBTRACT", E["X"], eye), scale=part)), (0.0, 0.0, 0.0), label="without dividing")
+ex.links.new(eb.switch("RGBA", E["Blurred Passes"], clean, mixed, "Blurred Passes"), exo.inputs["Image"])
 ex.links.new(eb.mixc(eb.m("MULTIPLY", on, w), E["X"], eye), exo.inputs["X"])
 organize(ex, eb, exo)
+
+pg = comp_group(SHARP)
+for n_ in ("Image", "X", "Transparent", "Rim"):
+    sock(pg, n_, "INPUT", C, (0.0, 0.0, 0.0))
+sock(pg, "Depth of Field", "INPUT", "NodeSocketBool", False)
+sock(pg, "Image", "OUTPUT", C)
+pgi = pg.nodes.new("NodeGroupInput")
+pgo = pg.nodes.new("NodeGroupOutput")
+set_loc(pgi, -350, -200)
+pb = B(pg, 0, 400)
+P = pgi.outputs
+pb.new_frame("Model Mask", rows=5, color=(0.15, 0.2, 0.25))
+here = pb.m("MULTIPLY", pb.sepxyz(P["Rim"])[2], 2.0, clamp=True, label="surface or outline")
+psep = pb.new("CompositorNodeSeparateColor", "blended parts")
+pg.links.new(P["Transparent"], psep.inputs[0])
+see = pb.m("SUBTRACT", 1.0, psep.outputs["Alpha"], clamp=True, label="seen past them")
+pb.new_frame("The Model Before The Camera Blur", rows=6, color=(0.25, 0.2, 0.12))
+body = pb.v("ADD", pb.v("SCALE", P["X"], scale=see), pb.v("SCALE", P["Transparent"], scale=here), label="solid + blended")
+rest = pb.v("SCALE", P["Image"], scale=pb.m("SUBTRACT", 1.0, here), label="no model here")
+pb.new_frame("Only With Depth Of Field", rows=4, color=(0.2, 0.2, 0.2))
+pg.links.new(pb.switch("RGBA", P["Depth of Field"], P["Image"], pb.v("ADD", body, rest, label="sharp picture"), "Depth of Field"), pgo.inputs["Image"])
+organize(pg, pb, pgo)
+
+
+def scale_by(b, tree, img, factor, label, kind="Bilinear"):
+    sn = b.new("CompositorNodeScale", label)
+    tree.links.new(img, sn.inputs["Image"])
+    menu(sn.inputs["Type"], "Relative", "RELATIVE")
+    b.put(sn.inputs["X"], factor)
+    b.put(sn.inputs["Y"], factor)
+    menu(sn.inputs["Interpolation"], kind, kind.upper())
+    menu(sn.inputs["Extension X"], "Extend", "EXTEND")
+    menu(sn.inputs["Extension Y"], "Extend", "EXTEND")
+    return sn.outputs["Image"]
+
+
+NEARBY = "ZZZ Darkest Nearby"
+fg = comp_group(FOCUS)
+for n_ in ("Image", "Sharp", "Blurred"):
+    sock(fg, n_, "INPUT", C, (0.0, 0.0, 0.0))
+sock(fg, "Depth", "INPUT", F, 1.0)
+sock(fg, "Focus Distance", "INPUT", F, 1.0, lo=0.0)
+sock(fg, "Blur Size", "INPUT", F, 0.0, lo=0.0)
+sock(fg, "Depth of Field", "INPUT", "NodeSocketBool", False)
+sock(fg, "Image", "OUTPUT", C)
+fgi = fg.nodes.new("NodeGroupInput")
+fgo = fg.nodes.new("NodeGroupOutput")
+set_loc(fgi, -350, -200)
+fb = B(fg, 0, 400)
+FI = fgi.outputs
+fb.new_frame("What The Effects Changed", rows=3, color=(0.15, 0.2, 0.25))
+diff = fb.v("SUBTRACT", FI["Image"], FI["Sharp"], label="difference")
+fb.new_frame("The Camera's Own Blur, At Half Size", rows=4, color=(0.25, 0.2, 0.12))
+fn = fb.new("CompositorNodeDefocus", "camera blur")
+fn.name = FOCUS
+fn.use_zbuffer = True
+fn.mute = True
+fg.links.new(scale_by(fb, fg, diff, 0.5, "half size"), fn.inputs["Image"])
+fg.links.new(scale_by(fb, fg, FI["Depth"], 0.5, "half size depth", "Nearest"), fn.inputs["Z"])
+soft = scale_by(fb, fg, fn.outputs["Image"], 2.0, "full size")
+fb.new_frame("Full Detail Where The Picture Is In Focus", rows=6, color=(0.15, 0.2, 0.25))
+finfo = fb.new("CompositorNodeImageInfo", "picture size")
+fg.links.new(FI["Image"], finfo.inputs[0])
+fdim = next(o for o in finfo.outputs if "Dimension" in o.name or "Resolution" in o.name or "Size" in o.name)
+off_ = fb.m("ABSOLUTE", fb.m("SUBTRACT", 1.0, fb.m("DIVIDE", FI["Focus Distance"], fb.m("MAXIMUM", FI["Depth"], 1e-4))), label="out of focus")
+fpx = fb.m("MULTIPLY", fb.m("MULTIPLY", off_, FI["Blur Size"]), fb.sepxyz(fdim)[1], label="blur radius (px)")
+far_ = fb.m("DIVIDE", fb.m("SUBTRACT", fpx, 0.75), 1.25, clamp=True, label="blurred part")
+left = fb.v("MINIMUM", fb.v("DIVIDE", FI["Blurred"], fb.v("MAXIMUM", FI["Sharp"], (1e-4, 1e-4, 1e-4))), (1.0, 1.0, 1.0), label="what is left here")
+soft = fb.mixv(far_, fb.v("MULTIPLY", diff, left, label="in focus"), soft)
+fb.new_frame("No Darker Than The Effects Are Nearby", rows=6, color=(0.22, 0.15, 0.2))
+tiny = (1e-3, 1e-3, 1e-3)
+kept_ = fb.sepxyz(fb.v("DIVIDE", fb.v("ADD", FI["Image"], tiny), fb.v("ADD", FI["Sharp"], tiny), label="kept by the effects"))
+dark_ = fb.m("SUBTRACT", 1.0, fb.m("MINIMUM", fb.m("MINIMUM", kept_[0], kept_[1]), kept_[2]), clamp=True, label="darkened by")
+reach = fb.m("MINIMUM", fb.m("MAXIMUM", fb.m("MULTIPLY", FI["Blur Size"], fb.m("MULTIPLY", fb.sepxyz(fdim)[1], 0.5)), 2.0), 50.0, label="reach (half px)")
+grow = fb.new("CompositorNodeDilateErode", "darkest nearby")
+grow.name = NEARBY
+grow.mute = True
+fg.links.new(scale_by(fb, fg, dark_, 0.5, "half size"), grow.inputs["Mask"])
+fb.put(grow.inputs["Size"], reach)
+menu(grow.inputs["Type"], "Steps", "Step", "STEP")
+least = fb.m("SUBTRACT", 1.0, scale_by(fb, fg, grow.outputs["Mask"], 2.0, "full size"), clamp=True, label="least that stays")
+fb.new_frame("Added To The Blurred Picture", rows=4, color=(0.25, 0.15, 0.12))
+both = fb.v("MAXIMUM", fb.v("ADD", FI["Blurred"], soft), fb.v("SCALE", FI["Blurred"], scale=least), label="blurred together")
+fg.links.new(fb.switch("RGBA", FI["Depth of Field"], FI["Image"], both, "Depth of Field"), fgo.inputs["Image"])
+organize(fg, fb, fgo)
 
 t = comp_group(COMP)
 if t.animation_data:
@@ -557,11 +649,19 @@ rl = b2.new("CompositorNodeRLayers")
 rl.scene = sc
 rl.layer = vl.name
 xp = b2.v("ADD", rl.outputs["Diffuse Direct"], rl.outputs["zzz_ambient"], label="X = Diffuse Direct + zzz_ambient")
+b2.new_frame("Sharp Image", rows=1, color=(0.2, 0.22, 0.12), colw=320)
+pn = b2.new("CompositorNodeGroup", SHARP)
+pn.node_tree = pg
+pn.name = SHARP
+pn.width = 260
+for a_, b_ in ((pic, "Image"), (xp, "X"), (rl.outputs["Transparent"], "Transparent"), (rl.outputs["zzz_rim"], "Rim")):
+    t.links.new(a_, pn.inputs[b_])
 b2.new_frame("See Through", rows=2, color=(0.15, 0.2, 0.25), colw=320)
 en = b2.new("CompositorNodeGroup", EXACT)
 en.node_tree = ex
+en.name = EXACT
 en.width = 260
-for a_, b_ in ((pic, "Image"), (xp, "X"), (rl.outputs["Transparent"], "Transparent"), (rl.outputs["zzz_st_hair"], "Fringe"),
+for a_, b_ in ((pn.outputs["Image"], "Image"), (xp, "X"), (rl.outputs["Transparent"], "Transparent"), (rl.outputs["zzz_st_hair"], "Fringe"),
                (rl.outputs["zzz_st_front"], "Hair")):
     t.links.new(a_, en.inputs[b_])
 b2.new_frame("Character Grade", rows=1, color=(0.15, 0.2, 0.25), colw=320)
@@ -589,11 +689,18 @@ t.links.new(hn.outputs["Image"], rn.inputs["Image"])
 t.links.new(rl.outputs["Depth"], rn.inputs["Depth"])
 t.links.new(rl.outputs["zzz_rim"], rn.inputs["Rim"])
 t.links.new(rl.outputs["zzz_rim_k"], rn.inputs["Weight"])
+b2.new_frame("Depth Of Field", rows=1, color=(0.2, 0.22, 0.12), colw=320)
+dn = b2.new("CompositorNodeGroup", FOCUS)
+dn.node_tree = fg
+dn.name = FOCUS
+dn.width = 260
+for a_, b_ in ((rn.outputs["Image"], "Image"), (pn.outputs["Image"], "Sharp"), (pic, "Blurred"), (rl.outputs["Depth"], "Depth")):
+    t.links.new(a_, dn.inputs[b_])
 b2.new_frame("Bloom", rows=1, color=(0.2, 0.22, 0.12), colw=320)
 bln = b2.new("CompositorNodeGroup", BLOOM)
 bln.node_tree = bg
 bln.width = 300
-t.links.new(rn.outputs["Image"], bln.inputs["Image"])
+t.links.new(dn.outputs["Image"], bln.inputs["Image"])
 menu(bln.inputs["Preset"], "In-world")
 b2.new_frame("Tonemap", rows=1, color=(0.25, 0.2, 0.15), colw=320)
 tn = b2.new("CompositorNodeGroup", TONE)

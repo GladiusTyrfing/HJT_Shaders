@@ -255,26 +255,82 @@ _ENV_OLD = ("ZZZ ENV Light Excludes", "GI ENV Light Excludes")
 _OWN_LIGHT = ("_light_id", "_face_of", "_template")
 
 
-def exclude_env_lights():
-    cols, templates = [], set()
+def open_layers(scene):
+    helpers = {_post(p, "layer") for p in profiles()}
+    open_in = [w.view_layer for w in bpy.context.window_manager.windows if w.scene == scene]
+    return [vl for vl in scene.view_layers if vl.name not in helpers and (vl.use or vl in open_in)]
+
+
+def used_collections():
+    out = set()
+    for scene in bpy.data.scenes:
+        for vl in open_layers(scene):
+            stack = [vl.layer_collection]
+            while stack:
+                lc = stack.pop()
+                stack += lc.children
+                c = lc.collection
+                if not lc.exclude and not (c.hide_viewport and c.hide_render):
+                    out.add(c)
+    for o in bpy.data.objects:
+        c = o.instance_collection
+        if c is not None and c not in out:
+            out |= {c, *c.children_recursive}
+    return out
+
+
+def fill_light_list(lst, models, used=None):
+    used = used_collections() if used is None else used
+    want = [c for c in models if c in used]
+    have = list(lst.children)
+    for c in have:
+        if c not in want:
+            lst.children.unlink(c)
+    for c in want:
+        if c not in have:
+            lst.children.link(c)
+    for cc in lst.collection_children:
+        if cc.light_linking.link_state != "EXCLUDE":
+            cc.light_linking.link_state = "EXCLUDE"
+
+
+def game_models(skip=None):
+    return [c for c in bpy.data.collections if c.library is None and c.get("gs_game") and c.get("gs_game") != skip]
+
+
+def untagged_model(c, key):
+    return not (c.get("gs_game") or c.get(SUB_KEY) or c.name.endswith(" Rig Widgets")) and any(o.get(key) == c.name for o in c.objects)
+
+
+def _env_off_models():
+    return [c for p in profiles() if hasattr(p, "env_on") and hasattr(p, "char_light")
+            for c in p.characters() if not p.env_on(c) and p.char_light(c) is not None]
+
+
+def sync_light_lists():
+    used = used_collections()
     for p in profiles():
-        templates.add(getattr(p, "LIGHT_NAME", ""))
-        if hasattr(p, "env_on") and hasattr(p, "char_light"):
-            cols += [c for c in p.characters() if not p.env_on(c) and p.char_light(c) is not None]
+        lst = bpy.data.collections.get("GS Light Excludes " + p.ID)
+        if lst is not None:
+            fill_light_list(lst, game_models(p.ID), used)
+        lst = bpy.data.collections.get(getattr(p, "BLOCKERS", "") or "")
+        if lst is not None:
+            fill_light_list(lst, dict.fromkeys(game_models() + p.characters()), used)
+    lst = bpy.data.collections.get(ENV_EXCLUDES)
+    if lst is not None:
+        fill_light_list(lst, _env_off_models(), used)
+
+
+def exclude_env_lights():
+    cols = _env_off_models()
+    templates = {getattr(p, "LIGHT_NAME", "") for p in profiles()}
     ex = bpy.data.collections.get(ENV_EXCLUDES)
     old = [c for c in bpy.data.collections if c != ex and c.library is None and c.name.startswith((ENV_EXCLUDES,) + _ENV_OLD)]
     if cols:
         ex = ex or bpy.data.collections.new(ENV_EXCLUDES)
         for o in list(ex.objects):
             ex.objects.unlink(o)
-        for c in list(ex.children):
-            if c not in cols:
-                ex.children.unlink(c)
-        for c in cols:
-            if c.name not in ex.children:
-                ex.children.link(c)
-        for cc in ex.collection_children:
-            cc.light_linking.link_state = "EXCLUDE"
+        fill_light_list(ex, cols)
     n = 0
     for lo in bpy.data.objects:
         if lo.type != "LIGHT" or lo.library is not None:
@@ -309,11 +365,7 @@ def _post(p, key):
 
 def shown_games(scene):
     out = set()
-    helpers = {_post(p, "layer") for p in profiles()}
-    open_in = [w.view_layer for w in bpy.context.window_manager.windows if w.scene == scene]
-    for vl in scene.view_layers:
-        if vl.name in helpers or not (vl.use or vl in open_in):
-            continue
+    for vl in open_layers(scene):
         stack = [vl.layer_collection]
         while stack:
             lc = stack.pop()
@@ -328,6 +380,7 @@ def shown_games(scene):
 
 
 def split_post(scene):
+    from . import comp_focus
     games = [(p, comp_tree(scene, _post(p, "compositor"))) for p in profiles()]
     games = [(p, t) for p, t in games if t is not None and t.library is None]
     if not games:
@@ -339,7 +392,8 @@ def split_post(scene):
         others = [_post(q, "mask") for q in on if q is not p and _post(q, "mask")]
         want = ["off"] if p not in on else [] if len(on) < 2 else ["own", own] if own else ["rest", *others] if others else []
         made = [n for n in t.nodes if n.get("hjt_split")]
-        if made and made[0]["hjt_split"] == json.dumps(want) or not made and not want:
+        mark = json.dumps(["blur", *want])
+        if made and made[0]["hjt_split"] == mark or not made and not want:
             continue
         for n in made:
             t.nodes.remove(n)
@@ -349,17 +403,20 @@ def split_post(scene):
         names = want[1:]
         if not want or not users or names and (rl is None or any(n not in rl.outputs for n in names)):
             continue
+        layer = scene.view_layers.get(rl.layer) if names else None
+        if layer is not None and not layer.use_pass_z:
+            layer.use_pass_z = True
         x = min(n.location_absolute.x for n in users)
         y = min(n.location_absolute.y - max(n.height, 100.0) for n in t.nodes) - 200.0
         frame = t.nodes.new("NodeFrame")
         frame.label = "Own Pixels Only"
-        frame["hjt_split"] = json.dumps(want)
+        frame["hjt_split"] = mark
         out = rl.outputs[names[0]] if names else None
         if want[0] == "off":
             v = t.nodes.new("ShaderNodeValue")
             v.label = "no model shown"
             v.parent, v.location = frame, (x, y)
-            v["hjt_split"] = json.dumps(want)
+            v["hjt_split"] = mark
             out = v.outputs[0]
             out.default_value = 0.0
         elif want[0] == "rest":
@@ -368,7 +425,7 @@ def split_post(scene):
                 m.operation, m.use_clamp = "SUBTRACT", True
                 m.label = "without other game"
                 m.parent, m.location = frame, (x + i * 200.0, y)
-                m["hjt_split"] = json.dumps(want)
+                m["hjt_split"] = mark
                 if i:
                     t.links.new(out, m.inputs[0])
                 else:
@@ -379,11 +436,17 @@ def split_post(scene):
             r = t.nodes.new("NodeReroute")
             r.label = "own pixels"
             r.parent, r.location = frame, (x, y)
-            r["hjt_split"] = json.dumps(want)
+            r["hjt_split"] = mark
             t.links.new(out, r.inputs[0])
             out = r.outputs[0]
+        if names:
+            n = comp_focus.add_blur(t, rl, out, parent=frame, location=(x + len(names) * 200.0, y), width=180.0)
+            n["hjt_split"] = mark
+            out = n.outputs["Mask"]
         for n in users:
             t.links.new(out, n.inputs["Source"])
+    if comp_focus.blurs(scene):
+        comp_focus.watch()
 
 
 def place_comp(scene, tree):
@@ -399,7 +462,7 @@ def link_game_lights():
         lo = bpy.data.objects.get(getattr(p, "LIGHT_NAME", "") or "")
         if not lo or lo.type != "LIGHT":
             continue
-        others = [c for c in bpy.data.collections if c.get("gs_game") and c.get("gs_game") != p.ID]
+        others = game_models(p.ID)
         extra = list(getattr(p, "light_excludes", lambda: [])())
         name = "GS Light Excludes " + p.ID
         col = bpy.data.collections.get(name)
@@ -410,20 +473,13 @@ def link_game_lights():
             out[lo.name] = []
         else:
             col = col or bpy.data.collections.new(name)
-            for c in list(col.children):
-                if c not in others:
-                    col.children.unlink(c)
-            for c in others:
-                if c.name not in col.children:
-                    col.children.link(c)
+            fill_light_list(col, others)
             for o in list(col.objects):
                 if o not in extra:
                     col.objects.unlink(o)
             for o in extra:
                 if o.name not in col.objects:
                     col.objects.link(o)
-            for ch in col.collection_children:
-                ch.light_linking.link_state = "EXCLUDE"
             for co in col.collection_objects:
                 co.light_linking.link_state = "EXCLUDE"
             lo.light_linking.receiver_collection = col
@@ -500,6 +556,7 @@ def set_char_visible(name, on):
     lc = layer_collection(name)
     if lc is not None:
         lc.exclude = not on
+        sync_light_lists()
 
 
 def char_of(col, chars):
@@ -1039,6 +1096,11 @@ def _post_later():
     except Exception as e:
         from . import logs
         logs.error("Matching the screen effects to the shown models failed", e)
+    try:
+        sync_light_lists()
+    except Exception as e:
+        from . import logs
+        logs.error("Matching the light lists to the shown models failed", e)
     return None
 
 

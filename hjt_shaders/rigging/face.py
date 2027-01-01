@@ -9,22 +9,31 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import convex_hull_2d
 
 from . import bodies
-from . import parts
+from . import face_looks
 from . import offsets
+from . import parts
 from . import util
+from .face_looks import ACTIVE, BLUE, EYES, GREEN, LEFT, MIDDLE, MOUTH, QUIET, RIGHT, SELECT, SIDE, UPPER, YELLOW
+from .face_looks import closed_curve as _closed_curve
+from .face_looks import crescent as _crescent
+from .face_looks import lips as _lips
+from .face_looks import moon as _moon
+from .face_looks import ribbon as _ribbon
+from .face_looks import ring as _round
+from .face_looks import square as _square
+from .face_looks import triangle as _triangle
 
 KEY = "hjt_rig_face"
 MID = "hjt_face_mid"
 KEY_WAS = "hjt_rig_face_was"
-VAR = "hjt_face_"
+VAR = "hjt"
 HEAD = "spine.006"
 CHEST = ("spine.003", "spine.002")
-UPPER, MOUTH, EYES = "Face Rig (Upper Face)", "Face Rig (Mouth)", "Face Rig (Eye Target)"
 LAYERS_WAS = (((UPPER, MOUTH), "Face Rig (Controls)"), ((EYES,), "Face Rig (Eyes)"))
 EYES_CTRL = "face_eyes"
 FOLLOW, PARENT = "eye_follow", "eyes_parent"
-LEFT, RIGHT, MIDDLE, QUIET = (0.16, 0.47, 0.95), (0.93, 0.2, 0.2), (0.97, 0.78, 0.18), (0.85, 0.85, 0.85)
-SIDE = {"L": LEFT, "R": RIGHT, "": MIDDLE}
+RANGE = "Eye Range"
+SEEN, CORNER, LEAST_TURN = 0.6, 0.4, 2.0
 STEP = 0.15
 TILT = math.radians(20.0)
 TRAVEL, TRAVEL_BONE = "control_travel", "MCH-face_travel"
@@ -32,7 +41,7 @@ LEAST, MORE, MOST, CLEAR, STAGE = 0.2, 1.5, 0.45, 0.08, 0.08
 SPLIT = "hjt_rig_face_split"
 VOWELS = (("I", (1, 0), ("ii",)), ("", (1, 1), ("ii",)), ("", (0, 1), ("bpm", "triangle")), ("", (-1, 1), ("uu",)), ("U", (-1, 0), ("uu",)),
           ("O", (-1, -1), ("oo", "uuoo")), ("A", (0, -1), ("aatalk", "aa1", "aa2", "aashout")), ("E", (1, -1), ("ee",)))
-SELECT, ACTIVE = (0.314, 0.784, 1.0), (0.549, 1.0, 1.0)
+POUCH = ((-24.0, 7.5), (-13.0, 6.1), (1.0, 4.5), (11.0, 6.3), (18.0, 12.5), (14.6, 1.5), (3.0, -6.3), (-11.0, -6.9), (-22.4, -1.7))
 
 
 def present(rig):
@@ -92,6 +101,8 @@ def _guess(o, kb, rd, space):
     side = "L" if (x > 0).mean() > 0.97 else "R" if (x < 0).mean() > 0.97 else ""
     go = d.mean(0)
     tall = "up" if go[2] > 0 else "down"
+    if area == "eye_open":
+        return "eye", side, "open" if go[2] > 0 else "lowopen"
     if area == "eye":
         a = np.abs(x)
         near = a < 0.5 * (a.min() + a.max())
@@ -112,12 +123,25 @@ def _guess(o, kb, rd, space):
     return area, side, "left" if go[0] > 0 else "right"
 
 
+def _shuts(o, sk, name, others, space):
+    n, turn = len(o.data.vertices), np.array(space @ o.matrix_world)[:3, :3].T
+    move = lambda k: (_co(sk.key_blocks[k].data, n) - _co(sk.key_blocks[k].relative_key.data, n)) @ turn
+    d = move(name)
+    far = np.linalg.norm(d, axis=1)
+    top = float(far.max()) if n else 0.0
+    most = max((float(np.linalg.norm(move(k), axis=1).max()) for k in others), default=0.0)
+    return top > max(0.15 * most, 1e-6) and float(d[far > 0.3 * top, 2].mean()) < -0.3 * top
+
+
 def _shapes(o, sk, rd, space):
     out = {kb.name: tuple(_find(kb.name, rd)) for kb in _keys(sk)}
     for kb in _keys(sk):
         if out[kb.name][0] == "more":
             s = _guess(o, kb, rd, space)
             out[kb.name] = s if s and s not in out.values() else ("more", "", kb.name)
+    for n in [n for n, s in out.items() if s[0] == "eye" and s[2] == "default"]:
+        if _shuts(o, sk, n, [k for k, s in out.items() if s[0] == "eye" and k != n], space):
+            out[n] = (*out[n][:2], "rest")
     have = set(out.values())
     return {n: s for n, s in out.items() if s[2] != "default" and not (s[0] in ("eye", "brow") and s[1] and (s[0], "", s[2]) in have
                                                  and (s[0], "R" if s[1] == "L" else "L", s[2]) not in have)}
@@ -133,12 +157,21 @@ def _co(data, n):
     return a.reshape(-1, 3)
 
 
-def _measure(meshes, space, rd):
+def _settled(sk, rd, n):
+    out = np.zeros((n, 3), dtype=np.float32)
+    for kb in sk.key_blocks[1:]:
+        shape = _find(kb.name, rd)
+        if kb.value > 0.0 and not kb.mute and shape[2] == "default" and shape[0] != "eye":
+            out += kb.value * (_co(kb.data, n) - _co(kb.relative_key.data, n))
+    return out
+
+
+def _measure(meshes, space, rd, settled=True):
     found = {}
     for o, sk in _keyed(_faces(meshes, rd)):
         m = np.array(space @ o.matrix_world)
         n = len(o.data.vertices)
-        names = _shapes(o, sk, rd, space)
+        names, lean = _shapes(o, sk, rd, space), _settled(sk, rd, n) if settled else 0.0
         base = {}
         for kb in _keys(sk):
             if kb.name not in names:
@@ -155,7 +188,7 @@ def _measure(meshes, space, rd):
                 found.setdefault(shape, [])
                 continue
             on = far > 0.3 * top
-            p, d = b[on] @ m[:3, :3].T + m[:3, 3], d[on] @ m[:3, :3].T
+            p, d = (b + lean)[on] @ m[:3, :3].T + m[:3, 3], d[on] @ m[:3, :3].T
             todo = [((shape[0], "L", shape[2]), p[:, 0] > 0), ((shape[0], "R", shape[2]), p[:, 0] < 0)] if _divides(shape, names, rd) else [(shape, p[:, 1] < 1e9)]
             for key, w in todo:
                 if w.any():
@@ -182,12 +215,14 @@ def _stages(sizes, step=STEP):
 
 
 class _Skin:
-    def __init__(self, meshes, space, lift, plain=False):
+    def __init__(self, meshes, space, lift, plain=False, rd=None):
         verts, faces = [], []
         for o, sk in [(o, None) for o in meshes] if plain else _keyed(meshes):
             m = np.array(space @ o.matrix_world)
             at = len(verts)
-            verts += (_co(sk.key_blocks[0].data if sk else o.data.vertices, len(o.data.vertices)) @ m[:3, :3].T + m[:3, 3]).tolist()
+            n = len(o.data.vertices)
+            co = _co(sk.key_blocks[0].data if sk else o.data.vertices, n) + (_settled(sk, rd, n) if sk and rd else 0.0)
+            verts += (co @ m[:3, :3].T + m[:3, 3]).tolist()
             faces += [[at + v for v in p.vertices] for p in o.data.polygons]
         self.tree = BVHTree.FromPolygons(verts, faces) if faces else None
         self.lift = lift
@@ -203,12 +238,18 @@ class _Skin:
 
     def chin(self, x, z, size):
         last, low = self.y(x, z), z
+        front, deep, fold = last, last, z
         for k in range(1, 61):
             at = z - k * 0.02 * size
             hit = self.tree.ray_cast(Vector((x, self.near, at)), Vector((0.0, 1.0, 0.0)))[0] if self.tree else None
             if hit is None or hit.y - self.lift > last + 0.12 * size:
                 break
             last, low = hit.y - self.lift, at
+            front = min(front, last) if deep < front + 0.15 * size else front
+            if last > deep:
+                deep, fold = last, at
+            elif deep > front + 0.15 * size and last < deep - 0.08 * size:
+                return fold
         return low
 
     def on(self, pts, closed=False):
@@ -220,7 +261,14 @@ class _Skin:
             rows = np.c_[np.ones(n), to] if small else np.c_[np.ones(n), to[:, 0], to[:, 0] ** 2, to[:, 0] ** 3, to[:, 1]]
             near = np.minimum(y, np.quantile(y, 0.9))
             fit = rows @ np.linalg.lstsq(rows, near, rcond=None)[0]
-            y = fit - min(max(float((fit - near).max()), 0.0), 2.0 * self.lift)
+            gap, room = max(float((fit - near).max()), 0.0), 2.0 * self.lift
+            if gap > room and not small and n > 12:
+                ends = (lambda v: np.r_[v[-1], v, v[0]]) if closed else (lambda v: np.r_[v[0], v, v[-1]])
+                w = ends(y)
+                w = ends(np.minimum(np.minimum(w[:-2], w[1:-1]), w[2:]))
+                y = 0.25 * w[:-2] + 0.5 * w[1:-1] + 0.25 * w[2:]
+            else:
+                y = fit - min(gap, room)
         return [Vector((x, float(d), z)) for (x, z), d in zip(pts, y)]
 
 
@@ -265,32 +313,6 @@ def _curve(pts, pick, most=4, span=(0.0, 1.0), bins=14):
     mid, half = (lo + hi) / 2, max((hi - lo) / 2, 1e-6)
     fit = np.polyfit([(g[0] - mid) / half for g in got], [g[1] for g in got], min(most, max(len(got) - 2, 0)))
     return float(lo), float(hi), lambda x: float(np.polyval(fit, min(max((x - mid) / half, -1.0), 1.0)))
-
-
-def _ribbon(lo, hi, low, top, n=28):
-    xs = [lo + (hi - lo) * 0.5 * (1.0 - math.cos(math.pi * k / n)) for k in range(n + 1)]
-    ends = [math.sqrt(max(1.0 - abs(2.0 * (x - lo) / (hi - lo) - 1.0) ** 5, 0.0)) for x in xs]
-    mid = [0.5 * (low(x) + top(x)) for x in xs]
-    half = [0.5 * (top(x) - low(x)) * e for x, e in zip(xs, ends)]
-    return [(x, m + h) for x, m, h in zip(xs, mid, half)] + [(x, m - h) for x, m, h in list(zip(xs, mid, half))[-2:0:-1]]
-
-
-def _crescent(lo, hi, line, thick, n=28):
-    xs = [lo + (hi - lo) * k / n for k in range(n + 1)]
-    fat = [thick * (1.0 - (2.0 * k / n - 1.0) ** 2) for k in range(n + 1)]
-    return [(x, line(x) + f) for x, f in zip(xs, fat)] + [(x, line(x)) for x in xs[-2:0:-1]]
-
-
-def _square(x, z, r, turn=0.0, n=3):
-    c, out = 0.35 * r, []
-    for cx, cz, a0 in ((r - c, r - c, 0), (c - r, r - c, 1), (c - r, c - r, 2), (r - c, c - r, 3)):
-        out += [(cx + c * math.cos(math.pi / 2 * (a0 + k / n)), cz + c * math.sin(math.pi / 2 * (a0 + k / n))) for k in range(n + 1)]
-    a, b = math.cos(turn), math.sin(turn)
-    return [(x + a * u - b * v, z + b * u + a * v) for u, v in out]
-
-
-def _round(x, z, r, n=24):
-    return [(x + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
 
 
 def _weighted(meshes):
@@ -389,82 +411,30 @@ def _plates(rig, meshes, space, rd, size, wc):
     return len(on)
 
 
-class _Draw:
-    def __init__(self):
-        self.v, self.e, self.f = [], [], []
-
-    def line(self, pts, closed=False):
-        i = len(self.v)
-        self.v += pts
-        self.e += [(i + k, i + k + 1) for k in range(len(pts) - 1)]
-        if closed:
-            self.e.append((i + len(pts) - 1, i))
-        return self
-
-    def ring(self, x, z, rx, rz=None, n=20):
-        rz = rx if rz is None else rz
-        return self.line([(x + rx * math.cos(2 * math.pi * k / n), z + rz * math.sin(2 * math.pi * k / n)) for k in range(n)], True)
-
-    def capsule(self, spots, r, n=20):
-        spots = sorted(spots)
-        if len(spots) < 2:
-            return self.ring(spots[0][0], spots[0][1], r, n=2 * n)
-        (ax, az), (bx, bz) = spots[0], spots[-1]
-        a = [(ax + r * math.cos(math.pi * (0.5 + k / n)), az + r * math.sin(math.pi * (0.5 + k / n))) for k in range(n + 1)]
-        b = [(bx + r * math.cos(math.pi * (1.5 + k / n)), bz + r * math.sin(math.pi * (1.5 + k / n))) for k in range(n + 1)]
-        return self.line(a + b, True)
-
-    def dot(self, x, z, r, n=16):
-        i = len(self.v)
-        self.v += [(x + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
-        self.f.append(tuple(range(i, i + n)))
-        return self
-
-    def skin(self, skin, at, pts, closed=True, fill=False):
-        got = [(p.x - at.x, p.z - at.z, p.y - at.y) for p in skin.on(pts, closed)]
-        if not fill:
-            return self.line(got, closed)
-        i = len(self.v)
-        self.v += got
-        self.f.append(tuple(range(i, i + len(got))))
-        return self
-
-    def text(self, text, x, z, size, align="LEFT", deep=0.0):
-        cu = bpy.data.curves.new("HJT Text", "FONT")
-        ob = bpy.data.objects.new("HJT Text", cu)
-        me = None
-        try:
-            cu.body, cu.size, cu.align_x, cu.align_y, cu.resolution_u = text, size, align, "CENTER", 2
-            me = bpy.data.meshes.new_from_object(ob)
-            i = len(self.v)
-            self.v += [(x + v.co.x, z + v.co.y, deep) for v in me.vertices]
-            self.f += [tuple(i + k for k in p.vertices) for p in me.polygons]
-        finally:
-            bpy.data.objects.remove(ob)
-            bpy.data.curves.remove(cu)
-            if me is not None:
-                bpy.data.meshes.remove(me)
-        return self
-
-
 class _Plan:
     def __init__(self, unit):
         self.unit = unit
         self.bones = []
         self.moves = {}
+        self.board = []
+        self.size = self.eye_z = 0.0
+        self.grow = None
 
-    def add(self, name, at, draw, parent, layer, color=None, limits=None, track=False, free=False, wide=2.0):
-        self.bones.append({"name": name, "at": at, "draw": draw, "parent": parent, "layer": layer, "color": color,
-                           "limits": limits, "track": track, "free": free, "wide": 1.0 if track else wide})
+    def add(self, name, at, parent, layer, limits=None, looks=None, track=False, free=False, still=False, rides=None):
+        self.bones.append({"name": name, "at": at, "parent": parent, "layer": layer, "limits": limits, "looks": looks, "track": track, "free": free,
+                           "still": still, "rides": rides})
 
     def join(self, shape, how, parts, start, top, end):
         self.moves.setdefault(shape, []).append((how, parts, start, top, end))
 
 
 class _Handles:
-    def __init__(self, plan, found, size, head, skin, rd):
+    def __init__(self, plan, found, size, head, skin, rd, eye_z):
         self.plan, self.found, self.size, self.head, self.skin, self.words = plan, found, size, head, skin, rd.FACE_HANDLES
         self.used, self.limits, self.lids, self.rooms = set(), {}, {}, {}
+        self.uppers, self.lowers, self.tracks, self.vowels = {}, {}, {}, []
+        self.eye_z, self.lip_z, self.lip_far, self.mid, self.stages = eye_z, 0.0, 0.25 * size, 0.0, _stages
+        self.held, self.bare = [], None
 
     def chain(self, name, axis, sign, shapes, most=0.35):
         shapes = sorted((s for s in shapes if self.found.get(s) and s not in self.used), key=lambda s: max(p[5] for p in self.found[s]))
@@ -484,17 +454,17 @@ class _Handles:
         lim[axis] = (min(lo, sign * reach), max(hi, sign * reach))
         self.used.update(shapes)
 
-    def place(self, name, x, z, loops, color, parent=None, wide=2.0, fills=()):
+    def place(self, name, x, z, film, sliders, parent=None, knob=None, **more):
         if name not in self.limits:
             return
         at = Vector((x, self.skin.y(x, z), z))
-        d = _Draw()
-        for pts in loops:
-            d.skin(self.skin, at, pts)
-        for pts in fills:
-            d.skin(self.skin, at, pts, fill=True)
-        self.plan.add(name, at, d, parent if parent in self.limits else self.head,
-                      UPPER if name.startswith(("face_brow", "face_lid")) else MOUTH, color, limits=self.limits[name], wide=wide)
+        views = {k: face_looks.look(face_looks.art(self.skin, at, v["loops"], v["lines"], v["fills"]), v["color"], v["wide"])
+                 for k, v in ((face_looks.FILM, film), (face_looks.SLIDERS, sliders))}
+        self.plan.add(name, at, parent if parent in self.limits else self.head,
+                      UPPER if name.startswith(("face_brow", "face_lid")) else MOUTH, self.limits[name], views)
+        self.plan.bones[-1].update(more)
+        if knob is not None:
+            self.tracks[name] = knob, at
 
     def clear(self, name, axis, sign, far):
         at = {b["name"]: b for b in self.plan.bones if b["limits"]}
@@ -509,20 +479,32 @@ class _Handles:
         return far
 
     def widen(self):
-        grow = {}
+        grow, known = {}, self.plan.grow or {}
         for (name, axis, sign), rooms in self.rooms.items():
             most = max(r for r, _ in rooms)
             k = MORE
             if axis < 3:
                 k = max(k, LEAST * self.size / min(r for r, _ in rooms), STAGE * self.size / min(g for _, g in rooms))
                 k = max(self.clear(name, axis, sign, min(k * most, max(MOST * self.size, most))) / most, 1.0)
-            grow[name, axis, sign] = k
+            k = grow[name, axis, sign] = known.get((name, axis, sign), k)
             lo, hi = self.limits[name][axis]
             self.limits[name][axis] = (lo, hi * k) if sign > 0 else (lo * k, hi)
+        self.plan.grow = grow
         for moves in self.plan.moves.values():
             for i, (how, parts, a, b, c) in enumerate(moves):
                 if how == "any":
                     moves[i] = (how, [(n, axis, k / grow.get((n, axis, 1 if k > 0 else -1), 1.0)) for n, axis, k in parts], a, b, c)
+
+    def lay_tracks(self):
+        layers, inner = {b["name"]: b["layer"] for b in self.plan.bones}, ("face_corner.L", "face_corner.R")
+        for name, (knob, at) in self.tracks.items():
+            lim = dict(self.limits[name])
+            if name in inner and 0 in lim:
+                near = max(abs(knob[0] - self.mid) - 0.02 * self.size, 0.05 * self.size)
+                lim[0] = (max(lim[0][0], -near), lim[0][1]) if knob[0] > self.mid else (lim[0][0], min(lim[0][1], near))
+            v = face_looks.track(self.skin, at, (*knob, None), lim, self.size)
+            if v is not None:
+                self.plan.add("MCH-track-" + name, at, None, layers[name], looks={face_looks.SLIDERS: v}, track=True, rides=name)
 
     def pair(self, area, side, words, falls=()):
         out = []
@@ -556,6 +538,14 @@ class _Handles:
         return None
 
 
+def _view(color, wide=2.0, loops=(), lines=(), fills=()):
+    return {"color": color, "wide": wide, "loops": loops, "lines": lines, "fills": fills}
+
+
+def _along(lo, hi, line, n=20):
+    return [(float(x), float(line(x))) for x in np.linspace(lo, hi, n)]
+
+
 def _on_eyes(h, size):
     for s, out in (("L", 1), ("R", -1)):
         lid, low = "face_lid." + s, "face_lid_low." + s
@@ -566,6 +556,7 @@ def _on_eyes(h, size):
         h.chain(lid, 4, -out, E(*h.words["lid_angry"]))
         h.chain(lid, 4, out, E(*h.words["lid_sad"]))
         h.chain(low, 2, 1, E(*h.words["low_lid_up"]))
+        h.chain(low, 2, -1, E(*h.words["low_lid_down"]))
         h.chain(low, 4, -out, E(*h.words["low_lid_inner"]))
         h.chain(low, 4, out, E(*h.words["low_lid_outer"]))
         up = h.pair("eye", s, ("close", "halfclose", "wink", "open"), ("close", "halfclose", "wink"))
@@ -573,15 +564,45 @@ def _on_eyes(h, size):
         if up is not None:
             lo, hi, line = _upper_line(up, down, size)
             x, gap = 0.5 * (lo + hi), 0.03 * size
-            h.place(lid, x, line(x) + gap, [_crescent(lo, hi, lambda x: line(x) + gap, 0.06 * size)], SIDE[s])
-            h.lids[s] = [(p, line(p) + gap + 0.06 * size) for p in np.linspace(lo, hi, 15)]
+            over = lambda p, line=line, gap=gap: line(p) + gap
+            k = ((hi if out > 0 else lo) + out * 0.09 * size, over(x))
+            curve = _along(lo, hi, over)
+            h.place(lid, x, over(x), _view(YELLOW, 2.3, lines=[curve]), _view(SIDE[s], lines=[curve], fills=[_round(*k, 0.044 * size)]), knob=k)
+            h.lids[s] = [(p, over(p) + 0.06 * size) for p in np.linspace(lo, hi, 15)]
+            h.uppers[s] = lo, hi, over
         if down is not None and s in h.lids:
             below = down[0][:, 2] < 0.5 * (max(z for _, z in h.lids[s]) + float(np.median(down[0][:, 2])))
             down = (down[0][below], down[1][below])
         if down is not None and len(down[0]) > 5:
             lo, hi, line = _edge(*down, 2, -1)
             x, gap = 0.5 * (lo + hi), -0.03 * size
-            h.place(low, x, line(x) + gap, [_crescent(lo, hi, lambda x: line(x) + gap, -0.035 * size)], SIDE[s], wide=1.5)
+            under = lambda p, line=line, gap=gap: line(p) + gap
+            curve, k = _along(lo, hi, under), (x, under(x))
+            h.place(low, x, under(x), _view(YELLOW, 2.3, lines=[curve]), _view(SIDE[s], lines=[curve], fills=[_round(*k, 0.04 * size)]), knob=k)
+            h.lowers[s] = lo, hi, under
+
+
+def _brow(h, name, s, pts, size, **more):
+    lo, hi, top = _curve(pts, np.max, 3)
+    _, _, low = _curve(pts, np.min, 3)
+    gap = 0.028 * size
+    thick = [top(x) - low(x) for x in np.linspace(lo, hi, 9)]
+    lean = float(np.polyfit(pts[:, 0], pts[:, 2], 1)[0])
+    if max(thick) > 0.22 * size or abs(lean) > 0.5:
+        c, half = pts.mean(0), max(0.5 * (hi - lo), 0.3 * size)
+        lean, mid = min(max(lean, -0.35), 0.35), float(c[0])
+        lo, hi = mid - half, mid + half
+        rise = lambda x: float(c[2]) + lean * (x - mid) - 0.06 * size * ((x - mid) / half) ** 2
+        up = max([p[1] + 0.1 * size - rise(p[0]) for p in h.lids.get(s, ()) if lo <= p[0] <= hi] + [0.0])
+        top, low = (lambda x: rise(x) + up + 0.03 * size), (lambda x: rise(x) + up - 0.03 * size)
+    high = lambda x: max(top(x), low(x)) + gap
+    under = lambda x: min(top(x), low(x)) - gap
+    x = 0.5 * (lo + hi)
+    k = (x, high(x) + 0.05 * size)
+    h.place(name, x, 0.5 * (high(x) + under(x)), _view(YELLOW, 2.3, loops=[_ribbon(lo - gap, hi + gap, under, high)]),
+            _view(SIDE[s], lines=[_along(lo, hi, lambda p: high(p) + 0.05 * size)], fills=[_round(*k, 0.05 * size)]), knob=k, **more)
+    near = lo if s == "L" else hi
+    return 0.5 * (top(near) + low(near))
 
 
 def _on_brows(h, size):
@@ -597,24 +618,7 @@ def _on_brows(h, size):
         pts = h.movers(B(*h.words["brow_outline"]), 0.5)
         if pts is None:
             continue
-        lo, hi, top = _curve(pts, np.max, 3)
-        _, _, low = _curve(pts, np.min, 3)
-        gap = 0.028 * size
-        thick = [top(x) - low(x) for x in np.linspace(lo, hi, 9)]
-        lean = float(np.polyfit(pts[:, 0], pts[:, 2], 1)[0])
-        if max(thick) > 0.22 * size or abs(lean) > 0.5:
-            c, half = pts.mean(0), max(0.5 * (hi - lo), 0.3 * size)
-            lean, mid = min(max(lean, -0.35), 0.35), float(c[0])
-            lo, hi = mid - half, mid + half
-            rise = lambda x: float(c[2]) + lean * (x - mid) - 0.06 * size * ((x - mid) / half) ** 2
-            up = max([p[1] + 0.1 * size - rise(p[0]) for p in h.lids.get(s, ()) if lo <= p[0] <= hi] + [0.0])
-            top, low = (lambda x: rise(x) + up + 0.03 * size), (lambda x: rise(x) + up - 0.03 * size)
-        high = lambda x: max(top(x), low(x)) + gap
-        under = lambda x: min(top(x), low(x)) - gap
-        x = 0.5 * (lo + hi)
-        h.place(name, x, 0.5 * (high(x) + under(x)), [_ribbon(lo - gap, hi + gap, under, high)], SIDE[s])
-        near = lo if s == "L" else hi
-        ends.append(0.5 * (top(near) + low(near)))
+        ends.append(_brow(h, name, s, pts, size))
     fronts = [("brow", s, w) for s in ("L", "R", "") for w in h.words["brow_front"]]
     front = [p for s in fronts for p in h.found.get(s, ())]
     if ends and front:
@@ -622,7 +626,31 @@ def _on_brows(h, size):
         for s in fronts:
             h.chain("face_brow_mid", 2, way, [s])
         z = sum(ends) / len(ends)
-        h.place("face_brow_mid", 0.0, z, [_square(0.0, z, 0.035 * size)], MIDDLE, wide=1.5)
+        h.place("face_brow_mid", 0.0, z, _view(YELLOW, 1.5, loops=[_triangle(0.0, z, 0.046 * size, False)]), _view(MIDDLE, fills=[_round(0.0, z, 0.038 * size)]), knob=(0.0, z))
+
+
+SNARLS = ((0.27, 0.5), (0.27, 0.56), (0.24, 0.6), (0.2, 0.66), (0.17, 0.7), (0.27, 0.42), (0.27, 0.36))
+
+
+def _apart(p, loop):
+    a, b = np.array(loop, dtype=float), np.array(loop[1:] + loop[:1], dtype=float)
+    d = b - a
+    k = np.clip(((np.array(p) - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-12), 0.0, 1.0)
+    return float(np.linalg.norm(a + d * k[:, None] - np.array(p), axis=1).min())
+
+
+def _tongue(h, x, z, size):
+    b, w = (z - 0.17 * size, 0.035 * size) if h.low_teeth else (z - 0.13 * size, 0.05 * size)
+    return b, w, [(x - w, b + 0.5 * w), (x + w, b + 0.5 * w)] + [(x + w * math.cos(a), b - w * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]
+
+
+def _corner_moon(x, z, a, far, size, way):
+    half = far + 0.16 * size
+    for k in range(11):
+        moon = _moon(a - way * 0.02 * size, z, (0.1 - 0.006 * k) * size, 0.055 * size, way)
+        if all((0.27 * (1.0 - u * u) - 0.012) * size > q - z > (0.012 - 0.21 * (1.0 - u ** 2.4)) * size for u, q in ((min(abs(p - x) / half, 1.0), q) for p, q in moon)):
+            break
+    return moon
 
 
 def _on_mouth(h, mouth, size):
@@ -644,29 +672,31 @@ def _on_mouth(h, mouth, size):
     z = sum(c[1] for c in corners.values()) / len(corners) if corners else mouth.z
     x = mouth.x
     far = sum(c[0] for c in corners.values()) / len(corners) if corners else 0.25 * size
+    h.lip_z, h.lip_far, h.mid = z, far, x
     half = far - 0.015 * size
-    us = [math.cos(math.pi * k / 24) for k in range(25)]
-    top = [(x + half * u, z + size * (0.075 * (1 - u * u) - 0.02 * math.exp(-(u / 0.2) ** 2))) for u in us]
-    low = [(x + half * u, z - 0.075 * size * (1 - abs(u) ** 2.4)) for u in reversed(us)]
-    h.place(lips, x, z, [top + low[1:-1]], MIDDLE)
+    h.place(lips, x, z, _view(YELLOW, 2.3, loops=[_lips(x, z, far + 0.16 * size, 0.27 * size, 0.21 * size), _lips(x, z, half, 0.09 * size, 0.09 * size)]),
+            _view(MIDDLE, 2.5, loops=[_lips(x, z, half, 0.09 * size, 0.09 * size)], fills=[_round(x, z, 0.036 * size)]))
     for s in corners:
-        a, r = x + (1 if s == "L" else -1) * (far + 0.045 * size), 0.032 * size
-        h.place("face_corner." + s, a, z, [_square(a, z, r)], SIDE[s], lips, 1.5)
+        way = 1 if s == "L" else -1
+        a = x + way * (far + 0.045 * size)
+        h.place("face_corner." + s, a, z, _view(YELLOW, 2.0, loops=[_corner_moon(x, z, a, far, size, way)]),
+                _view(SIDE[s], 1.5, fills=[_round(a, z, 0.034 * size)]), lips, (a, z))
     _vowels(h, x, z, size, lips)
     for name, word, way in (("face_teeth_up", "up", 1), ("face_teeth_low", "down", -1)):
         h.chain(name, 2, way, [("teeth", "", word)], 0.12)
-        b, w, tall = z + way * 0.13 * size, 0.055 * size, 0.018 * size
-        box = [(x + p, b + q) for p, q in ((-w, tall * way), (-w, -0.4 * tall * way), (-0.8 * w, -tall * way), (-0.2 * w, -tall * way), (0.0, -0.4 * tall * way),
-                                           (0.2 * w, -tall * way), (0.8 * w, -tall * way), (w, -0.4 * tall * way), (w, tall * way))]
-        h.place(name, x, b, [box], QUIET, lips, 1.5)
+        b = z + way * 0.122 * size
+        h.place(name, x, b, _view(BLUE, 1.5, loops=[_square(x, b, 0.038 * size, 0.02 * size)]), _view(QUIET, 1.5, fills=[_round(x, b, 0.02 * size)]), lips)
     out, lick = W("tongue_down"), W("tongue_side")
     if any(h.found.get(s) for s in out) and any(h.found.get(s) for s in lick) and abs(h.leans(out, 0)) > abs(h.leans(lick, 0)):
         out, lick = lick, out
     h.chain("face_tongue", 2, -1, out)
     h.chain("face_tongue", 0, 1 if h.leans(lick, 0) > 0 else -1, lick)
     h.chain("face_tongue", 2, 1, W("tongue_up"))
-    b, w = z - (0.2 if "face_teeth_low" in h.limits else 0.13) * size, 0.05 * size
-    h.place("face_tongue", x, b, [[(x - w, b + 0.5 * w), (x + w, b + 0.5 * w)] + [(x + w * math.cos(a), b - w * math.sin(a)) for a in (math.pi * k / 12 for k in range(13))]], QUIET, lips, 1.5)
+    h.low_teeth = h.low_teeth or "face_teeth_low" in h.limits
+    b, w, tongue = _tongue(h, x, z, size)
+    h.place("face_tongue", x, b, _view(BLUE, 1.5, loops=[tongue]), _view(QUIET, 1.5, loops=[tongue], fills=[_round(x, b, 0.4 * w)]), lips)
+    t, puffs = size / 50.0, []
+    nose = _closed_curve([(x + u * t, z + v * t) for u, v in ((0, 38), (4.6, 32.6), (10.4, 25), (8.4, 18.8), (0, 16.8), (-8.4, 18.8), (-10.4, 25), (-4.6, 32.6))])
     for s, out in (("L", 1), ("R", -1)):
         M = lambda key: [("mouth", s, w) for w in h.words[key]]
         h.chain("face_cheek." + s, 2, 1, M("cheek_up"), 0.2)
@@ -674,13 +704,25 @@ def _on_mouth(h, mouth, size):
         h.chain("face_snarl." + s, 2, 1, M("snarl_up"), 0.2)
         h.chain("face_snarl." + s, 2, -1, M("snarl_down"), 0.2)
         a, b = x + out * (far + 0.3 * size), z + 0.34 * size
-        h.place("face_cheek." + s, a, b, [_round(a, b, 0.05 * size)], SIDE[s], None, 1.5)
-        a, b, r = x + out * 0.24 * size, z + 0.4 * size, 0.04 * size
-        h.place("face_snarl." + s, a, b, [[(a - r, b - 0.6 * r), (a, b + r), (a + r, b - 0.6 * r)]], SIDE[s], None, 1.5)
+        mid, wide, tall = a, size / 50.0, z + 0.42 * size
+        if s in h.uppers:
+            lo, hi, _ = h.uppers[s]
+            mid, wide = 0.5 * (lo + hi), min(max((hi - lo) / 48.0, 0.7 * size / 50.0), 1.4 * size / 50.0)
+        if s in h.lowers:
+            lo, hi, under = h.lowers[s]
+            tall = min(tall, min(under(p) for p in np.linspace(lo, hi, 9)) - 0.27 * size)
+        pouch = _closed_curve([(mid + out * u * wide, tall + v * size / 50.0) for u, v in POUCH])
+        h.place("face_cheek." + s, a, b, _view(YELLOW, 2.3, loops=[pouch]), _view(SIDE[s], 1.5, fills=[_round(a, b, 0.04 * size)]), None, (a, b))
+        puffs += [(x + out * (p - x), q) for p, q in pouch] if "face_cheek." + s in h.limits else []
+    room = lambda c: min(_apart((x + c[0] * size, z + c[1] * size), k) for k in [nose] + [puffs[i:i + len(pouch)] for i in range(0, len(puffs), len(pouch))]) / size
+    side = next((c for c in SNARLS if room(c) > 0.052), None) or max(SNARLS, key=room)
+    for s, out in (("L", 1), ("R", -1)):
+        a, b = x + out * side[0] * size, z + side[1] * size
+        h.place("face_snarl." + s, a, b, _view(BLUE, 1.7, loops=[_round(a, b, 0.036 * size)]), _view(SIDE[s], 1.5, fills=[_round(a, b, 0.034 * size)]), None, (a, b))
     h.chain("face_snarl_mid", 2, 1, W("nose_up"), 0.2)
     h.chain("face_snarl_mid", 2, -1, W("nose_down"), 0.2)
     b = z + 0.4 * size
-    h.place("face_snarl_mid", x, b, [_square(x, b, 0.035 * size)], MIDDLE, None, 1.5)
+    h.place("face_snarl_mid", x, b, _view(YELLOW, 2.3, loops=[nose]), _view(MIDDLE, 1.5, fills=[_round(x, b, 0.034 * size)]), None, (x, b))
 
 
 def _vowels(h, x, z, size, parent):
@@ -688,6 +730,7 @@ def _vowels(h, x, z, size, parent):
     ring = [(label, way, sorted((("mouth", "", w) for w in words if found.get(("mouth", "", w))), key=lambda s: max(p[5] for p in found[s]))) for label, way, words in VOWELS]
     if not any(shapes for _, _, shapes in ring):
         return
+    h.vowels = [(label or "M", shapes) for label, way, shapes in ring if shapes and (label or way == (0, 1))]
     have = {way for _, way, shapes in ring if shapes}
     mixed = [(label, way, shapes) for label, way, shapes in ring if label and not shapes and 0 not in way and {(way[0], 0), (0, way[1])} <= have]
     lift = LEAST * size if ring[2][2] else 0.0
@@ -701,10 +744,12 @@ def _vowels(h, x, z, size, parent):
     xs = np.linspace(-0.42 * size, 0.42 * size, 15)
     chin = np.polyfit(np.abs(xs), [h.skin.chin(x + u, z - 0.1 * size, size) for u in xs], 2)
     chin = lambda p, fit=chin: float(np.polyval(fit, math.hypot(p - x, 0.09 * size)))
+    flat = max(0.1 * size - chin(x + 0.36 * size) + chin(x), 0.0)
+    chin = lambda p, line=chin: line(p) + flat * ((p - x) / (0.36 * size)) ** 2
     edge = min(max(z - chin(x), 0.35 * size), 0.75 * size)
-    mid = z - 0.5 * (edge + 0.07 * size)
+    mid = min(z - 0.5 * (edge + 0.07 * size), z - 0.266 * size)
     at = Vector((x, h.skin.y(x, mid), mid))
-    guide = _Draw()
+    letters, arc = face_looks.Draw(), face_looks.Draw()
     for i, (label, way, shapes) in enumerate(ring):
         if not shapes or way[1] > 0 and not lift:
             continue
@@ -715,26 +760,311 @@ def _vowels(h, x, z, size, parent):
         for k, s in enumerate(shapes):
             h.plan.join(s, "fan", parts, tops[k - 1] if k else 0.0, tops[k], tops[k + 1] if k + 1 < len(tops) else None)
         h.used.update(shapes)
-    room = lambda k: all(mid - k * deep - 0.04 * size > chin(x + k * wide * u) + 0.07 * size for u in (0, 1))
+    room = lambda k: all(mid - k * deep - 0.04 * size > chin(x + k * wide * u) + 0.115 * size for u in (0, 1))
     near = next((k for k in np.arange(1.0, 0.4, -0.02) if room(k)), 0.4)
     for label, way, shapes in ring + mixed:
         if label and (shapes or 0 not in way):
             u, v = (near * p for p in span(way)) if way[1] else span(way)
-            guide.text(label, u, v, 0.066 * size, "CENTER", h.skin.y(x + u, mid + v) - at.y)
+            up = max(v, min(chin(x + u) - mid + 0.125 * size, -0.088 * size)) if way[1] < 0 else v
+            for d, w in ((letters, up), (arc, v)):
+                d.text(label, u, w, 0.066 * size, "CENTER", h.skin.y(x + u, mid + w) - at.y)
+    bow = [(0.82 * wide * math.cos(a), -0.78 * near * deep * math.sin(a)) for a in (math.pi * k / 28 for k in range(29))]
+    arc.line([(u, v, h.skin.y(x + u, mid + v) - at.y) for u, v in bow], True)
     h.limits[name] = {0: (-wide, wide), 2: (-deep, lift)}
-    h.plan.add("MCH-" + name, at, guide, parent if parent in h.limits else h.head, MOUTH, QUIET, track=True)
+    h.plan.add("MCH-" + name, at, parent if parent in h.limits else h.head, MOUTH, track=True,
+               looks={face_looks.FILM: face_looks.look(letters, QUIET, 1.0), face_looks.SLIDERS: face_looks.look(arc, QUIET, 1.0)})
     c = 0.36 * size
     line = lambda p: chin(p) + 0.025 * size
-    h.place(name, x, mid, [_crescent(x - c, x + c, line, 0.045 * size), _round(x, mid, 0.042 * size)], MIDDLE, parent, 2.0, [_round(x, mid, 0.02 * size, 16)])
+    h.place(name, x, mid, _view(GREEN, 2.4, [_crescent(x - c, x + c, line, 0.045 * size), _round(x, mid, 0.042 * size)], fills=[_round(x, mid, 0.02 * size, None, 16)]),
+            _view(MIDDLE, 2.0, fills=[_round(x, mid, 0.044 * size)]), parent)
 
 
-def _on_face(plan, found, mouth, size, head, skin, rd):
-    h = _Handles(plan, found, size, head, skin, rd)
+def _touched(meshes, space, names):
+    out = {}
+    for o in meshes:
+        mine = {g.index: g.name for g in o.vertex_groups if g.name in names}
+        on = [(v.index, mine[g.group], g.weight) for v in o.data.vertices for g in v.groups if g.group in mine and g.weight > 0.05] if mine else ()
+        if not on:
+            continue
+        m, sk = np.array(space @ o.matrix_world), o.data.shape_keys
+        co = _co(sk.key_blocks[0].data if sk else o.data.vertices, len(o.data.vertices)) @ m[:3, :3].T + m[:3, 3]
+        for i, n, w in on:
+            out.setdefault(n, []).append((*co[i], w))
+    return {n: np.array(rows) for n, rows in out.items()}
+
+
+def _own_bones(rig, head, rd, meshes, space, found, eyes):
+    B, coll = rig.data.bones, rig.data.collections_all.get(parts.FACE)
+    balls = {c.name for n in eyes.values() for c in (B[n], *B[n].children_recursive)}
+    areas = {b.name: parts.face_area(b.name) for b in (coll.bones if coll else ())
+             if b.name not in balls and not rd.eye_side(b.name) and any(p.name == head for p in b.parent_recursive)}
+    areas = {n: a for n, a in areas.items() if a}
+    tongue = {w for k in ("tongue_down", "tongue_side", "tongue_up") for w in rd.FACE_HANDLES[k]}
+    done = {(s[0], s[1]) for s, spots in found.items() if spots}
+    if any(spots and s[0] == "mouth" and s[2] in tongue for s, spots in found.items()):
+        done.add(("tongue", ""))
+    same = {"brow": "brow", "lid": "eye", "teeth": "teeth", "tongue": "tongue"}
+    spots, out = _touched(meshes, space, set(areas)), []
+    for n, area in areas.items():
+        family = [c.name for c in (B[n], *B[n].children_recursive) if c.name in spots]
+        if not family:
+            continue
+        pts = np.concatenate([spots[c] for c in ([n] if n in spots else family)])
+        x, z = (float((pts[:, i] * pts[:, 3]).sum() / pts[:, 3].sum()) for i in (0, 2))
+        above = next((p.name for p in B[n].parent_recursive if areas.get(p.name) == area), None)
+        side = "L" if x > 0 else "R"
+        by = same.get(area, "mouth")
+        if (by, "") in done or (by, side) in done:
+            continue
+        out.append({"bone": n, "area": area, "side": side, "x": x, "z": z, "pts": pts[:, :3], "w": pts[:, 3], "above": above, "parent": B[n].parent.name})
+    return out
+
+
+def _bare(meshes, space, rd, names):
+    verts, faces = [], []
+    for o, sk in _keyed(_faces(meshes, rd)):
+        m, at, n = np.array(space @ o.matrix_world), len(verts), len(o.data.vertices)
+        mine = {g.index for g in o.vertex_groups if g.name in names}
+        own = {v.index for v in o.data.vertices for g in v.groups if g.group in mine and g.weight > 0.01} if mine else set()
+        verts += ((_co(sk.key_blocks[0].data, n) + _settled(sk, rd, n)) @ m[:3, :3].T + m[:3, 3]).tolist()
+        faces += [[at + v for v in p.vertices] for p in o.data.polygons if own.isdisjoint(p.vertices)]
+    if not faces:
+        return None
+    tree, near, back = BVHTree.FromPolygons(verts, faces), min(v[1] for v in verts) - 1.0, Vector((0.0, 1.0, 0.0))
+
+    def skin(pts):
+        hits = [tree.ray_cast(Vector((float(x), near, float(z))), back)[0] for x, z in pts]
+        return np.array([np.nan if p is None else p.y for p in hits])
+    return skin
+
+
+def _powers(x, z):
+    return x, z, x * x, x * z, z * z, x ** 3, x * x * z, x * z * z, z ** 3
+
+
+def _slide(skin, pts, size, tilts):
+    flat, home = pts[:, [0, 2]], skin(pts[:, [0, 2]])
+    front = home - pts[:, 1]
+    on = np.abs(front) < 0.2 * size
+    if on.sum() < 4 or on.mean() < 0.6:
+        return None
+    flat, home, front, c = flat[on], home[on], front[on], flat.mean(0)
+    around = np.array([(a, b) for a in np.linspace(-0.12, 0.12, 5) for b in np.linspace(-0.12, 0.12, 5)]) * size
+
+    def lean(off):
+        y = skin(c + off + around)
+        ok = np.abs(y - np.nanmedian(y)) < 0.25 * size if np.isfinite(y).any() else np.zeros(len(y), bool)
+        return np.linalg.lstsq(np.c_[np.ones(ok.sum()), around[ok]], y[ok], rcond=None)[0][1:] if ok.sum() > 12 else None
+    flatly = lean(np.zeros(2))
+    if flatly is None:
+        return None
+    rows, ends = [], []
+    keep = np.clip(front, 0.0, 0.012 * size)
+    for x in np.linspace(-0.24, 0.24, 9) * size:
+        for z in np.linspace(-0.37, 0.44, 13) * size:
+            tilt = lean(np.array((x, z)))
+            if tilt is None:
+                continue
+            tilt, best = np.clip(tilt - flatly, -0.8, 0.8), []
+            for a in tilts:
+                turned = (flat - c) @ np.array(((math.cos(a), -math.sin(a)), (math.sin(a), math.cos(a))))
+                y = skin(c + (x, z) + turned)
+                ok = np.abs(y - home) < 0.6 * size
+                if ok.mean() < 0.6:
+                    continue
+                left = (y - home - turned @ tilt)[ok]
+                best.append(min(float(left.mean()), float((left + (front - keep)[ok]).min())))
+            if best:
+                rows.append(_powers(x, z))
+                ends.append((min(best), -math.atan(tilt[1]), math.atan(tilt[0])))
+    if len(rows) < 30:
+        return None
+    rows, ends = np.array(rows), np.array(ends)
+    return {"c": pts.mean(0), "rows": rows, "want": ends[:, 0], "y": _under(rows, ends[:, 0]), "rx": _fit(rows, ends[:, 1]), "rz": _fit(rows, ends[:, 2]), "tilt": 0.0}
+
+
+def _fit(rows, y):
+    unit = np.abs(rows).max(0)
+    return np.linalg.lstsq(rows / unit, y, rcond=None)[0] / unit
+
+
+def _under(rows, most):
+    want = most.copy()
+    for _ in range(12):
+        k = _fit(rows, want)
+        want -= np.maximum(rows @ k - most, 0.0)
+    return _fit(rows, want)
+
+
+def _clear(h, slides, spots, at):
+    verts = {}
+    for i, b in enumerate(spots):
+        for p, w in zip(b["pts"], b["w"]):
+            verts.setdefault(tuple(np.round(p, 6)), {})[i] = float(w)
+    v = np.array(list(verts))
+    W = np.array([[w.get(i, 0.0) for i in range(len(spots))] for w in verts.values()])
+    W /= np.maximum(W.sum(1, keepdims=True), 1.0)
+    home, size = h.bare(v[:, [0, 2]]), h.size
+    keep = np.clip(home - v[:, 1], 0.0, 0.012 * size)
+    on = np.abs(home - v[:, 1]) < 0.2 * size
+    poses = [(x, z, a, k) for x in (-0.1, 0.0, 0.1) for z in (-0.13, -0.065, 0.0, 0.07, 0.14, 0.2) for a in (-TILT, 0.0, TILT) for k in (-0.12, 0.0, 0.12)]
+
+    def sunk(poses):
+        out = [([], [], [0.0]) for _ in slides]
+        bad = []
+        for x, z, a, k in poses:
+            turn, now, where = Matrix.Rotation(a, 3, "Y"), v * (1.0 - W.sum(1, keepdims=True)), []
+            for i, s in enumerate(slides):
+                off = s["c"] - at
+                go = np.array(turn @ Vector((off[0], 0.0, off[2] + k * size))) + (x * size, 0.0, z * size) - (off[0], 0.0, off[2])
+                r = np.array(_powers(go[0], go[2]))
+                where.append(r)
+                R = np.array(turn @ Matrix.Rotation(r @ s["rz"], 3, "Z") @ Matrix.Rotation(r @ s["rx"], 3, "X"))
+                now = now + W[:, i:i + 1] * ((v - s["c"]) @ R.T + s["c"] + (go[0], r @ s["y"] - s["tilt"] * abs(a), go[2]))
+            deep = now[:, 1] - (h.bare(now[:, [0, 2]]) - keep)
+            deep = np.where(on & (np.abs(deep) < 0.5 * size), deep, 0.0)
+            if deep.max() < 0.004 * size:
+                continue
+            bad.append((x, z, a, k))
+            for i, s in enumerate(slides):
+                d = float((deep * (W[:, i] > 0.2)).max())
+                if d > 0.0:
+                    out[i][0].append(where[i])
+                    out[i][1].append(float(where[i] @ s["y"]) - 1.5 * d)
+                    out[i][2].append(d / abs(a) if a else 0.0)
+        return bad, out
+    left = poses
+    for k in range(11):
+        left, out = sunk(poses if k % 5 == 0 else left)
+        if not left and k % 5 == 0:
+            break
+        for s, (rows, most, _) in zip(slides, out):
+            if rows:
+                s["rows"], s["want"] = np.concatenate([s["rows"], rows]), np.concatenate([s["want"], most])
+                s["y"] = _under(s["rows"], s["want"])
+    for s, (_, _, most) in zip(slides, sunk(poses)[1]):
+        s["tilt"] = 1.1 * max(most)
+
+
+def _follow(h, name, spots, names, above=""):
+    slides = [_slide(h.bare, b["pts"], h.size, (-TILT, 0.0, TILT)) if h.bare else None for b in spots]
+    at = {b["name"]: b["at"] for b in h.plan.bones}
+    if all(slides):
+        _clear(h, slides, spots, np.array(at[name]))
+    for b, n, k in zip(spots, names, slides):
+        if k is None:
+            next(p for p in h.plan.bones if p["name"] == n)["holds"] = (b["bone"],)
+            continue
+        c, spot = k["c"], n
+        if above:
+            x, z, spot = c[0] - at[above].x, c[2] - at[above].z, "MCH-spot-" + n
+            read = {"a": (n, "LOC_X"), "b": (n, "LOC_Z"), "c": (above, "LOC_X"), "d": (above, "LOC_Z"), "e": (above, "ROT_Y")}
+            h.plan.add(spot, Vector(c), h.head, "MCH", free=True)
+            h.plan.bones[-1]["drives"] = [("location", 0, "c+(a%+.5f)*cos(e)+(b%+.5f)*sin(e)%+.5f" % (x, z, -x), read), ("location", 2, "d+(b%+.5f)*cos(e)-(a%+.5f)*sin(e)%+.5f" % (z, x, -z), read)]
+        read = {"a": (spot, "LOC_X"), "b": (spot, "LOC_Z")}
+        line = lambda k: "a*(%.4g%+.4g*a%+.4g*b%+.4g*a*a%+.4g*a*b%+.4g*b*b)+b*(%.4g%+.4g*b%+.4g*b*b)" % tuple(k[i] for i in (0, 2, 3, 5, 6, 7, 1, 4, 8))
+        h.plan.add("MCH-skin-" + n, Vector(c), n, "MCH", free=True)
+        h.plan.bones[-1].update(holds=(b["bone"],), drives=[("location", 1, line(k["y"]) + ("-%.4g*abs(e)" % k["tilt"] if k["tilt"] else ""), {**read, "e": (above or n, "ROT_Y")}), ("rotation_euler", 0, line(k["rx"]), read), ("rotation_euler", 2, line(k["rz"]), read)])
+
+
+def _lick(h, name, licks, parent, down):
+    pts = np.concatenate([b["pts"] for b in licks])
+    size, tip, root = h.size, float(pts[:, 1].min()), float(pts[:, 1].max())
+    long, lips = max(root - tip, 0.1 * size), h.skin.y(h.mid, h.lip_z) + h.skin.lift if "face_mouth" in h.limits else tip
+    gear, bend = (max(tip - lips, 0.0) + 0.42 * size) / down, 0.9 / size
+    back = pts[pts[:, 1] > root - 0.25 * long]
+    hub, read = "MCH-root-" + name, {"a": (name, "LOC_X"), "b": (name, "LOC_Z")}
+    out = "%.5g*max(-b,0)" % gear
+    dip = max(float(pts[:, 2].max()) - h.lip_z + 0.03 * size, 0.0) if "face_mouth" in h.limits else 0.0
+    turn = lambda axis: {**read, "c": (name, "ROT_" + axis)}
+    h.plan.add(hub, Vector(back.mean(0)), parent, "MCH", free=True)
+    h.plan.bones[-1]["drives"] = [("location", 2, "-%.5g*min(max(-b,0)*%.5g,1)" % (dip, 1.2 * gear / max(tip - lips, 0.1 * size)), read),
+                                  ("rotation_euler", 0, "c-atan(max(b,0)/%.5g)" % long, turn("X")), ("rotation_euler", 1, "c", turn("Y")),
+                                  ("rotation_euler", 2, "c+atan(a/(%.5g+%s))" % (long, out), turn("Z"))]
+    for i, b in enumerate(licks):
+        c = b["pts"].mean(0)
+        past = "max(%s-%.5g,0)" % (out, max(float(c[1]) - lips, 0.0))
+        h.plan.add("MCH-lick-%d" % (i + 1), Vector(c), hub, "MCH", free=True)
+        h.plan.bones[-1].update(holds=(b["bone"],), drives=[("location", 1, "-" + out, read), ("location", 2, "-%.5g*pow(%s,2)" % (bend, past), read),
+                                                           ("rotation_euler", 0, "atan(%.5g*%s)" % (2.0 * bend, past), read)])
+
+
+def _on_bones(h, own, size):
+    box = lambda x, low, high: {0: (-x * size, x * size), 2: (-low * size, high * size)}
+    for s in "LR":
+        got = sorted((b for b in own if b["area"] == "brow" and b["side"] == s), key=lambda b: abs(b["x"]))
+        name = "face_brow." + s
+        if not got or name in h.limits:
+            continue
+        first = [b for b in got if b["above"] is None]
+        top = first[0] if len(first) == 1 else None
+        spots = [b for b in got if b["above"] == top["bone"]] if top else first
+        above = {b["parent"] for b in first}
+        h.limits[name] = {**box(0.1, 0.13, 0.2), 4: (-TILT, TILT)}
+        _brow(h, name, s, np.concatenate([b["pts"] for b in got]), size, still=True, parent=above.pop() if len(above) == 1 else h.head)
+        words = {1: ("mid",), 2: ("in", "out"), 3: ("in", "mid", "out")}.get(len(spots)) or [str(i + 1) for i in range(len(spots))]
+        names = ["face_brow_%s.%s" % (w, s) for w in words]
+        if top:
+            _follow(h, name, [{**top, "pts": np.concatenate([b["pts"] for b in got]), "w": np.concatenate([np.ones(len(b["w"])) for b in got])}], [name])
+        for n, b in zip(names, spots):
+            h.limits[n] = box(0.1, 0.12, 0.12)
+            dot = _round(b["x"], b["z"], 0.034 * size)
+            h.place(n, b["x"], b["z"], _view(YELLOW, 1.5, fills=[dot]), _view(SIDE[s], 1.5, fills=[dot]), still=True, parent=b["parent"] if top else name)
+        if top:
+            for n, b in zip(names, spots):
+                _follow(h, n, [b], [n])
+        else:
+            _follow(h, name, spots, names, name)
+        h.held.append(("brow", name, s, names))
+    more = [b for b in own if b["area"] != "brow" and b["above"] is None]
+    teeth = sorted((b for b in more if b["area"] == "teeth"), key=lambda b: -b["z"])
+    lips = "face_mouth" in h.limits
+    for i, b in enumerate(teeth if len(teeth) == 2 else ()):
+        n, x, z = "face_teeth_" + ("low" if i else "up"), b["x"], b["z"]
+        if lips:
+            x, z = h.mid, h.lip_z + (-0.122 if i else 0.122) * size
+        h.limits[n] = box(0.12, 0.12, 0.12)
+        h.place(n, x, z, _view(BLUE, 1.5, loops=[_square(x, z, 0.038 * size, 0.02 * size)]), _view(QUIET, 1.5, fills=[_round(x, z, 0.02 * size)]),
+                still=True, holds=(b["bone"],), parent=b["parent"], turn=True)
+        h.held.append(("teeth", n, "", ()))
+    licks = [b for b in more if b["area"] == "tongue"]
+    if licks and "face_tongue" not in h.limits:
+        b = min(licks, key=lambda b: float(b["pts"][:, 1].min()))
+        x = h.mid if lips else b["x"]
+        z, w, loop = _tongue(h, x, h.lip_z if lips else b["z"] + (0.17 if h.low_teeth else 0.13) * size, size)
+        h.limits["face_tongue"] = box(0.2, 0.3, 0.2)
+        h.place("face_tongue", x, z, _view(BLUE, 1.5, loops=[loop]), _view(QUIET, 1.5, loops=[loop], fills=[_round(x, z, 0.4 * w)]),
+                still=True, parent=b["parent"], turn=True)
+        _lick(h, "face_tongue", licks, b["parent"], 0.3 * size)
+        h.held.append(("tongue", "face_tongue", "", ()))
+    for b in more:
+        if any(b["bone"] in p.get("holds", ()) for p in h.plan.bones):
+            continue
+        s = "" if abs(b["x"]) < 0.06 * size else b["side"]
+        word = parts.face_word(b["bone"])
+        n, k = "face_%s%s" % (word, "." + s if s else ""), 2
+        while n in h.limits:
+            n, k = "face_%s_%d%s" % (word, k, "." + s if s else ""), k + 1
+        h.limits[n] = box(0.2, 0.2, 0.2)
+        dot = _round(b["x"], b["z"], 0.045 * size)
+        h.place(n, b["x"], b["z"], _view(YELLOW, 2.0, loops=[dot]), _view(SIDE[s], 1.5, fills=[dot]), still=True, holds=(b["bone"],), parent=b["parent"], turn=True,
+                layer=UPPER if b["area"] == "lid" else MOUTH)
+        h.held.append(("spot", n, "eye" if b["area"] == "lid" else "mouth", (b["x"], b["z"])))
+
+
+def _on_face(plan, found, mouth, size, head, skin, rd, eye_z, own=(), bare=None):
+    h = _Handles(plan, found, size, head, skin, rd, eye_z)
+    h.bare = bare
+    h.low_teeth = sum(b["area"] == "teeth" and b["above"] is None for b in own) == 2
     _on_eyes(h, size)
     _on_brows(h, size)
     if mouth is not None:
         _on_mouth(h, mouth, size)
     h.widen()
+    if own and plan.moves:
+        _on_bones(h, own, size)
+    h.lay_tracks()
+    face_looks.fine(h, mouth, size)
 
 
 def _irises(meshes, space, rig, eyes, size, middle):
@@ -786,24 +1116,23 @@ def _eyes(plan, rig, eyes, size, front, seen, middle, away):
     mid = sum(at.values(), Vector()) / len(at)
     if len(at) == 2:
         mid.x = middle
-    r = 0.13 * size
-    plan.add("MCH-" + EYES_CTRL, mid, None, None, "MCH")
-    plan.add(EYES_CTRL, mid, _Draw().capsule([(p.x - mid.x + off[s][0], p.z - mid.z + off[s][1]) for s, p in at.items()], r), "MCH-" + EYES_CTRL, EYES, MIDDLE, free=True)
+    L, F, S = face_looks, face_looks.FILM, face_looks.SLIDERS
+    r, big = 0.13 * size, min(0.2 * size, 0.42 * apart)
+    spots = sorted((p.x - mid.x + off[s][0], p.z - mid.z + off[s][1]) for s, p in at.items())
+    z = sum(p[1] for p in spots) / len(spots)
+    bar = L.Draw().line(_square(0.0, z, 0.045 * size), True)
+    if len(spots) == 2 and spots[1][0] - spots[0][0] > 2.1 * big + 0.09 * size:
+        bar.line([(spots[0][0] + big, spots[0][1]), (-0.045 * size, z)]).line([(0.045 * size, z), (spots[1][0] - big, spots[1][1])])
+    plan.add("MCH-" + EYES_CTRL, mid, None, "MCH")
+    plan.add(EYES_CTRL, mid, "MCH-" + EYES_CTRL, EYES, free=True,
+             looks={F: L.look(bar, BLUE), S: L.look(L.Draw().line(L.capsule(spots, r), True), MIDDLE, 2.5)})
     for s, p in at.items():
-        plan.add("face_eye." + s, p, _Draw().ring(*off[s], 0.55 * r, n=32).dot(*off[s], 0.12 * r), EYES_CTRL, EYES, SIDE[s], limits={}, wide=1.5)
-        plan.bones.append({"name": "MCH-face_eye." + s, "at": B[eyes[s]].head_local.copy(), "tail": p, "draw": None, "parent": B[eyes[s]].parent.name,
-                           "layer": "MCH", "color": None, "limits": None, "track": False, "free": True, "holds": eyes[s], "wide": 1.0})
-
-
-def _widget(wc, rig, spec, unit):
-    d = spec["draw"]
-    name = "WGT-%s_%s" % (rig.name, spec["name"])
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([(u / unit, w / unit, v / unit) for u, v, w in ((*p, 0.0)[:3] for p in d.v)], d.e, d.f)
-    me.update()
-    o = bpy.data.objects.new(name, me)
-    wc.objects.link(o)
-    return o
+        x, z = off[s]
+        plan.add("face_eye." + s, p, EYES_CTRL, EYES, limits={},
+                 looks={F: L.look(L.Draw().line(_round(x, z, big, None, 40), True).fill(_round(x, z, 0.018 * size)), BLUE),
+                        S: L.look(L.Draw().line(_round(x, z, 0.75 * r, None, 32), True).fill(_round(x, z, 0.3 * r)), SIDE[s], 1.5)})
+        plan.add("MCH-face_eye." + s, B[eyes[s]].head_local.copy(), B[eyes[s]].parent.name, "MCH", free=True)
+        plan.bones[-1].update(tail=p, holds=(eyes[s],))
 
 
 def _add_bones(context, rig, plan):
@@ -818,12 +1147,12 @@ def _add_bones(context, rig, plan):
         for spec in plan.bones:
             if spec["parent"]:
                 E[spec["name"]].parent = E[spec["parent"]]
-            if spec.get("holds"):
-                E[spec["holds"]].use_connect = False
-                E[spec["holds"]].parent = E[spec["name"]]
+            for n in spec.get("holds", ()):
+                E[n].use_connect = False
+                E[n].parent = E[spec["name"]]
 
 
-def _dress(rig, plan, wc):
+def _dress(rig, plan):
     D = rig.data
     for spec in plan.bones:
         pb = rig.pose.bones[spec["name"]]
@@ -831,19 +1160,12 @@ def _dress(rig, plan, wc):
         if spec["layer"] == "MCH":
             bc.is_visible = False
         bc.assign(pb.bone)
-        if spec["draw"] is not None:
-            pb.custom_shape = _widget(wc, rig, spec, plan.unit)
-            pb.custom_shape_wire_width = spec["wide"]
-        if spec["color"]:
-            for c in (pb.color, pb.bone.color):
-                c.palette = "CUSTOM"
-                c.custom.normal, c.custom.select, c.custom.active = spec["color"], SELECT, ACTIVE
         pb.rotation_mode = "XYZ"
         if spec["track"]:
             pb.bone.hide_select = True
-        if spec["free"] or spec["draw"] is None:
+        if spec["free"] or spec["looks"] is None:
             continue
-        pb.lock_rotation, pb.lock_rotation_w, pb.lock_scale = (True,) * 3, True, (True,) * 3
+        pb.lock_rotation, pb.lock_rotation_w, pb.lock_scale = (not spec.get("turn"),) * 3, True, (True,) * 3
         lim = spec["limits"]
         if lim == {}:
             continue
@@ -870,16 +1192,18 @@ def _dress(rig, plan, wc):
 
 
 def _with_travel(plan, head):
-    out = []
+    out, fixed = [], {s["name"]: s["parent"] for s in plan.bones if s["still"]}
     for spec in plan.bones:
-        if spec["limits"] and not spec["track"]:
-            out.append({"name": "MCH-travel-" + spec["name"], "at": spec["at"].copy(), "draw": None, "parent": spec["parent"], "layer": "MCH",
-                        "color": None, "limits": None, "track": False, "free": True, "wide": 1.0, "moves": spec["name"]})
+        if spec["limits"] and not spec["track"] and not spec["still"]:
+            out.append({"name": "MCH-travel-" + spec["name"], "at": spec["at"].copy(), "parent": spec["parent"], "layer": "MCH", "limits": None, "looks": None,
+                        "track": False, "free": True, "still": False, "rides": None, "moves": spec["name"]})
             spec["parent"] = out[-1]["name"]
+        if spec["rides"]:
+            spec["parent"] = fixed.get(spec["rides"]) or "MCH-travel-" + spec["rides"]
         out.append(spec)
-    if len(out) > len(plan.bones):
-        out.append({"name": TRAVEL_BONE, "at": next(s["at"] for s in out if "moves" in s).copy(), "draw": None, "parent": head, "layer": "MCH",
-                    "color": None, "limits": None, "track": False, "free": True, "wide": 1.0})
+    if any("moves" in s for s in out):
+        out.append({"name": TRAVEL_BONE, "at": next(s["at"] for s in out if "moves" in s).copy(), "parent": head, "layer": "MCH", "limits": None, "looks": None,
+                    "track": False, "free": True, "still": False, "rides": None})
     plan.bones = out
 
 
@@ -906,6 +1230,21 @@ def _travel(rig, plan):
             c.target, c.subtarget = rig, TRAVEL_BONE
             c.owner_space = c.target_space = "LOCAL"
             c.power, c.use_offset = power, power < 0.0
+
+
+def _steer(rig, plan):
+    for spec in plan.bones:
+        pb = rig.pose.bones[spec["name"]]
+        for path, i, line, read in spec.get("drives", ()):
+            d = pb.driver_add(path, i).driver
+            d.type = "SCRIPTED"
+            for key, (bone, what) in read.items():
+                if re.search(r"\b%s\b" % key, line):
+                    v = d.variables.new()
+                    v.name, v.type = key, "TRANSFORMS"
+                    t = v.targets[0]
+                    t.id, t.bone_target, t.transform_type, t.transform_space, t.rotation_mode = rig, bone, what, "LOCAL_SPACE", "XYZ"
+            d.expression = line
 
 
 def _reaches(rig):
@@ -961,11 +1300,103 @@ def _prop_driver(rig, fc, bone, key, expression):
     d.expression = expression
 
 
-def _aim(rig, body, eyes, turn):
+def _sight(meshes, faces, space, rig, name):
+    B, pivot = rig.data.bones, np.array(rig.data.bones[name].head_local)
+    family = {name} | {c.name for c in B[name].children_recursive}
+    iris, rest = [], []
+    for o in meshes:
+        mine = {g.index for g in o.vertex_groups if g.name in family}
+        on = np.array([any(g.group in mine and g.weight > 0.5 for g in v.groups) for v in o.data.vertices], dtype=bool) if mine else np.zeros(len(o.data.vertices), dtype=bool)
+        if o not in faces and not on.any():
+            continue
+        m, sk = np.array(space @ o.matrix_world), o.data.shape_keys
+        co = _co(sk.key_blocks[0].data if sk else o.data.vertices, len(o.data.vertices)) @ m[:3, :3].T + m[:3, 3]
+        o.data.calc_loop_triangles()
+        tris = np.empty(len(o.data.loop_triangles) * 3, dtype=np.int32)
+        o.data.loop_triangles.foreach_get("vertices", tris)
+        tris = tris.reshape(-1, 3)
+        ball = on[tris].all(1)
+        iris.append(co[tris[ball]])
+        rest.append(co[tris[~ball]])
+    iris, rest = (np.concatenate(p) if p else np.empty((0, 3, 3)) for p in (iris, rest))
+    wide = 0.5 * np.abs(np.cross(iris[:, 1] - iris[:, 0], iris[:, 2] - iris[:, 0])[:, 1])
+    iris, wide = iris[wide > 1e-10], wide[wide > 1e-10]
+    if not len(iris):
+        return None
+    pts = np.concatenate([iris.mean(1)] + [0.4 * iris[:, i] + 0.2 * iris.sum(1) for i in range(3)])
+    share = np.tile(wide, 4) / (4.0 * wide.sum())
+    room = 1.5 * np.ptp(pts, 0).max()
+    rest = rest[(np.abs(rest.mean(1) - 0.5 * (pts.min(0) + pts.max(0)))[:, [0, 2]] < room).all(1)]
+    if not len(rest):
+        return None
+    tree = BVHTree.FromPolygons(rest.reshape(-1, 3).tolist(), np.arange(len(rest) * 3).reshape(-1, 3).tolist())
+    front, ahead = min(float(rest[:, :, 1].min()), float(pts[:, 1].min())) - room, Vector((0.0, 1.0, 0.0))
+
+    def seen(yaw, pitch):
+        turn = np.array(Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(-pitch, 3, "X"))
+        return sum(s for (x, y, z), s in zip(((pts - pivot) @ turn.T + pivot).tolist(), share.tolist())
+                   if tree.ray_cast(Vector((x, front, z)), ahead, y - front - 1e-5)[0] is None)
+
+    return seen if seen(0.0, 0.0) > 0.05 else None
+
+
+def _eye_turns(meshes, faces, space, rig, eyes, turn):
+    looks = [f for f in (_sight(meshes, faces, space, rig, n) for n in eyes.values()) if f is not None]
+
+    def far(most, *ways):
+        best = most
+        for f in looks:
+            for x, z in ways:
+                top = last = f(0.0, 0.0)
+                for k in range(1, math.ceil(best) + 1):
+                    now = f(math.radians(x * k), math.radians(z * k))
+                    top = max(top, now)
+                    if now < SEEN * top:
+                        best = min(best, k - 1 + max(last - SEEN * top, 0.0) / max(last - now, 1e-9))
+                        break
+                    last = now
+        return max(best, min(LEAST_TURN, most))
+
+    yaw, down, up = far(turn[0], (1, 0), (-1, 0)), far(turn[1], (0, -1)), far(turn[1], (0, 1))
+    part = 1.0
+    while part > 0.55 and any(f(math.radians(part * x), math.radians(part * z)) < CORNER * f(0.0, 0.0) for f in looks for x in (-yaw, yaw) for z in (-down, up)):
+        part -= 0.1
+    return tuple(math.radians(part * a) for a in (yaw, down, up))
+
+
+def _stop_eyes(rig, eyes, turns, start):
+    P, B, (yaw, down, up) = rig.pose.bones, rig.data.bones, turns
+    for n in (EYES_CTRL, *("face_eye." + s for s in eyes)):
+        away = [abs(B[n].head_local.y - B["MCH-face_eye." + s].head_local.y) for s in eyes if n in (EYES_CTRL, "face_eye." + s)]
+        far = sum(away) / len(away)
+        c = P[n].constraints.new("LIMIT_LOCATION")
+        c.name = RANGE
+        c.owner_space = "LOCAL"
+        c.use_transform_limit = c.use_min_x = c.use_max_x = c.use_min_z = c.use_max_z = True
+        c.min_x, c.max_x, c.min_z, c.max_z = -far * math.tan(yaw), far * math.tan(yaw), -far * math.tan(down), far * math.tan(up)
+        if n == EYES_CTRL:
+            _prop_driver(rig, c.driver_add("influence"), EYES_CTRL, PARENT, "var == %d" % start)
+
+
+def eye_range(rig, name):
+    pb = rig.pose.bones.get(name)
+    c = pb.constraints.get(RANGE) if pb is not None else None
+    if c is None or name == EYES_CTRL and pb[PARENT] != pb.id_properties_ui(PARENT).as_dict()["default"]:
+        return {}
+    return {0: (c.min_x, c.max_x), 2: (c.min_z, c.max_z)}
+
+
+def settle_eyes(rig):
+    for pb in rig.pose.bones:
+        for i, (lo, hi) in eye_range(rig, pb.name).items():
+            pb.location[i] = min(max(pb.location[i], lo), hi)
+
+
+def _aim(rig, body, eyes, turns):
     P = rig.pose.bones
     ctrl = P[EYES_CTRL]
     head = body.bones[HEAD]
-    yaw, pitch = (math.radians(a) for a in turn)
+    yaw, down, up = turns
     chest = next((body.bones[c] for c in CHEST if body.bones.get(c) in P), None)
     spots = [(n, b) for n, b in (("root", "root"), ("torso", offsets.last(rig, "torso")), ("chest", chest), ("head", head)) if b in P]
     start = next(i for i, (n, _) in enumerate(spots) if n == "head")
@@ -990,7 +1421,8 @@ def _aim(rig, body, eyes, turn):
         c.name = "Eye Limit"
         c.owner_space = "LOCAL"
         c.use_limit_x = c.use_limit_y = c.use_limit_z = True
-        c.min_x, c.max_x, c.min_y, c.max_y, c.min_z, c.max_z = -pitch, pitch, 0.0, 0.0, -yaw, yaw
+        c.min_x, c.max_x, c.min_y, c.max_y, c.min_z, c.max_z = -down, up, 0.0, 0.0, -yaw, yaw
+    _stop_eyes(rig, eyes, turns, start)
 
 
 def _layout(rig, arm, body, rd, meshes, space):
@@ -1009,13 +1441,24 @@ def _layout(rig, arm, body, rd, meshes, space):
     balls = sum((B[n].head_local for n in eyes.values()), Vector()) / len(eyes) if eyes else None
     eye = lids or balls or B[head].head_local + Vector((0.0, 0.0, 0.08))
     tall = abs(eye.z - B[head].head_local.z)
-    size = eye.z - mouth.z if mouth is not None else 0.0
+    leans = any(np.any(_settled(sk, rd, len(o.data.vertices))) for o, sk in _keyed(_faces(meshes, rd)))
+    plain = _measure(meshes, near, rd, False) if leans else found
+    lips = _spot(plain, lambda x: x[0] == "mouth" and x[1] == "")
+    size = eye.z - lips.z if lips is not None else 0.0
     if not 0.2 * tall < size:
         size = max(0.7 * tall, 0.02)
-    if mouth is not None and abs(mouth.x) < 0.1 * size:
-        mouth.x = 0.0
+    for p in (mouth, lips):
+        if p is not None and abs(p.x) < 0.1 * size:
+            p.x = 0.0
     plan = _Plan(0.12 * size)
-    _on_face(plan, found, mouth, size, head, _Skin(_faces(meshes, rd), near, 0.015 * size), rd)
+    if leans:
+        first = _Plan(0.12 * size)
+        _on_face(first, plain, lips, size, head, _Skin(_faces(meshes, rd), near, 0.015 * size), rd, eye.z)
+        plan.grow = first.grow
+    own = _own_bones(rig, head, rd, meshes, near, found, eyes)
+    _on_face(plan, found, mouth, size, head, _Skin(_faces(meshes, rd), near, 0.015 * size, rd=rd), rd, eye.z, own,
+             _bare(meshes, near, rd, {b["bone"] for b in own if b["area"] == "brow"}) if own else None)
+    plan.size, plan.eye_z = size, eye.z
     for spec in plan.bones:
         spec["at"] = spec["at"] + Vector((middle, 0.0, 0.0))
     if eyes:
@@ -1023,7 +1466,7 @@ def _layout(rig, arm, body, rd, meshes, space):
     return plan, eyes
 
 
-def build(context, rig, arm, body, rd, meshes, wc, space):
+def build(context, rig, arm, body, rd, meshes, wc, space, look=None):
     rig.data[KEY] = "{}"
     plan, eyes = _layout(rig, arm, body, rd, meshes, space)
     head = rig.data.bones.get(body.bones.get(HEAD, ""))
@@ -1038,11 +1481,14 @@ def build(context, rig, arm, body, rd, meshes, wc, space):
     if twice:
         raise RuntimeError("The model has bones named like face controls: %s" % ", ".join(twice[:4]))
     _add_bones(context, rig, plan)
-    _dress(rig, plan, wc)
+    _dress(rig, plan)
     _travel(rig, plan)
+    _steer(rig, plan)
     if eyes:
-        _aim(rig, body, eyes, rd.EYE_TURN)
+        _aim(rig, body, eyes, _eye_turns(meshes, _faces(meshes, rd), space, rig, eyes, rd.EYE_TURN))
     rig.data[KEY] = json.dumps([[list(shape), moves] for shape, moves in plan.moves.items()])
+    face_looks.store(rig, plan, body.bones[HEAD])
+    face_looks.apply(rig, look or face_looks.DEFAULT, wc)
 
 
 def _skinned(col, rig):
@@ -1116,12 +1562,14 @@ def _drive(rig, sk, name, moves):
             known[bone, axis] = v.name
         return "%s*%.5g" % (known[bone, axis], k)
 
+    def pull(how, parts, scale):
+        p = [part(n, axis, k * scale) for n, axis, k in parts]
+        return "min(%s+%s,%s+%s)" % tuple(p) if how == "fan" else p[0]
+
     terms = []
     for how, parts, a, b, c in moves:
-        p = [part(*x) for x in parts]
-        x = "min(%s+%s,%s+%s)" % tuple(p) if how == "fan" else p[0]
-        up = x if a == 0.0 and b == 1.0 else "(%s-%.4g)*%.5g" % (x, a, 1.0 / (b - a))
-        terms.append("max(%s,0)" % up if c is None else "max(min(%s,(%.4g-%s)*%.5g),0)" % (up, c, x, 1.0 / (c - b)))
+        up = pull(how, parts, 1.0 / (b - a)) + ("-%.5g" % (a / (b - a)) if a else "")
+        terms.append("max(%s,0)" % up if c is None else "max(min(%s,%.5g-%s),0)" % (up, c / (c - b), pull(how, parts, 1.0 / (c - b))))
     d.expression = "min(%s,1)" % "+".join(terms)
 
 
@@ -1199,9 +1647,12 @@ def connect(col, rig, rd):
                 continue
             if _divides(shape, names, rd):
                 sides = {s: table.get((shape[0], s, shape[2])) for s in "LR"}
-                if not all(sides.values()):
+                if not any(sides.values()):
                     continue
-                todo = [(n, sides[s]) for s, n in _divide(o, sk, sk.key_blocks[name], space, (name,) if shape[0] == "mouth" else ()).items()]
+                if all(sides.values()):
+                    todo = [(n, sides[s]) for s, n in _divide(o, sk, sk.key_blocks[name], space, (name,) if shape[0] == "mouth" else ()).items()]
+                else:
+                    todo = [(name, sides["L"] or sides["R"])]
             elif shape in table and _spills(o, sk.key_blocks[name], space, shape):
                 todo = [(n, table[shape]) for n in _divide(o, sk, sk.key_blocks[name], space, (), shape[1]).values()]
             elif shape in table:

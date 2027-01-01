@@ -11211,13 +11211,22 @@ def outline_hull_group():
     raw = b.v("SUBTRACT", n, b.v("SCALE", f, scale=b.v("DOT_PRODUCT", n, f)), label="view-plane normal")
     d2 = b.v("SCALE", raw, scale=b.m("INVERSE_SQRT", b.m("ADD", b.v("DOT_PRODUCT", raw, raw), 0.0001)),
              label="normalize(xy, 0.01).xy")
+    b.new_frame("Model Size", rows=5, color=(0.2, 0.22, 0.12))
+    st = b.new("ShaderNodeVectorTransform", "own scale", vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD")
+    b.put(st.inputs["Vector"], (0.57735, 0.57735, 0.57735))
+    src = b.attr("gi_outline_size", "GEOMETRY", "source mesh scale").outputs["Factor"]
+    src = b.mixf(b.m("GREATER_THAN", src, 0.0), 1.0, src, "1 when not stored")
+    size = b.m("MULTIPLY", b.v("LENGTH", st.outputs[0]), src, label="scale")
+    unit = b.mixf(b.m("LESS_THAN", size, 0.04), 1.0, 100.0, "metres saved as cm")
+    unit = b.mixf(b.m("GREATER_THAN", size, 25.0), unit, 0.01, "cm saved as metres")
+    size = b.m("MAXIMUM", b.m("MULTIPLY", size, unit), 1e-5, label="model size")
     b.new_frame("Game Depth", rows=6, color=(0.25, 0.2, 0.12))
     cam = b.new("ShaderNodeCameraData")
     tanv = b.attr("gi_outline_tan", label="tan(fov/2) (addon viewport sync)").outputs["Factor"]
     dp = b.m("MULTIPLY", b.m("MULTIPLY", cam.outputs["View Z Depth"], tanv), 2.414, label="perspective depth")
     orth = b.attr("gi_outline_ortho", label="ortho view").outputs["Factor"]
     do = b.m("MULTIPLY", b.attr("gi_outline_ortho_h", label="ortho half height (m)").outputs["Factor"], 2.414)
-    d = b.mixf(orth, dp, do, label="depth")
+    d = b.m("DIVIDE", b.mixf(orth, dp, do, label="depth"), size, label="depth for its size")
     b.new_frame("Width Scale", rows=8, color=(0.25, 0.2, 0.12), colw=260)
     zx, zy, zz = b.sepxyz(G["Outline Width Adjust Zs"])
     sx, sy, sz = b.sepxyz(G["Outline Width Adjust Scales"])
@@ -11245,8 +11254,9 @@ def outline_hull_group():
     w = b.m("MULTIPLY", b.m("MULTIPLY", w, va), b.m("MULTIPLY", fmask, 0.41425), label="view-space width (m)")
     wa = b.mixf(vertex_byte_channel(b, vc, G["Outline Width Channel"]), 1.0, G["Outline Width Adjust Value"], "width by vertex")
     w = b.m("MULTIPLY", w, b.switch("FLOAT", G["Outline Width Adjust"], 1.0, wa, "Outline Width Adjust"))
+    w = b.m("MULTIPLY", w, size, label="width for its size")
     k = b.mixf(b.m("LESS_THAN", G["Outline Offset Block B"], 0.5), 1.0, b.m("SUBTRACT", bb, 0.5), "push factor")
-    push = b.m("MULTIPLY", b.m("MULTIPLY", G["Max Outline Z Offset"], 0.01), k, label="push (m)")
+    push = b.m("MULTIPLY", b.m("MULTIPLY", G["Max Outline Z Offset"], 0.01), b.m("MULTIPLY", k, size), label="push (m)")
     cp = b.new("ShaderNodeVectorTransform", "Camera position (world)", vector_type="POINT", convert_from="CAMERA",
                convert_to="WORLD")
     b.put(cp.inputs["Vector"], (0.0, 0.0, 0.0))

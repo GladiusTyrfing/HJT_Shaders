@@ -7,6 +7,7 @@ from .. import core
 from . import bodies as bodies_mod
 from . import body
 from . import face
+from . import face_looks
 from . import frames
 from . import merge
 from . import offsets
@@ -15,7 +16,7 @@ from . import settings
 from . import snap
 from . import util
 
-LIVE = ("stretch", "poles")
+LIVE = ("stretch", "poles", "face_look")
 PIVOTS = {"pivots": ("torso_pivot", "hand_ik_pivot", "hand2_ik_pivot", "foot_ik_pivot"), "wrist_pivot": ("hand_ik_wrist", "hand2_ik_wrist"),
           "offsets": snap.TORSO_OFFSETS + ("hand_ik_offset", "hand2_ik_offset")}
 KEY_BUILT = body.KEY_BUILT
@@ -39,6 +40,7 @@ def current(col, rig):
     limbs = snap.limbs(rig)
     opts["tweaks"] = bool(merge.tweak_parts(rig))
     opts["face"] = face.present(rig)
+    opts["face_look"] = face_looks.current(rig)
     opts["offsets"] = offsets.present(rig)
     opts["stretch"] = any(snap.can_stretch(rig, lb) for lb in limbs)
     opts["poles"] = any(rig.pose.bones[lb.props_bone].get("pole_vector") for lb in limbs)
@@ -267,7 +269,7 @@ def _pose_state(old, new, game):
         if c is not None:
             b.matrix_basis = c.inverted() @ a.matrix_basis @ c
         _bone_props(a, b, built)
-        if a.name not in game and a.custom_shape is None:
+        if a.name not in game and a.custom_shape is None and not a.name.startswith("face_"):
             continue
         there = {c.name for c in b.constraints}
         made = set((built or {"cons": {}})["cons"].get(a.name, ()))
@@ -432,6 +434,7 @@ def rebuild(context, col, rig, opts):
             _pose_state(rig, new, set(names))
             travel = face.moved(rig, new)
             _face_pose(new, travel)
+            face.settle_eyes(new)
             _motion(context, rig, new)
             context.view_layer.update()
             _swap(col, rig, new)
@@ -515,6 +518,8 @@ def apply(context, col, rig, given):
             for lb in snap.limbs(rig):
                 if bool(rig.pose.bones[lb.props_bone]["pole_vector"]) != want["poles"] and not frames.pole(context, rig, lb, want["poles"]):
                     snap.set_pole(context, rig, lb, want["poles"], False)
+    if "face_look" in changed and face_looks.current(rig) != want["face_look"]:
+        face_looks.apply(rig, want["face_look"], body.widgets(col))
     if changed:
         rig[body.KEY_OPTS] = json.dumps(want)
         rig.update_tag()

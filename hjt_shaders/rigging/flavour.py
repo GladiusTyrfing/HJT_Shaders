@@ -7,11 +7,12 @@ SIDES = ("L", "R")
 FINGERS = ("thumb", "f_index", "f_middle", "f_ring", "f_pinky")
 FACE_HANDLES = {
     "lid_open": ("open",),
-    "lid_close": ("halfclose", "close"),
-    "lid_no_close": ("halfclose", "wink"),
+    "lid_close": ("halfclose", "close", "rest"),
+    "lid_no_close": ("halfclose", "wink", "rest"),
     "lid_angry": ("angry",),
     "lid_sad": ("sad",),
     "low_lid_up": ("lowlidup", "wink"),
+    "low_lid_down": ("lowopen",),
     "low_lid_inner": ("middown",),
     "low_lid_outer": ("midup",),
     "brow_up": ("up", "relax"),
@@ -53,6 +54,7 @@ class Flavour:
     UNTWIST = ()
     LAYER_WORDS = ()
     FACE_HANDLES = FACE_HANDLES
+    FACE_PICTURE = ("albedo", "main tex", "diffuse", "base color")
     TWO_SIDED = ("smile", "laugh", "laugh1", "laugh2", "angry3", "frown")
     EYE_AWAY = 4.0
     EYE_TURN = (25.0, 15.0)

@@ -38,7 +38,7 @@ WORDS = (
                "muscles skin half rotate buns buttocks"),
 )
 PINYIN = (
-    (WEAPON, 100, "dancang danjia shoupao wuqi dao jian qiang dun chuizi"),
+    (WEAPON, 100, "dancang danjia shoupao wuqi feiren dao jian qiang dun chuizi"),
     (HAIR, 90, "toufa mawei maweibian shuangmawei liuhai bianzi fashao faji fasi suifa fashi longfashi fadai huzi"),
     (TAIL, 80, "weiba"),
     (WINGS, 78, "chibang"),
@@ -46,7 +46,7 @@ PINYIN = (
     (EARS, 74, "erduo"),
     (FACE, 72, "meimao shetou yanjing yanqiu yachi"),
     (SKIRT, 66, "qun qunzi qunbai qunbian"),
-    (TOP, 60, "majia lingzi lingdai xiuzi xiukou pifeng xiongjia xiongjin doupeng waitao yifu yizi weijin"),
+    (TOP, 60, "majia yijiao lingzi lingdai xiuzi xiukou pifeng xiongjia xiongjin doupeng waitao yifu yizi weijin"),
     (LEGWEAR, 58, "kuzi xiezi xie wazi"),
     (EXTRA, 50, "yaodai daizi piaodai baodai tielian tuishi hubi hudie xiongzhen jianjia peishi peijian shipin lianzi shengzi xianglian "
                 "yidai lalian diaozui diaozhui shengsuo erhuan maozi yanzhao"),
@@ -57,6 +57,26 @@ NOT_INSIDE = ("machine", "wheel", "spring", "flash", "splash", "sawtooth")
 SPREADS = (WEAPON, TAIL, WINGS, LIMBS)
 SPLIT = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 OTHER_BODY = re.compile(r"^(Bip\d+)\b", re.I)
+FACE_AREAS = tuple((area, frozenset(words.split())) for area, words in (
+    ("brow", "eyebrow eyebrows brow brows meimao"),
+    ("lid", "eyelid eyelids eyelash lash"),
+    ("teeth", "teeth tooth yachi"),
+    ("tongue", "tongue shetou"),
+    ("jaw", "jaw chin"),
+    ("mouth", "mouth lip lips"),
+    ("cheek", "cheek cheeks cheekbone cheekbones"),
+    ("nose", "nose")))
+FACE_PLAIN = frozenset("skn ctr bdy pt bn bone l r m".split())
+
+
+def face_area(name):
+    words = [w.lower() for w in SPLIT.findall(name)]
+    runs = set(words) | {a + b for a, b in zip(words, words[1:])}
+    return next((area for area, known in FACE_AREAS if runs & known), None)
+
+
+def face_word(name):
+    return "_".join(w for w in re.sub(r"[^a-z0-9]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower()).split() if w not in FACE_PLAIN) or "part"
 
 
 class Sorter:

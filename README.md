@@ -27,6 +27,7 @@
 - [Choosing the model you work on](#choosing-the-model-you-work-on)
 - [The panel at a glance](#the-panel-at-a-glance)
 - [Rigging](#rigging)
+  - [Face rig designs](#face-rig-designs)
 - [Zenless Zone Zero](#zenless-zone-zero)
   - [Playable agents](#playable-agents)
   - [Shader features](#shader-features)
@@ -168,12 +169,33 @@ The **HJT_Rigs** button at the top of the HJT_Studios tab holds the rig tools fo
 3. Pose with the controls. The rig replaces the model's own armature; a model with several characters gets one rig for each.
 
 - **IK / FK**: a slider for each arm and leg, and buttons that line up the other control set with the current pose first. With **Auto Keying** on, the switch is keyed too.
-- **Face**: controls for the mouth, eyelids and brows, and a target the eyes look at.
+- **Face**: controls for the mouth, eyelids, brows, cheeks and nose, and a target the eyes look at, in [three designs](#face-rig-designs). Pupils stay inside the eyes.
 - **Layers**: show or hide body controls, hair, skirt, tail and other parts.
 - **Edit** adds or removes parts of a finished rig and keeps the pose and animation. **Revert to original** brings the model's own armature back.
 - **Rig Report** writes everything about the rig into a text you can paste into a bug report.
 
 Rigs made for monsters, weapons and Bangboo are not available yet.
+
+### Face rig designs
+
+<p align="center"><img src="assets/face_rig_designs.webp" width="900" alt="Film Rig, Face Board and Sliders on Mavuika (Genshin Impact) and Cissia (Zenless Zone Zero)"></p>
+
+Pick how the face controls look when you rig, or switch later on the HJT_Rigs page. The expression and the animation stay.
+
+- **Film Rig**: thin loops right on the face, one for each part of it.
+- **Face Board**: the face stays free, and every face shape has its own small slider on a board in the panel.
+- **Sliders**: one round handle on a short track for each part of the face.
+
+The **Face View** on the HJT_Rigs page shows the face from the front with its controls, so you can pose it without turning the 3D view. Keep the mouse over it:
+
+| Key | What it does |
+| :-- | :-- |
+| Click, Shift + click, drag | Select one control, add more, or select with a box |
+| G, R, S | Move, tilt, strength |
+| Alt + G, Alt + R | Back to rest |
+| I | Set keys |
+
+**Preview** turns the Face View off for Film Rig and Sliders. Characters rigged with an older version get the designs with **Edit**, then **Apply**.
 
 ---
 
@@ -355,6 +377,7 @@ Set up automatically in the compositor and shown live in the viewport:
 - **Game tonemap**: the game's UberPost colour LUTs, with a choice of scene LUT and exposure.
 - **Bloom**: the game's bloom chain with its in-world and menu presets, threshold and strength.
 - **Hair shadow** pass for the face, anti-aliased and softened like in the game.
+- **Depth of field**: hair shadow, rim, eyes through the fringe and the colours blur together with the camera.
 
 ### Character LUT grade
 
@@ -505,6 +528,7 @@ The Genshin profile rebuilds the game's character, monster and weapon shaders fr
 
 - **Five material IDs per material**, read from the game's lightmap. Every ID has its own shadow ramp, specular and metal settings, exactly as in the game.
 - Day and night **shadow ramps**, **specular**, **metal matcaps**, **rim light** and **outlines** with the game's own colours and widths.
+- **Depth of field**: rim light, hair shadow and eyes through the fringe blur together with the camera.
 - Every model gets **its own light**, so nothing else in the scene lights it. Turn on **ENV lights** to let the scene's lights reach it as well.
 
 #### Face
@@ -630,6 +654,7 @@ Everything happens on the [HJT Studio Discord](https://discord.gg/J4p9EmasYF): q
 - A screenshot or render
 - If something went wrong: press **Copy Last Error** under *Utilities > Logs & reports* and paste it
 - If a model looks wrong: press **Character Report** in the same place and paste it. It lists the model's parts, why any are hidden, materials, textures and shader settings, and marks any texture missing from the model folder
+- If the whole scene looks wrong (camera, lights, colours, outlines, several models): press **Scene Report** in the same place and paste it. It goes through the whole file and lists likely problems at the top: camera and depth of field, viewports, every model, render and colour settings, lights, compositor, materials and missing files. It changes nothing in your file
 
 The error log never includes your name, PC details or folder locations, and it can be turned off in the add-on's preferences.
 

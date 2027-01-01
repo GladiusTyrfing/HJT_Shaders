@@ -618,6 +618,19 @@ def build(context, col=None):
     return "\n".join(lines), warn
 
 
+def deliver(op, context, name, body, warn):
+    text = ("WARNINGS:\n" + "\n".join("  - " + w for w in warn) + "\n\n" if warn else "") + body
+    text = logs.scrub(text)
+    name = re.sub(r"[^A-Za-z0-9_-]+", "_", name)[:40]
+    path = os.path.join(logs.log_dir(), "report_%s_%s.txt" % (name, datetime.datetime.now().strftime("%Y%m%d_%H%M%S")))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    context.window_manager.clipboard = text
+    op.report({"WARNING"} if warn else {"INFO"}, "Report saved and copied to the clipboard%s" % (
+        " (%d warning%s)" % (len(warn), "" if len(warn) == 1 else "s") if warn else ""))
+    return {"FINISHED"}
+
+
 class HJT_OT_char_report(bpy.types.Operator):
     bl_idname = "hjt_shaders.char_report"
     bl_label = "Character Report"
@@ -638,16 +651,8 @@ class HJT_OT_char_report(bpy.types.Operator):
     def execute(self, context):
         col = bpy.data.collections.get(self.name) if self.name else None
         body, warn = build(context, col)
-        text = ("WARNINGS:\n" + "\n".join("  - " + w for w in warn) + "\n\n" if warn else "") + body
-        text = logs.scrub(text)
-        name = re.sub(r"[^A-Za-z0-9_-]+", "_", (col.name if col else context.scene.hjt_shaders.character) or "none")[:40]
-        path = os.path.join(logs.log_dir(), "report_%s_%s.txt" % (name, datetime.datetime.now().strftime("%Y%m%d_%H%M%S")))
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(text)
-        context.window_manager.clipboard = text
-        self.report({"WARNING"} if warn else {"INFO"}, "Report saved and copied to the clipboard%s" % (
-            " (%d warning%s)" % (len(warn), "" if len(warn) == 1 else "s") if warn else ""))
-        return {"FINISHED"}
+        name = (col.name if col else context.scene.hjt_shaders.character) or "none"
+        return deliver(self, context, name, body, warn)
 
 
 def register():

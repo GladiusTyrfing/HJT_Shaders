@@ -16,6 +16,66 @@ def from_projection(p, persp):
     return {"zzz_outline_ortho": 1.0, "zzz_outline_ortho_h": 1.0 / k, "zzz_view_aspect": aspect}
 
 
+BLADES = {3: "TRIANGLE", 4: "SQUARE", 5: "PENTAGON", 6: "HEXAGON", 7: "HEPTAGON", 8: "OCTAGON"}
+COMP, SHARP, FOCUS, EYES = "ZZZ Compositor", "ZZZ Sharp Image", "ZZZ Depth Of Field", "ZZZ Exact See Through"
+NEARBY = "ZZZ Darkest Nearby"
+
+
+def put(o, k, v):
+    old = getattr(o, k)
+    if abs(old - v) > 1e-4 if isinstance(v, float) else old != v:
+        setattr(o, k, v)
+
+
+def focus_values(cam, tan):
+    dof, f = cam.data.dof, cam.data.lens / 1000.0
+    dist = dof.focus_distance
+    if dof.focus_object is not None:
+        m = cam.matrix_world
+        dist = abs((dof.focus_object.matrix_world.translation - m.translation).dot(m.col[2].xyz.normalized()))
+    if cam.data.type == "ORTHO":
+        return dist, 1000.0
+    return dist, f / max(dof.aperture_fstop, 0.01) / (4.0 * max(tan, 1e-5) * max(dist - f, 1e-4))
+
+
+def write_focus(scene, looking, render=False):
+    t = core.comp_tree(scene, COMP) if scene else None
+    nodes = [n for n in (t.nodes.get(SHARP), t.nodes.get(FOCUS)) if n is not None] if t else []
+    if len(nodes) < 2:
+        return
+    cam = scene.camera
+    dof = cam.data.dof if looking and cam is not None and cam.type == "CAMERA" else None
+    on = dof is not None and dof.use_dof
+    jitter = on and render and scene.eevee.use_bokeh_jittered
+    on = on and not jitter
+    eyes = t.nodes.get(EYES)
+    if eyes is not None and "Blurred Passes" in eyes.inputs:
+        put(eyes.inputs["Blurred Passes"], "default_value", jitter)
+    for n in nodes:
+        put(n.inputs["Depth of Field"], "default_value", on)
+    blur = nodes[1].node_tree.nodes.get(FOCUS)
+    if blur is None:
+        return
+    put(blur, "mute", not on)
+    near = nodes[1].node_tree.nodes.get(NEARBY)
+    if near is not None:
+        put(near, "mute", not on)
+    if on:
+        put(blur, "f_stop", min(max(dof.aperture_fstop, 0.01), 128.0))
+        put(blur, "blur_max", scene.eevee.bokeh_max_size * 0.5)
+        dist, size = focus_values(cam, float(scene.get("zzz_outline_tan", 0.4142)))
+        put(nodes[1].inputs["Focus Distance"], "default_value", dist)
+        put(nodes[1].inputs["Blur Size"], "default_value", size)
+        put(blur, "bokeh", BLADES.get(dof.aperture_blades, "CIRCLE"))
+        put(blur, "angle", dof.aperture_rotation)
+
+
+def view_score(area):
+    sp = area.spaces.active
+    shade = {"RENDERED": 2, "MATERIAL": 1}.get(sp.shading.type, 0)
+    return shade > 0, sp.region_3d.view_perspective == "CAMERA", shade, area.width * area.height
+
+
 def viewport_values():
     best = None
     for win in bpy.context.window_manager.windows:
@@ -23,16 +83,16 @@ def viewport_values():
             if area.type != "VIEW_3D":
                 continue
             sp = area.spaces.active
-            score = 2 if sp.shading.type == "RENDERED" else 1
+            score = view_score(area)
             if best is None or score > best[0]:
                 best = (score, win.scene, sp.region_3d, sp.shading)
     if not best:
-        return None, None
+        return None, None, False
     _, scene, r3, shade = best
     cam = r3.view_perspective == "CAMERA" and scene.camera is not None
     vals = camera_values(scene) if cam else from_projection(r3.window_matrix, r3.is_perspective)
     vals["zzz_st_live"] = float(shade.use_compositor == "ALWAYS" or shade.use_compositor == "CAMERA" and cam)
-    return scene, vals
+    return scene, vals, cam
 
 
 def camera_values(scene):
@@ -174,8 +234,9 @@ def _tick():
     except Exception:
         pass
     try:
-        scene, vals = viewport_values()
+        scene, vals, looking = viewport_values()
         write(scene, vals)
+        write_focus(scene, looking)
     except Exception:
         pass
     try:
@@ -199,6 +260,7 @@ def _render_pre(scene, *args):
     vals = camera_values(scene)
     vals["zzz_st_live"] = float(scene.render.use_compositing)
     write(scene, vals)
+    write_focus(scene, True, True)
 
 
 @persistent

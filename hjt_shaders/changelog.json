@@ -1,6 +1,24 @@
 {
   "entries": [
     {
+      "id": "2026-12-31",
+      "title": "HJT Shaders 2.0.4",
+      "date": "2026-12-31",
+      "fixed": [
+        "Face rig: Genshin brow controls now sit on the brows for every character. Older rigs: Edit.",
+        "Speed: models you hide no longer slow the file down, so posing and playback are faster in files with several models.",
+        "Eyes: pupils stay inside the eyes, and characters whose eyes are shut, like Columbina, can now open them. Older rigs: Edit.",
+        "Face rig: eyebrows, teeth and tongues that move with bones now get controls too, for example Evelyn's eyebrows. Older rigs: Edit.",
+        "Face rig: Ben's mouth and jaw controls now sit on his face, and his upper eyelid works. Older rigs: Edit.",
+        "Depth of field: models from two games in one picture no longer get hard lines around them when the camera blurs."
+      ],
+      "new": [
+        "Face rig: three designs to choose from: Film Rig, Face Board and Sliders. Switch any time, your animation stays. Older rigs: Edit.",
+        "Face View: pose the face in the HJT_Rigs tab. Click a control, then G, R or S like in Blender. The Preview button turns it off.",
+        "Scene Report: one report of the whole file (camera, lights, every model, settings, missing files) with likely problems at the top."
+      ]
+    },
+    {
       "id": "2026-12-29",
       "title": "HJT Shaders 2.0.2",
       "date": "2026-12-29",

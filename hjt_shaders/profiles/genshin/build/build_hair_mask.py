@@ -10,7 +10,7 @@ ATTR = "gi_hair_mask_on"
 MASK_OF = "gi_hair_mask_of"
 OF = "gs_outline_of"
 SUFFIX = "_HairMask"
-VER = 1
+VER = 2
 HULL = "GI Outline Hull"
 FADES = ("death", "dissolve")
 CUTS = {"music", "water animal", "shell fur", "death", "char dissolve", "status dissolve", "cutoff mask", "weapon dissolve"}
@@ -95,7 +95,12 @@ def object_tree():
     sep = b.new("GeometryNodeSeparateGeometry", "hair faces", domain="FACE")
     b.link(src.outputs["Geometry"], sep.inputs["Geometry"])
     b.link(sel.outputs["Attribute"], sep.inputs["Selection"])
-    b.link(sep.outputs["Selection"], go.inputs[0])
+    b.new_frame("Source Mesh Scale", rows=3, color=(0.2, 0.22, 0.12))
+    size = b.new("GeometryNodeStoreNamedAttribute", "for the outline width", data_type="FLOAT", domain="POINT")
+    size.inputs["Name"].default_value = "gi_outline_size"
+    b.link(sep.outputs["Selection"], size.inputs["Geometry"])
+    b.put(size.inputs["Value"], b.m("DIVIDE", b.v("LENGTH", src.outputs["Scale"]), 3.0 ** 0.5, label="scale"))
+    b.link(size.outputs["Geometry"], go.inputs[0])
     b.end_frame()
     organize(g, b, go)
     g["gi_ver"] = VER

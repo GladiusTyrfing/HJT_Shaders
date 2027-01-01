@@ -306,7 +306,7 @@ def last_error_text():
 class HJT_OT_open_logs(bpy.types.Operator):
     bl_idname = "hjt_shaders.open_logs"
     bl_label = "Open Logs Folder"
-    bl_description = "Open the folder with the add-on's error log, crash notes and character reports"
+    bl_description = "Open the folder with the add-on's error log, crash notes and reports"
 
     def execute(self, context):
         bpy.ops.wm.path_open(filepath=log_dir())
@@ -331,7 +331,7 @@ class HJT_OT_copy_last_error(bpy.types.Operator):
 class HJT_OT_clear_logs(bpy.types.Operator):
     bl_idname = "hjt_shaders.clear_logs"
     bl_label = "Clear Logs"
-    bl_description = "Delete the add-on's log files and character reports"
+    bl_description = "Delete the add-on's log files and reports"
 
     def invoke(self, context, event):
         return context.window_manager.invoke_confirm(self, event)
@@ -355,10 +355,11 @@ def draw(layout):
     row = col.row(align=True)
     left = row.column(align=True)
     left.operator("hjt_shaders.char_report", icon="FILE_TEXT")
+    left.operator("hjt_shaders.scene_report", icon="SCENE_DATA")
     left.operator("hjt_shaders.copy_last_error", icon="COPYDOWN")
     for op, icon in (("hjt_shaders.open_logs", "FILE_FOLDER"), ("hjt_shaders.clear_logs", "TRASH")):
         tall = row.column(align=True)
-        tall.scale_y = 2.0
+        tall.scale_y = 3.0
         tall.operator(op, text="", icon=icon)
     prefs = bpy.context.preferences.addons.get(PKG)
     if prefs and hasattr(prefs.preferences, "write_logs"):

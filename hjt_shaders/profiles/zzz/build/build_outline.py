@@ -9,7 +9,8 @@ BACK_MOD = "ZZZ Back Faces"
 GN = "ZZZ Outline Hull GN"
 OLD_GN = "ZZZ Live Hull GN"
 OUTLINE_GN = "ZZZ Outline GN"
-OUTLINE_VER = 5
+OUTLINE_VER = 6
+SIZE = "zzz_outline_size"
 SUFFIX = {MOD: "_Outline", BACK_MOD: "_BackFaces"}
 SLOTS = 16
 PIN = "zzz_rim_pin"
@@ -252,7 +253,8 @@ def outline_group():
     frame("Rim Pins", 1500)
     frame("Outline Normal", 2300)
     frame("Back Faces", 1500)
-    frame("Output", 3300)
+    frame("Model Size", 3300)
+    frame("Output", 5100)
 
     gs = gin("Source Mesh", 0, 0, {"Source"})
     oi = node("GeometryNodeObjectInfo", "Source Mesh", 240, 0, transform_space="RELATIVE")
@@ -305,7 +307,29 @@ def outline_group():
         r = remove("Outline Normal", 600 + k * 30, -k * 60, r, nm).outputs[0]
     ff0 = node("GeometryNodeFlipFaces", "Outline Normal", 800, 0)
     L(r, ff0.inputs["Mesh"])
-    outline_geo = ff0.outputs[0]
+
+    gz = gin("Model Size", 0, -200, {"Source"})
+    oz = node("GeometryNodeObjectInfo", "Model Size", 200, -200, transform_space="RELATIVE")
+    L(gz.outputs["Source"], oz.inputs["Object"])
+    ln = node("ShaderNodeVectorMath", "Model Size", 400, -200, operation="LENGTH")
+    L(oz.outputs["Scale"], ln.inputs[0])
+
+    def calc(dx, dy, op, a, c, label):
+        n = node("ShaderNodeMath", "Model Size", dx, dy, operation=op)
+        n.label = label
+        for s, v in zip(n.inputs, (a, c)):
+            if isinstance(v, float):
+                s.default_value = v
+            else:
+                L(v, s)
+        return n.outputs[0]
+
+    scale = calc(600, -200, "DIVIDE", ln.outputs["Value"], 3.0 ** 0.5, "scale")
+    small = calc(800, -200, "LESS_THAN", scale, 0.04, "metres saved as cm")
+    large = calc(800, -400, "GREATER_THAN", scale, 25.0, "cm saved as metres")
+    unit = calc(1200, -200, "POWER", 100.0, calc(1000, -200, "SUBTRACT", small, large, ""), "file unit")
+    sz = store("Model Size", 1600, 0, SIZE, "FLOAT", "POINT", ff0.outputs[0], calc(1400, -200, "MULTIPLY", scale, unit, "model size"))
+    outline_geo = sz.outputs[0]
 
     bn = node("GeometryNodeInputNormal", "Back Faces", 0, -900)
     neg = node("ShaderNodeVectorMath", "Back Faces", 200, -900, operation="SCALE")

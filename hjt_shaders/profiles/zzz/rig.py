@@ -19,7 +19,7 @@ LAYER_WORDS = (
     (parts.FACE, 72, "fac"),
     (parts.SKIRT, 66, "hipcovering"),
     (parts.TOP, 60, "jac cappa"),
-    (parts.EXTRA, 50, "bowknont bownot fea waistacc legacc armacc amor footbrow access bdai"),
+    (parts.EXTRA, 50, "bowknont bownot fea waistacc legacc armacc amor bagb footbrow access bdai"),
     (parts.CHEST, 40, "brest"),
     (parts.BODY, 10, "twistskin adv finesse uparm"),
 )
@@ -75,6 +75,8 @@ class ZZZ(flavour.Biped):
 
     def face_lost(self, name):
         m = FACE_SHAPE_OLD.match(name)
+        if m and self.face_shape(name) is None and m.group(1).lower() == "eye" and m.group(2).lower().strip("_") == "open":
+            return "eye_open"
         return FACE_AREA[m.group(1).lower()] if m and self.face_shape(name) is None and m.group(2).lower().strip("_") in ("", "oo") else None
 
     def helper_key(self, name):

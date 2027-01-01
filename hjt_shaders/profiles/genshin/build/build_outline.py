@@ -5,7 +5,7 @@ AGENT = globals()["AGENT"]
 SHELL_GN = "GI Outline Hull GN"
 OBJ_GN = "GI Outline GN"
 SHELL_VER = 4
-OBJ_VER = 1
+OBJ_VER = 2
 MOD = "GI Outline"
 NYX_MOD = "GI Nightsoul"
 ATTR = "gi_outline_on"
@@ -170,9 +170,24 @@ def object_group():
     L(lt.outputs[0], both.inputs[1])
     L(oi.outputs["Geometry"], sep.inputs["Geometry"])
     L(both.outputs[0], sep.inputs["Selection"])
-    hull = smooth_hull(g, sep.outputs["Selection"], f2, f3, 1240)
+    ln = n.new("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    dv = n.new("ShaderNodeMath")
+    dv.operation = "DIVIDE"
+    dv.inputs[1].default_value = 3.0 ** 0.5
+    size = n.new("GeometryNodeStoreNamedAttribute")
+    size.data_type = "FLOAT"
+    size.domain = "POINT"
+    size.inputs["Name"].default_value = "gi_outline_size"
+    f4 = frame(g, "4 Source mesh scale, for the outline width")
+    place({ln: (0, -200), dv: (240, -200), size: (480, 0)}, f4, 1240)
+    L(oi.outputs["Scale"], ln.inputs[0])
+    L(ln.outputs["Value"], dv.inputs[0])
+    L(sep.outputs["Selection"], size.inputs["Geometry"])
+    L(dv.outputs[0], size.inputs["Value"])
+    hull = smooth_hull(g, size.outputs["Geometry"], f2, f3, 2000)
     go = n.new("NodeGroupOutput")
-    place({go: (240, 0)}, f3, 2480)
+    place({go: (240, 0)}, f3, 3240)
     L(hull, go.inputs[0])
     g["gi_ver"] = OBJ_VER
     return commit_group(g)
